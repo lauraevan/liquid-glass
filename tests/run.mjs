@@ -1,0 +1,199 @@
+// Drives the demo in Chromium: geometry against the reference sizes, optics, and the main interactions.
+// Set CHROMIUM_PATH to use a browser other than the one Playwright installed.
+import assert from 'node:assert/strict';
+import {createServer} from 'vite';
+import {chromium} from 'playwright';
+
+const server = await createServer({server: {port: 0}, logLevel: 'error'});
+await server.listen();
+const url = server.resolvedUrls.local[0];
+const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH});
+const page = await browser.newPage({viewport: {width: 1360, height: 1000}});
+const problems = [];
+page.on('pageerror', (e) => problems.push(e.message));
+page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
+let failed = 0;
+const test = async (name, fn) => {
+  try { await fn(); console.log(`ok    ${name}`); } catch (e) { failed++; console.log(`FAIL  ${name}\n      ${e.message.split('\n').slice(0, 6).join('\n      ')}`); }
+};
+await page.goto(url);
+await page.waitForSelector('.lg-material');
+await page.addStyleTag({content: '.d-controls{position:static!important}'});
+await page.waitForTimeout(800);
+const card = (n) => page.locator(`body [data-card="${n}"] > div`);
+const size = (l) => l.evaluate((e) => [e.offsetWidth, e.offsetHeight]);
+const phone = page.locator('body .lg-phone').first();
+
+await test('continuous corner stays within 0.35px of the iOS curve at radius 34', async () => {
+  const worst = await page.evaluate(async () => {
+    const {continuousCorner, shapeSDF} = await import('/src/core/index.ts');
+    const r = 34, c = continuousCorner(400, 300, r), at = (p, t) => p.reduce((s, v, i) => s + v * [1, 3, 3, 1][i] * (1 - t) ** (3 - i) * t ** i, 0);
+    const curves = [[[1.52866483, 0], [1.08849323, 0], [0.86840689, 0], [0.66993427, 0.065496]], [[0.63149399, 0.074911], [0.37282392, 0.16905899], [0.16906013, 0.37282401], [0.07491176, 0.63149399]]];
+    let m = 0;
+    for (const k of curves) for (let t = 0; t <= 1; t += 0.02) m = Math.max(m, Math.abs(shapeSDF(at(k.map((p) => p[0]), t) * r - 200, at(k.map((p) => p[1]), t) * r - 150, 200, 150, c)));
+    return m;
+  });
+  assert.ok(worst < 0.35, `worst deviation ${worst.toFixed(3)}px`);
+});
+
+const REFERENCE = [
+  ['Toggle', '.lg-toggle', [64, 28]], ['Toggle', '.lg-knob', [38, 24]], ['Toggle', '.lg-knob-lens', [58, 38]],
+  ['Slider', '.lg-knob', [38, 24]], ['Stepper, Checkbox, RadioGroup', '.lg-stepper', [92, 32]],
+  ['TabBar', '.lg-tabs', [, 62]], ['TabBar', '[role=tab]', [77, 54]],
+  ['Button', '[data-size=small]', [, 28]], ['Button', '[data-size=medium]', [, 34]], ['Button', '[data-size=large]', [, 50]],
+  ['SegmentedControl', '[data-size=small]', [, 32]], ['SegmentedControl', '[data-size=large]', [, 50]],
+  ['Menu, PopUpButton, ContextMenu', '.lg-popup', [, 44]], ['TextField, SecureField, TextArea', '.lg-field', [, 52]],
+  ['List, ListRow, DisclosureGroup', '.lg-row', [, 52]], ['List, ListRow, DisclosureGroup', '.lg-row[data-tall]', [, 68]],
+  ['PageView, PageControl', '.lg-pages', [, 24]],
+];
+for (const [c, sel, want] of REFERENCE) await test(`${c} ${sel} is ${want[0] ?? 'any'} x ${want[1]}`, async () => {
+  const got = await size(card(c).locator(sel).first());
+  want.forEach((w, i) => assert.equal(got[i], w));
+});
+await test('phone chrome: 402 x 874 screen, 201 x 37 compact island', async () => {
+  assert.deepEqual(await size(phone.locator('.lg-phone-screen')), [402, 874]);
+  assert.deepEqual(await size(phone.locator('.lg-island')), [201, 37]);
+});
+
+// The rest of the material is checked against pixels read off native 3x iOS 27 screenshots.
+const glass = await browser.newPage({viewport: {width: 402, height: 140}, deviceScaleFactor: 3});
+await glass.goto(`${url}tests/blank.html`);
+/** Puts a 360 x 48 capsule at 21, 40 over `html` and returns a reader for device pixels. */
+const scene = async ({background, dark = 0, level = 0, html = ''}) => {
+  await glass.evaluate(async (o) => {
+    const {attachGlass, opticsAt} = await import('/src/core/index.ts');
+    document.body.style.background = o.background;
+    document.body.innerHTML = `${o.html}<div style="position:absolute;left:21px;top:40px;width:360px;height:48px;isolation:isolate;--lg-dark:${o.dark}"><span class="lg-material" style="position:absolute;inset:0;z-index:-1"></span></div>`;
+    attachGlass(document.querySelector('body .lg-material'), {optics: opticsAt(o.level)});
+  }, {background, dark, level, html});
+  await glass.waitForTimeout(500);
+  const shot = (await glass.screenshot()).toString('base64');
+  await glass.evaluate(async (d) => {
+    const i = new Image(); i.src = `data:image/png;base64,${d}`; await i.decode();
+    const c = document.createElement('canvas'); c.width = i.width; c.height = i.height;
+    const x = c.getContext('2d'); x.drawImage(i, 0, 0); window.px = x.getImageData(0, 0, i.width, i.height);
+  }, shot);
+  return (points) => glass.evaluate((ps) => ps.map(([x, y]) => [...window.px.data.slice((y * window.px.width + x) * 4, (y * window.px.width + x) * 4 + 3)]), points);
+};
+const near = (got, want, slack, what) => got.forEach((g, i) => g.forEach((v, c) => assert.ok(Math.abs(v - want[i][c]) <= slack, `${what}[${i}] is ${g}, iOS has ${want[i]}`)));
+const column = (y, n) => Array.from({length: n}, (_, i) => [705, y + i]);
+
+await test('light clear glass: body, hairline and rim match iOS 27 on orange', async () => {
+  const at = await scene({background: '#b53416'});
+  near(await at([[705, 192]]), [[255, 119, 84]], 3, 'body');
+  near(await at(column(118, 2)), [[165, 46, 19], [153, 40, 17]], 5, 'hairline');
+  near(await at(column(120, 5)), [[252, 172, 119], [255, 152, 115], [255, 138, 106], [255, 128, 92], [255, 128, 92]], 9, 'rim');
+});
+await test('dark clear glass: body and rim match iOS 27 on purple, with no hairline above', async () => {
+  const at = await scene({background: '#6b37c4', dark: 1});
+  near(await at([[705, 192]]), [[83, 54, 137]], 3, 'body');
+  near(await at(column(119, 1)), [[107, 55, 196]], 3, 'outside');
+  near(await at(column(260, 4)), [[101, 65, 153], [117, 80, 185], [141, 100, 202], [159, 109, 245]], 26, 'rim');
+});
+await test('slider levels: grey backdrop gives the three iOS 27 tones', async () => {
+  for (const [level, want] of [[0, [125, 121, 136]], [0.5, [151, 147, 159]], [1, [189, 187, 195]]]) near(await (await scene({background: '#22202d', level}))([[705, 192]]), [want], 4, `level ${level}`);
+});
+await test('refraction: straight through in the middle, mirrored at the rim', async () => {
+  // A line 13px (39 to 45 device px) below the top edge is seen in place, and again at about 10 device px, upside down.
+  const at = await scene({background: '#000', dark: 1, html: '<i style="position:absolute;left:0;right:0;top:53px;height:2px;background:#fff"></i>'});
+  const lum = (await at(column(120, 72))).map((c) => c[1]);
+  const peak = (from, to) => { let m = from; for (let i = from; i < to; i++) if (lum[i] > lum[m]) m = i; return m; };
+  const direct = peak(28, 72), twin = peak(6, 22);
+  assert.ok(Math.abs(direct - 40) <= 4, `direct image at ${direct}`);
+  assert.ok(Math.abs(twin - 10) <= 3 && lum[twin] > lum[22] + 60, `mirror image at ${twin}: ${lum.slice(0, 46)}`);
+});
+await glass.close();
+
+await test('toggle: click, drag and keyboard', async () => {
+  const t = card('Toggle').locator('[role=switch]').first();
+  await t.scrollIntoViewIfNeeded();
+  await t.click(); assert.equal(await t.getAttribute('aria-checked'), 'false');
+  const b = await t.boundingBox();
+  await page.mouse.move(b.x + 15, b.y + 14); await page.mouse.down(); await page.mouse.move(b.x + 55, b.y + 14, {steps: 6});
+  assert.equal(await t.getAttribute('data-held'), 'true'); await page.mouse.up();
+  assert.equal(await t.getAttribute('aria-checked'), 'true');
+  await t.press('Space'); assert.equal(await t.getAttribute('aria-checked'), 'false');
+});
+await test('slider: arrow keys and dragging', async () => {
+  const s = card('Slider').locator('[role=slider]').first();
+  const now = async () => Number(await s.getAttribute('aria-valuenow'));
+  await s.press('ArrowRight'); assert.equal(await now(), 61);
+  const b = await s.boundingBox();
+  await page.mouse.move(b.x + 19, b.y + 14); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2, b.y + 14, {steps: 5}); await page.mouse.up();
+  assert.ok(Math.abs((await now()) - 50) <= 1, String(await now()));
+});
+await test('tab bar: tap, drag, prominent tab and back', async () => {
+  const t = card('TabBar'), tabs = t.locator('[role=tab]'), sel = (i) => tabs.nth(i).getAttribute('aria-selected');
+  await t.scrollIntoViewIfNeeded();
+  await tabs.nth(2).click(); assert.equal(await sel(2), 'true');
+  const a = await tabs.nth(2).boundingBox(), z = await tabs.nth(0).boundingBox();
+  await page.mouse.move(a.x + 30, a.y + 20); await page.mouse.down(); await page.mouse.move(z.x + 30, z.y + 20, {steps: 8}); await page.mouse.up();
+  assert.equal(await sel(0), 'true');
+  await t.locator('.lg-tab-prominent').click(); assert.equal(await sel(0), 'false');
+  await tabs.nth(0).click(); assert.equal(await sel(0), 'true');
+});
+await test('menu: opens focused, arrows move, submenu unfolds, Escape restores focus', async () => {
+  const b = card('Menu, PopUpButton, ContextMenu').getByRole('button', {name: 'Menu', exact: true});
+  await b.focus(); await page.keyboard.press('Enter');
+  await page.waitForSelector('[role=menu][data-state=open]'); await page.waitForTimeout(700);
+  assert.deepEqual((await size(page.locator('body [role=menu]').first()))[0], 238);
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
+  await page.getByText('Archive', {exact: true}).last().waitFor();
+  await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  assert.equal(await page.locator('body [role=menu]').count(), 0);
+  assert.ok(await b.evaluate((e) => e === document.activeElement));
+});
+await test('alert: 300 wide, traps focus, Escape closes', async () => {
+  await card('Alerts, sheets, banners').getByRole('button', {name: 'Alert', exact: true}).click();
+  const a = page.getByRole('alertdialog'); await a.waitFor();
+  assert.equal((await size(a))[0], 300);
+  for (let i = 0; i < 5; i++) { await page.keyboard.press('Tab'); assert.ok(await a.evaluate((e) => e.contains(document.activeElement))); }
+  await page.keyboard.press('Escape'); await a.waitFor({state: 'detached'});
+});
+await test('sheet: medium detent, drags to large, drags away', async () => {
+  await phone.scrollIntoViewIfNeeded();
+  await phone.locator('.d-now b').click();
+  const s = phone.getByRole('dialog'); await s.waitFor(); await page.waitForTimeout(900);
+  assert.ok(Math.abs((await size(s))[1] - 437) <= 2);
+  const drag = async (dy) => { const b = await s.locator('header').boundingBox(); await page.mouse.move(b.x + 120, b.y + 8); await page.mouse.down(); await page.mouse.move(b.x + 120, b.y + 8 + dy, {steps: 12}); await page.mouse.up(); await page.waitForTimeout(900); };
+  await drag(-300); assert.ok((await size(s))[1] > 780);
+  await drag(700); assert.equal(await s.count(), 0);
+});
+await test('scrolling collapses the title and the tab bar', async () => {
+  await phone.locator('.lg-scroll-content').evaluate((e) => e.scrollTo(0, 260)); await page.waitForTimeout(700);
+  assert.ok(await phone.locator('.lg-scroll').evaluate((e) => e.hasAttribute('data-collapsed')));
+  assert.deepEqual(await size(phone.locator('.lg-tabs')), [48, 48]);
+  assert.equal((await phone.locator('.lg-tab-accessory').boundingBox()).y, (await phone.locator('.lg-tabs').boundingBox()).y);
+});
+await test('Mac: menu bar submenu and Spotlight', async () => {
+  const m = page.locator('body .d-mac'); await m.scrollIntoViewIfNeeded();
+  await m.getByRole('menuitem', {name: 'File', exact: true}).click(); await m.getByText('Open With').hover();
+  await m.getByText('Preview', {exact: true}).waitFor(); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  await m.getByLabel('Spotlight').click(); await page.keyboard.type('mus'); await m.getByRole('option', {name: 'Music'}).waitFor(); await page.keyboard.press('Escape');
+});
+await test('keyboard types', async () => {
+  const k = card('Keyboard'); await k.scrollIntoViewIfNeeded();
+  for (const n of ['h', 'i']) await k.locator('.lg-key', {hasText: new RegExp(`^${n}$`)}).click();
+  assert.equal(await k.locator('.d-typed').textContent(), 'hi');
+});
+await test('custom element renders glass', async () => {
+  const painted = await page.evaluate(async () => {
+    await import('/src/element.ts');
+    const e = document.createElement('liquid-glass');
+    e.style.cssText = 'position:fixed;left:20px;top:20px;width:90px;height:40px';
+    document.body.append(e);
+    await new Promise((r) => setTimeout(r, 600));
+    const c = e.querySelector('canvas'), a = c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data[3];
+    e.remove();
+    return a;
+  });
+  assert.equal(painted, 255);
+});
+await test('no CSS filters stand in for the shader', async () => {
+  assert.equal(await page.evaluate(() => [...document.body.querySelectorAll('*')].filter((e) => { const s = getComputedStyle(e); return s.backdropFilter !== 'none' || /url/.test(s.filter); }).length), 0);
+});
+await test('no runtime errors', () => assert.deepEqual(problems, []));
+await browser.close(); await server.close();
+console.log(failed ? `\n${failed} failed` : '\nall passed');
+process.exit(failed ? 1 : 0);

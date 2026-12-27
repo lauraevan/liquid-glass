@@ -1,0 +1,123 @@
+export const MAX_SHAPES = 8;
+
+/** A quad over `uRect` (x, y, w, h in the caller's own units), placed through `uClip` (scale xy, offset zw). */
+export const QUAD_VS = `#version 300 es
+uniform vec4 uRect, uClip;
+out vec2 vPos, vUnit;
+void main() {
+  vUnit = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  vPos = uRect.xy + vUnit * uRect.zw;
+  gl_Position = vec4(vPos * uClip.xy + uClip.zw, 0., 1.);
+}`;
+
+export const COPY_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uTex; uniform float uAlpha;
+in vec2 vUnit; out vec4 o;
+void main() { o = texture(uTex, vUnit) * uAlpha; }`;
+
+/** One blur step. With `uDir` zero it is a plain downsample. Samples stay inside `uBounds`. */
+export const BLUR_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uTex; uniform vec4 uSrc, uBounds; uniform vec2 uDir; uniform float uSigma;
+in vec2 vUnit; out vec4 o;
+vec4 at(vec2 p) { return texture(uTex, clamp(p, uBounds.xy, uBounds.zw)); }
+void main() {
+  vec2 p = uSrc.xy + vUnit * uSrc.zw;
+  if (uSigma <= 0.) { o = at(p); return; }
+  vec4 sum = at(p); float total = 1.;
+  // Pairs of texels are read through one bilinear tap each.
+  for (float i = 1.; i < 14.; i += 2.) {
+    float a = exp(-i * i / (2. * uSigma * uSigma)), b = exp(-(i + 1.) * (i + 1.) / (2. * uSigma * uSigma)), w = a + b;
+    if (w < .002) break;
+    vec2 d = uDir * (i + b / w);
+    sum += (at(p + d) + at(p - d)) * w; total += 2. * w;
+  }
+  o = sum / total;
+}`;
+
+export const GLASS_FS = `#version 300 es
+precision highp float;
+#define MAX ${MAX_SHAPES}
+uniform sampler2D uTex, uWide;
+uniform vec4 uShape[MAX];   // centre xy, half size zw
+uniform vec2 uCorner[MAX];  // extent, exponent
+uniform int uCount;
+uniform float uMerge;       // reach of the smooth union
+uniform vec4 uMap, uBounds;         // glass px to uv of the direct image: scale xy, offset zw
+uniform vec4 uWideMap, uWideBounds; // the same for the scattered one
+uniform vec2 uCentre;
+uniform vec2 uBend;         // displacement at the rim, falloff
+uniform float uDiffusion, uDispersion, uMagnify, uPx, uHasBackdrop, uAlpha;
+uniform vec4 uTone;         // gain, lift, saturation, cut
+uniform vec4 uTint;         // surface colour, coverage in a
+uniform vec4 uColour;       // prominent colour, coverage in a
+uniform vec4 uEdge;         // rim light, hairline on top and bottom, hairline on the sides, lens
+uniform vec2 uRim;          // rim light of its own, and share taken from the backdrop
+uniform float uShadow;
+uniform vec3 uGlow;         // position xy, strength
+in vec2 vPos; out vec4 o;
+
+float shape(vec2 p, vec4 s, vec2 c) {
+  vec2 q = abs(p - s.xy) - (s.zw - c.x);
+  if (min(q.x, q.y) <= 0.) return max(q.x, q.y) - c.x;
+  float f = pow(pow(q.x, c.y) + pow(q.y, c.y), 1. / c.y);
+  return (f - c.x) / max(1e-4, length(pow(q / f, vec2(c.y - 1.))));
+}
+float field(vec2 p) {
+  float d = shape(p, uShape[0], uCorner[0]);
+  for (int i = 1; i < MAX; i++) {
+    if (i >= uCount) break;
+    float e = shape(p, uShape[i], uCorner[i]), k = max(uMerge, .001), t = max(k - abs(d - e), 0.) / k;
+    d = min(d, e) - t * t * k * .25;
+  }
+  return d;
+}
+vec3 behind(vec2 p) {
+  vec3 c = texture(uTex, clamp(p * uMap.xy + uMap.zw, uBounds.xy, uBounds.zw)).rgb;
+  if (uDiffusion > 0.) c = mix(c, texture(uWide, clamp(p * uWideMap.xy + uWideMap.zw, uWideBounds.xy, uWideBounds.zw)).rgb, uDiffusion);
+  return c;
+}
+
+void main() {
+  float d = field(vPos), cover = clamp(.5 - d * uPx, 0., 1.);
+  vec2 n = vec2(field(vPos + vec2(.5, 0.)) - field(vPos - vec2(.5, 0.)), field(vPos + vec2(0., .5)) - field(vPos - vec2(0., .5)));
+  n /= max(1e-4, length(n));
+  float upright = abs(n.y);
+
+  // A dark hairline hugs the outside, strongest where the rim light is weakest.
+  float beyond = max(d, 0.), line = min(1., mix(uEdge.z * exp(-beyond / .27), uEdge.y * exp(-beyond / .57), upright * upright));
+  float shade = uShadow > 0. ? uShadow * (1. - smoothstep(-10., 26., field(vPos - vec2(0., 4.)))) : 0.;
+  vec4 outside = vec4(0., 0., 0., (1. - (1. - line) * (1. - shade)) * uAlpha);
+  if (cover <= 0.) { o = outside; return; }
+  float inside = max(0., -d);
+
+  // Displacement decays exponentially from the rim. Near it the slope passes -1, which is what mirrors the backdrop.
+  vec2 bend = -n * uBend.x * exp(-inside / uBend.y), base = vPos + (vPos - uCentre) * (1. / uMagnify - 1.);
+  vec3 col, raw = vec3(.5);
+  float alpha = 1.;
+  if (uHasBackdrop > 0.) {
+    col = behind(base + bend);
+    if (uDispersion > 0. && inside < uBend.y * 5.) {
+      col.r = behind(base + bend * (1. - uDispersion * .5)).r;
+      col.b = behind(base + bend * (1. + uDispersion * .5)).b;
+    }
+    raw = col;
+    float luma = dot(col, vec3(.2126, .7152, .0722));
+    col = clamp(uTone.x * (luma + uTone.z * (col - luma)) + uTone.y, 0., 1.);
+    col = mix(max(col - uTone.w, 0.), uTint.rgb, uTint.a);
+  } else {
+    // Nothing to refract: keep the shape and its light over a denser tint.
+    col = uTint.rgb; alpha = max(.8, uTint.a);
+    if (uTone.w > 0.) { col = vec3(0.); alpha = uTone.w; }
+  }
+  if (uColour.a > 0.) { col = mix(col, uColour.rgb, uColour.a); alpha = 1.; }
+
+  // Light falls straight down and is caught again on the way out, so top and bottom shine and the sides do not.
+  float lit = uEdge.x * mix(pow(upright, 1.5), 1., uEdge.w * .5);
+  col += lit * ((uRim.x + uRim.y * raw) * max(0., 1. - inside / 1.25) + .035 * exp(-inside / 1.5));
+  if (uGlow.z > 0.) col = mix(col, vec3(1.), uGlow.z * (.12 + .4 * exp(-dot(vPos - uGlow.xy, vPos - uGlow.xy) / 2600.)));
+
+  float a = cover * alpha * uAlpha;
+  o = vec4(clamp(col, 0., 1.) * a, a) + outside * (1. - cover);
+}`;

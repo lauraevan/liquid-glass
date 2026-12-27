@@ -1,35 +1,66 @@
 # Liquid Glass
 
-Faithful Liquid Glass w/ WebGPU and HTML-in-Canvas.
-
-> Experimental. APIs and visuals may change between 0.x releases.
-
-![](.github/media/hero.jpg)
-
-![](.github/media/components-1.jpg)
-![](.github/media/components-2.jpg)
-![](.github/media/components-3.jpg)
-![](.github/media/components-4.jpg)
-
-![](.github/media/showcase.jpg)
-
-```sh
-npm install @robinwongm/liquid-glass
-```
+iOS 27 and macOS 27 Liquid Glass for the web, drawn by WebGL2 shaders. React components, a framework-free core and a `<liquid-glass>` element.
 
 ```tsx
-import {GlassRoot, Glass} from '@robinwongm/liquid-glass';
-import '@robinwongm/liquid-glass/style.css';
+import {LiquidGlassProvider, TabBar, Button} from '@lauraevan/liquid-glass';
+import '@lauraevan/liquid-glass/style.css';
 
-<GlassRoot>
-  <img src="photo.jpg" />
-  <Glass>Hello</Glass>
-</GlassRoot>
+<LiquidGlassProvider platform="ios" scheme="light" level={0.5}>
+  <Button variant="prominent">Play</Button>
+</LiquidGlassProvider>
 ```
 
-## Known issues
+`level` is the system Liquid Glass slider: 0 is clearest, 0.5 the default, 1 fully tinted.
 
-- Chromium 157: an HTML-in-Canvas bug can leave parts of the page undrawn while scrolling. Fixed in 158.
-- Every change redraws the whole `GlassRoot`, so scrolling a large one is slow. Wrap the area that has glass, not the whole page.
+Without React:
 
-Chromium 157+. Apache-2.0. Not affiliated with Apple.
+```js
+import {attachGlass, opticsAt} from '@lauraevan/liquid-glass/core';
+attachGlass(layer, {radius: 'capsule', optics: opticsAt(0)}); // an empty, absolutely positioned layer behind its siblings
+```
+
+```html
+<liquid-glass radius="26" level="0.5">Hello</liquid-glass>
+```
+
+## How it renders
+
+There is no `backdrop-filter` and no SVG filter. A still copy of the page is handed to the GPU with [HTML-in-Canvas](https://html-in-canvas.dev/docs/overview/). For every piece of glass, in paint order, a shader refracts what is behind it, scatters it, remaps its tone and adds the rim. Glass on top of glass sees the glass below it. An idle page does no GPU work.
+
+| Browser | Result |
+| --- | --- |
+| Chromium 157 and later | Full glass over the live page |
+| Others with WebGL2 (Safari, Firefox) | Same shape, rim and hairline over a denser tint. They cannot give a page's pixels to the GPU, so there is no refraction or blur |
+| No WebGL2 | Plain tinted surfaces |
+
+Things to know:
+
+- The copy lives in a canvas outside `<body>`. Scope global queries to `body` (`document.body.querySelectorAll(...)`) or they will find elements twice.
+- Browsers leave cross-origin iframes and images without CORS out of the copy, so glass over them shows a gap.
+- After drawing into your own canvas behind glass, call `refreshGlass()`.
+
+## Accuracy
+
+The material is fitted to native 3x screenshots of iOS 27, and `npm test` checks it against pixel values read from them: body colour, rim light and hairline in light and dark, the tone at the three slider positions, and the mirrored refraction at the rim.
+
+Not exact, or not verified:
+
+- San Francisco and SF Symbols cannot be redistributed. Apple devices use the system font. Elsewhere it falls back to Inter or the system sans. Bring your own icons.
+- macOS control sizes and the window radius are estimates.
+- The pressed lens, and dark menus at the default and tinted levels, are not fitted to screenshots. The dark tinted tone rests on one sample.
+
+## Components
+
+**Glass** Glass, GlassContainer, Material · **Buttons** Button, ButtonGroup, Toolbar · **Controls** Toggle, Slider, SegmentedControl, Stepper, Checkbox, RadioGroup · **Fields** TextField, SecureField, TextArea, SearchField, TokenField, ComboBox · **Menus** Menu, ContextMenu, PopUpButton, EditMenu, Popover, Tooltip · **Dialogs** alerts, action sheets, Sheet, banners · **Navigation** ScrollView, TabBar, Sidebar, PageView, PageControl · **Lists** List, ListRow, DisclosureGroup, Table · **Pickers** Calendar, DatePicker, TimePicker, ColorPicker · **Status** progress, gauges, rating, badges · **System** Keyboard, Notification, LiveActivity, Dynamic Island, Control Centre, widgets, app icons · **macOS** Window, MenuBar, Dock, Spotlight
+
+`npm run dev` opens a page with all of them.
+
+## Development
+
+```sh
+npm install
+npm run dev
+npm run build
+npm test        # needs Chromium 157 or later; set CHROMIUM_PATH to choose one
+```

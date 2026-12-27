@@ -1,0 +1,80 @@
+/** How the glass remaps what is behind it: `out = gain * luma + lift + gain * saturation * chroma`, in 0 to 255. */
+export interface GlassTone {gain: number; lift: number; saturation: number}
+export interface GlassOptics {
+  /** Displacement at the rim in px. The backdrop is pulled inwards and mirrors itself close to the edge. */
+  refraction: number;
+  /** Distance in px over which that displacement falls to 1/e. */
+  falloff: number;
+  /** Chromatic separation, 0 to 1. */
+  dispersion: number;
+  /** Standard deviation in px of the blur on the direct image. */
+  frost: number;
+  /** Share of light that arrives fully scattered, 0 to 1. */
+  diffusion: number;
+  /** Uniform magnification of the backdrop, used by the control lenses. */
+  magnify: number;
+  light: GlassTone;
+  dark: GlassTone;
+  /** Subtracted from every channel, 0 to 1. The selected tab is darker than its bar by this much. */
+  cut: number;
+  /** Coverage of the surface colour (`--lg-tint-rgb`) on top, 0 to 1. */
+  wash: number;
+}
+
+/*
+ * Measured from native 3x screenshots of iOS 27 at the three marked positions of
+ * the Liquid Glass slider. The light clear tone was solved separately from an
+ * orange and a dark grey backdrop, with the same result. Least certain are the
+ * dark tinted tone and the dark and default menus, which had one sample or none.
+ */
+export const NEUTRAL: GlassTone = {gain: 1, lift: 0, saturation: 1};
+const BASE = {refraction: 28, falloff: 3.5, dispersion: 0.04, magnify: 1, cut: 0, wash: 0};
+export const GLASS_STOPS: readonly GlassOptics[] = [
+  {...BASE, frost: 0.3, diffusion: 0, light: {gain: 0.567, lift: 104, saturation: 2.06}, dark: {gain: 0.446, lift: 32, saturation: 1.3}},
+  {...BASE, frost: 0.6, diffusion: 0.33, light: {gain: 0.457, lift: 133, saturation: 2.06}, dark: {gain: 0.446, lift: 32, saturation: 1.3}},
+  {...BASE, frost: 12, diffusion: 0.35, light: {gain: 0.284, lift: 179, saturation: 2.06}, dark: {gain: 0.25, lift: 32, saturation: 1.3}},
+];
+/** Menus, alerts and sheets: the same glass, thicker, so it scatters more and hides more. */
+const THICK_STOPS: readonly GlassOptics[] = [
+  {...BASE, frost: 4, diffusion: 0.15, light: {gain: 0.236, lift: 181, saturation: 2.6}, dark: {gain: 0.32, lift: 60, saturation: 3}},
+  {...BASE, frost: 7, diffusion: 0.3, light: {gain: 0.2, lift: 192, saturation: 2.6}, dark: {gain: 0.26, lift: 50, saturation: 2.4}},
+  {...BASE, frost: 14, diffusion: 0.4, light: {gain: 0.125, lift: 217, saturation: 2.6}, dark: {gain: 0.16, lift: 40, saturation: 2}},
+];
+
+/** The lens that toggles, sliders, segments and tabs turn into while pressed. */
+export const LENS_OPTICS: GlassOptics = {...BASE, refraction: 14, falloff: 3.5, dispersion: 0.2, frost: 0, diffusion: 0, magnify: 1.1, light: NEUTRAL, dark: NEUTRAL};
+/** The mark behind the selected tab. */
+export const PILL_OPTICS: GlassOptics = {...BASE, refraction: 0, dispersion: 0, frost: 4, diffusion: 0, light: NEUTRAL, dark: NEUTRAL, cut: 0.115};
+
+/** Optics for a slider position: 0 is clearest, 0.5 the default, 1 fully tinted. */
+export function opticsAt(level: number, thick = false): GlassOptics {
+  const stops = thick ? THICK_STOPS : GLASS_STOPS;
+  const x = Math.min(1, Math.max(0, level)) * 2, i = Math.min(1, Math.floor(x)), t = x - i;
+  const lerp = <T extends object>(a: T, b: T): T => Object.fromEntries(Object.entries(a).map(([k, v]) => {
+    const w = b[k as keyof T] as unknown;
+    return [k, typeof v === 'number' ? v + ((w as number) - v) * t : lerp(v as object, w as object)];
+  })) as T;
+  return lerp(stops[i], stops[i + 1]);
+}
+
+/**
+ * Continuous corner. `extent` is how far the curve runs along each side and `n`
+ * the superellipse exponent that keeps the diagonal where a circle of the
+ * nominal radius would put it. 1.1 is the best fit to the Bézier iOS draws (see
+ * tests). Degrades to a circle as the shape nears a capsule.
+ */
+export interface Corner {extent: number; n: number}
+export function continuousCorner(w: number, h: number, radius: number): Corner {
+  const half = Math.min(w, h) / 2, r = Math.min(radius, half);
+  if (r <= 0) return {extent: 0, n: 2};
+  const extent = Math.min(r * 1.1, half);
+  return {extent, n: Math.max(2, -1 / Math.log2(1 - (0.292893 * r) / extent))};
+}
+
+/** Signed distance to a continuous rounded rect centred on 0,0. The shader runs the same function. */
+export function shapeSDF(x: number, y: number, hw: number, hh: number, c: Corner): number {
+  const qx = Math.abs(x) - (hw - c.extent), qy = Math.abs(y) - (hh - c.extent);
+  if (qx <= 0 || qy <= 0) return Math.max(qx, qy) - c.extent;
+  const f = Math.pow(Math.pow(qx, c.n) + Math.pow(qy, c.n), 1 / c.n);
+  return (f - c.extent) / (Math.hypot(Math.pow(qx / f, c.n - 1), Math.pow(qy / f, c.n - 1)) || 1);
+}

@@ -1,0 +1,30 @@
+.lg-glass { position: relative; isolation: isolate; }
+liquid-glass.lg-glass { display: inline-block; }
+/* The glass itself is drawn by the WebGL renderer into a canvas inside this layer. */
+.lg-material { position: absolute; inset: 0; z-index: -1; pointer-events: none; color: var(--lg-glass-tint, transparent); }
+.lg-no-gpu .lg-material { border-radius: 26px; background: rgb(var(--lg-tint-rgb, 250 250 252) / .94); box-shadow: 0 0 0 .5px var(--lg-separator, #0003); }
+.lg-no-gpu .lg-material[data-tinted] { background: var(--lg-glass-tint); }
+.lg-no-gpu .lg-material[data-variant='lens'] { background: rgb(255 255 255 / .3); }
+/* The renderer's copy of the page only needs still frames. */
+.lg-mirror * { animation: none !important; caret-color: transparent !important; }
+.lg-glass[data-tinted] { color: #fff; }
+
+.lg-interactive { transition: transform .5s var(--lg-ease-bouncy); transform: translate(var(--lg-dx, 0), var(--lg-dy, 0)) scale(var(--lg-sx, 1), var(--lg-sy, 1)); touch-action: none; }
+.lg-interactive[data-pressed] { transform: translate(var(--lg-dx, 0), var(--lg-dy, 0)) scale(calc(var(--lg-sx, 1) * var(--lg-press, 1.08)), calc(var(--lg-sy, 1) * var(--lg-press, 1.08))); transition-duration: .3s; }
+
+.lg-container { position: relative; isolation: isolate; }
+
+/* Knob that turns from a white pill into a lens. Shared by toggles and sliders. */
+.lg-knob { position: absolute; width: 38px; height: 24px; isolation: isolate; }
+.lg-knob-face { position: absolute; inset: 0; border-radius: 99px; background: #fff; box-shadow: 0 .5px 1px rgb(0 0 0 / .08), 0 3px 8px rgb(0 0 0 / .12); transition: transform .4s var(--lg-ease-bouncy), opacity .2s; }
+.lg-knob .lg-knob-lens { inset: -7px -10px; z-index: 1; opacity: 0; transform: scale(.655, .63); transition: transform .45s var(--lg-ease-bouncy), opacity .2s; }
+[data-held] > .lg-knob > .lg-knob-face { opacity: 0; transform: scale(1.5); }
+[data-held] > .lg-knob > .lg-knob-lens { opacity: 1; transform: none; }
+
+/* Selection that slides under labels, and the lens that replaces it while held. */
+.lg-pill, .lg-lens { position: absolute; left: 0; top: 0; bottom: 0; width: var(--lg-item-w); pointer-events: none; transform: translateX(var(--lg-x, 0)) scale(var(--lg-stretch, 1), var(--lg-squash, 1)); }
+.lg-pill { border-radius: 99px; background: var(--lg-pill); transition: opacity .2s; }
+.lg-lens { z-index: 2; isolation: isolate; }
+.lg-lens > .lg-material { opacity: 0; transform: scale(.92); transition: transform .45s var(--lg-ease-bouncy), opacity .18s; }
+[data-held] .lg-pill, [data-held] .lg-pill > .lg-material { opacity: 0; }
+[data-held] .lg-lens > .lg-material { opacity: 1; transform: scale(1.13, 1.24); }

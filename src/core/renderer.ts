@@ -1,0 +1,503 @@
+import {continuousCorner, opticsAt, type GlassOptics, type GlassTone} from './optics';
+import {Mirror, type Host} from './mirror';
+import {BLUR_FS, COPY_FS, GLASS_FS, MAX_SHAPES, QUAD_VS} from './shaders';
+
+export interface GlassShape {x: number; y: number; w: number; h: number; radius: number}
+export interface GlassOptions {
+  /** Corner radius in px, or `capsule`. */
+  radius?: number | 'capsule';
+  optics?: GlassOptics;
+  /** Several shapes drawn as one liquid surface, in the element's own coordinates. At most 8. */
+  shapes?: () => GlassShape[];
+  /** Distance at which those shapes start to flow together. */
+  spacing?: number;
+  /** Leave out rim light, edge and shadow, as for bars and sidebars that meet the window edge. */
+  flat?: boolean;
+  /** Casts a visible shadow, as menus and alerts do. */
+  raised?: boolean;
+}
+export interface GlassHandle {update(options: GlassOptions): void; destroy(): void}
+
+interface Capture {
+  texElementSubImage2D(target: number, level: number, x: number, y: number, el: Element): void;
+}
+interface Stage extends HTMLCanvasElement {
+  requestPaint(): void;
+  getElementImageDefaultSize(el: Element): {width: number; height: number};
+  onpaint: ((e: Event & {changedElements?: Element[]}) => void) | null;
+}
+/** Reach of the fully scattered light. The screenshots only show that it is at least this wide. */
+const SCATTER = 32;
+type RGB = [number, number, number];
+interface Surface {
+  el: HTMLElement; host: HTMLElement; options: GlassOptions; canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D;
+  glow: number; glowAt: [number, number]; at: [number, number];
+}
+interface Box {x: number; y: number; r: number; b: number}
+/** A surface as it stands this frame. */
+interface Frame {
+  s?: Surface; host: Host; rect: Box; clip: Box; w: number; h: number; scale: number; alpha: number; order: number;
+  shapes: GlassShape[]; dark: number; tint: RGB; colour?: RGB; covered: boolean;
+}
+
+/** Room around a surface for its shadow. */
+const PAD = 32;
+const hit = (a: Box, b: Box) => a.x < b.r && b.x < a.r && a.y < b.b && b.y < a.b;
+const meet = (a: Box, b: Box): Box => ({x: Math.max(a.x, b.x), y: Math.max(a.y, b.y), r: Math.min(a.r, b.r), b: Math.min(a.b, b.b)});
+const box = (r: DOMRect): Box => ({x: r.left, y: r.top, r: r.right, b: r.bottom});
+const colour = (v: string): RGB | undefined => {
+  const n = v.match(/-?[\d.]+(?:e-?\d+)?/g)?.map(Number);
+  if (!n || n.length < 3) return;
+  const k = v.startsWith('rgb') ? 255 : 1;
+  // `color(srgb r g b)` is what browsers report for color-mix().
+  return [n[0] / k, n[1] / k, n[2] / k];
+};
+
+class Renderer {
+  private live: boolean;
+  private mirror?: Mirror;
+  private surfaces = new Map<HTMLElement, Surface>();
+  private layers = new Set<HTMLElement>();
+  private programs: Record<'copy' | 'blur' | 'glass', {p: WebGLProgram; u: (n: string) => WebGLUniformLocation | null}>;
+  private textures = new Map<Element, {tex: WebGLTexture; w: number; h: number; ready: boolean}>();
+  private targets: {tex: WebGLTexture; fb: WebGLFramebuffer}[] = [];
+  private order = new Map<Element, number>();
+  private clips = new Map<Element, Element[]>();
+  /** Size of the scene in device px. The stage is larger by the shadow margin, so that glass as wide as the page still fits. */
+  private W = 0;
+  private H = 0;
+  private raf = 0;
+  private until = 0;
+  private sorted = 0;
+  private stale = true;
+  private last = 0;
+
+  constructor(private gl: WebGL2RenderingContext, private stage: Stage) {
+    this.live = 'texElementSubImage2D' in gl && typeof stage.requestPaint === 'function';
+    stage.setAttribute('content', 'drawable');
+    stage.setAttribute('aria-hidden', 'true');
+    stage.inert = true;
+    stage.className = 'lg-stage';
+    stage.style.cssText = 'position:fixed;left:0;top:0;z-index:-2147483648;pointer-events:none;margin:0;border:0;padding:0';
+    // Outside <body>, so that observing the page never sees the copy.
+    document.documentElement.append(stage);
+    const build = (fs: string) => {
+      const p = gl.createProgram()!;
+      for (const [type, src] of [[gl.VERTEX_SHADER, QUAD_VS], [gl.FRAGMENT_SHADER, fs]] as const) {
+        const s = gl.createShader(type)!;
+        gl.shaderSource(s, src); gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(`Liquid Glass shader: ${gl.getShaderInfoLog(s)}`);
+        gl.attachShader(p, s);
+      }
+      gl.linkProgram(p);
+      const at = new Map<string, WebGLUniformLocation | null>();
+      return {p, u: (n: string) => { if (!at.has(n)) at.set(n, gl.getUniformLocation(p, n)); return at.get(n)!; }};
+    };
+    this.programs = {copy: build(COPY_FS), blur: build(BLUR_FS), glass: build(GLASS_FS)};
+    gl.bindVertexArray(gl.createVertexArray());
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.resize();
+
+    if (this.live) {
+      this.mirror = new Mirror(stage);
+      stage.onpaint = (e) => this.paint(e.changedElements);
+      this.scanLayers(document.body);
+      this.mirror.reset();
+    }
+    const wake = () => this.wake();
+    const observer = new MutationObserver((list) => {
+      const seen = list.filter((r) => !((r.target as Element).closest?.('.lg-material')));
+      if (!seen.length) return;
+      for (const r of seen) if (r.type === 'childList') {
+        this.stale = true;
+        for (const n of r.addedNodes) if (n instanceof Element) this.scanLayers(n);
+        for (const n of r.removedNodes) if (n instanceof Element && !n.isConnected) for (const l of this.layers) if (n.contains(l)) { this.layers.delete(l); this.mirror?.setHost(l, false); }
+      }
+      this.mirror?.mutate(seen);
+      this.wake();
+    });
+    observer.observe(document.body, {subtree: true, childList: true, characterData: true, attributes: true});
+    addEventListener('scroll', (e) => { if (e.target instanceof Element) this.mirror?.scrolled(e.target); this.wake(); }, {capture: true, passive: true});
+    addEventListener('resize', () => { this.resize(); this.wake(); });
+    for (const t of ['input', 'change']) addEventListener(t, (e) => { if (e.target instanceof Element) this.mirror?.value(e.target); this.wake(); }, true);
+    for (const t of ['transitionrun', 'animationstart', 'load']) addEventListener(t, wake, true);
+    document.fonts?.addEventListener('loadingdone', wake);
+    document.addEventListener('visibilitychange', wake);
+    stage.addEventListener('webglcontextlost', (e) => e.preventDefault());
+    stage.addEventListener('webglcontextrestored', () => { renderer = undefined; });
+  }
+
+  private scanLayers(root: Element) {
+    for (const el of [root, ...root.querySelectorAll('[data-lg-layer]')]) if (el instanceof HTMLElement && el.hasAttribute('data-lg-layer') && !this.layers.has(el)) {
+      this.layers.add(el);
+      this.mirror?.setHost(el, true);
+    }
+  }
+
+  private resize() {
+    const {gl, stage} = this, w = Math.max(1, Math.round(innerWidth * devicePixelRatio)), h = Math.max(1, Math.round(innerHeight * devicePixelRatio));
+    if (this.W === w && this.H === h && this.targets.length) return;
+    this.W = w; this.H = h;
+    const m = Math.ceil(PAD * 2 * devicePixelRatio);
+    stage.width = w + m; stage.height = h + m;
+    // The same scale as the page, so that layers are captured one to one.
+    stage.style.width = `${((w + m) * innerWidth) / w}px`; stage.style.height = `${((h + m) * innerHeight) / h}px`;
+    for (const t of this.targets) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); }
+    // 0 accumulates the scene. 1 and 2 are scratch for the direct image, 3 and 4 for the scattered one.
+    this.targets = [0, 1, 2, 3, 4].map(() => {
+      const tex = this.texture(w, h), fb = gl.createFramebuffer()!;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      return {tex, fb};
+    });
+  }
+  private texture(w: number, h: number) {
+    const {gl} = this, tex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    return tex;
+  }
+
+  attach(el: HTMLElement, options: GlassOptions): GlassHandle {
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = `position:absolute;left:${-PAD}px;top:${-PAD}px;width:calc(100% + ${PAD * 2}px);height:calc(100% + ${PAD * 2}px);max-width:none;pointer-events:none`;
+    el.append(canvas);
+    const s: Surface = {el, host: el.parentElement!, options, canvas, ctx: canvas.getContext('2d')!, glow: 0, glowAt: [0, 0], at: [-PAD, -PAD]};
+    this.surfaces.set(el, s);
+    this.mirror?.setHost(s.host, true);
+    this.stale = true;
+    this.wake();
+    return {
+      update: (o) => { s.options = o; this.wake(); },
+      destroy: () => {
+        this.surfaces.delete(el);
+        canvas.remove();
+        if (![...this.surfaces.values()].some((x) => x.host === s.host)) this.mirror?.setHost(s.host, false);
+        this.stale = true;
+        this.wake();
+      },
+    };
+  }
+
+  /** Renders until the page has been still for a moment. */
+  wake() {
+    this.until = performance.now() + 250;
+    if (!this.raf) this.raf = requestAnimationFrame(this.tick);
+  }
+  private tick = (now: number) => {
+    this.raf = 0;
+    const busy = now < this.until || this.mirror?.hasMedia || document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity);
+    if (this.live) { this.mirror!.measure(); this.collect(); this.stage.requestPaint(); } else this.paint();
+    if (busy && !document.hidden) this.raf = requestAnimationFrame(this.tick);
+  };
+
+  /** Paint order: z-index of every ancestor first, document order second. */
+  private sort() {
+    const now = performance.now();
+    if (!this.stale && now - this.sorted < 150) return;
+    this.stale = false; this.sorted = now;
+    const list = [...new Set([...[...this.surfaces.values()].map((s) => s.host), ...this.layers])].filter((e) => e.isConnected);
+    this.clips.clear(); this.order.clear();
+    const paths = new Map<Element, [number, Element][]>();
+    for (const e of list) {
+      const path: [number, Element][] = [], clips: Element[] = [];
+      for (let p: Element | null = e; p && p !== document.documentElement; p = p.parentElement) {
+        const c = getComputedStyle(p);
+        if (c.zIndex !== 'auto') path.unshift([Number(c.zIndex), p]);
+        if (p !== e && p !== document.body && c.overflow !== 'visible' && c.display !== 'contents') clips.push(p);
+      }
+      paths.set(e, path); this.clips.set(e, clips);
+    }
+    const before = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+    list.sort((a, b) => {
+      const x = paths.get(a)!, y = paths.get(b)!;
+      for (let i = 0; i < Math.max(x.length, y.length); i++) {
+        if (x[i]?.[1] === y[i]?.[1]) continue;
+        const d = (x[i]?.[0] ?? 0) - (y[i]?.[0] ?? 0);
+        return d || before(a, b);
+      }
+      return before(a, b);
+    });
+    list.forEach((e, i) => this.order.set(e, i));
+  }
+
+  private frames: Frame[] = [];
+  private collect() {
+    this.sort();
+    const view: Box = {x: 0, y: 0, r: innerWidth, b: innerHeight}, out: Frame[] = [];
+    const hosts = this.mirror?.hosts;
+    const visible = (el: HTMLElement, host: Element) => {
+      const r = box(el.getBoundingClientRect());
+      if (r.r - r.x < 1 || r.b - r.y < 1) return;
+      let clip = view;
+      for (const c of this.clips.get(host) ?? []) clip = meet(clip, box(c.getBoundingClientRect()));
+      // The shadow reaches further than the glass.
+      return hit({x: r.x - PAD, y: r.y - PAD, r: r.r + PAD, b: r.b + PAD}, clip) ? {rect: r, clip} : undefined;
+    };
+    for (const s of this.surfaces.values()) {
+      const v = visible(s.el, s.host);
+      if (!v) continue;
+      const c = getComputedStyle(s.el), alpha = Number(c.opacity) * Number(getComputedStyle(s.host).opacity);
+      if (alpha < 0.01 || c.visibility === 'hidden') continue;
+      const w = s.el.offsetWidth, h = s.el.offsetHeight;
+      if (!w || !h) continue;
+      const r = s.options.radius ?? 'capsule';
+      const shapes = s.options.shapes?.().slice(0, MAX_SHAPES) ?? [{x: 0, y: 0, w, h, radius: r === 'capsule' ? 1e4 : r}];
+      const tint = c.getPropertyValue('--lg-tint-rgb').trim().split(/[\s,]+/).map((n) => Number(n) / 255) as RGB;
+      out.push({s, host: hosts?.get(s.host) ?? {el: s.host, w, h}, ...v, w, h, scale: (v.rect.r - v.rect.x) / w, alpha, order: this.order.get(s.host) ?? 0, shapes,
+        dark: Number(c.getPropertyValue('--lg-dark')) || 0, tint: tint.length === 3 ? tint : [0.98, 0.98, 0.988], colour: s.el.hasAttribute('data-tinted') ? colour(c.color) : undefined, covered: false});
+    }
+    for (const el of this.layers) {
+      const v = visible(el, el), alpha = v ? Number(getComputedStyle(el).opacity) : 0, host = hosts?.get(el);
+      if (v && host && alpha > 0.01) out.push({host, ...v, w: host.w, h: host.h, scale: 1, alpha, order: this.order.get(el) ?? 0, shapes: [], dark: 0, tint: [0, 0, 0], covered: false});
+    }
+    out.sort((a, b) => a.order - b.order);
+    for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length && !out[i].covered; j++) if (out[j].s && hit(out[i].rect, out[j].rect)) out[i].covered = true;
+    if (this.mirror) {
+      const need = new Set(out.filter((f) => f.covered).map((f) => f.host));
+      for (const h of this.mirror.hosts.values()) {
+        const had = h.layer;
+        this.mirror.setLayer(h, need.has(h));
+        if (had && !h.layer) { const t = this.textures.get(had); if (t) this.gl.deleteTexture(t.tex); this.textures.delete(had); }
+      }
+    }
+    this.frames = out;
+  }
+
+  private use(name: 'copy' | 'blur' | 'glass') { const p = this.programs[name]; this.gl.useProgram(p.p); return p.u; }
+  private target(i: number | null, w: number, h: number, x = 0, y = 0) {
+    this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, i === null ? null : this.targets[i].fb);
+    this.gl.viewport(x, y, w, h);
+  }
+  private quad() { this.gl.drawArrays(this.gl.TRIANGLE_STRIP, 0, 4); }
+
+  private upload(el: Element) {
+    const {gl, stage} = this;
+    let size: {width: number; height: number};
+    try { size = stage.getElementImageDefaultSize(el); } catch { return; }
+    const w = Math.ceil(size.width), h = Math.ceil(size.height);
+    if (!w || !h) return;
+    let t = this.textures.get(el);
+    if (!t || t.w !== w || t.h !== h) {
+      if (t) gl.deleteTexture(t.tex);
+      this.textures.set(el, (t = {tex: this.texture(w, h), w, h, ready: false}));
+    }
+    gl.bindTexture(gl.TEXTURE_2D, t.tex);
+    try { (gl as unknown as Capture).texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, el); t.ready = true; } catch { /* Not laid out yet. It is reported as changed again once it is. */ }
+  }
+
+  private paint(changed?: Element[]) {
+    const {gl} = this;
+    if (gl.isContextLost()) return;
+    if (this.live) {
+      for (const el of changed ?? []) if (el.isConnected) this.upload(el);
+      if (!this.textures.get(this.mirror!.base)?.ready) return;
+    } else this.collect();
+    const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000), {W, H} = this, dpr = W / innerWidth;
+    this.last = now;
+    gl.disable(gl.SCISSOR_TEST);
+    if (this.live) {
+      this.target(0, W, H);
+      gl.disable(gl.BLEND);
+      this.layerQuad(this.textures.get(this.mirror!.base)!.tex, {x: 0, y: 0, r: innerWidth, b: innerHeight}, 1);
+      gl.enable(gl.BLEND);
+    }
+    for (const f of this.frames) {
+      if (f.s && f.s.el.isConnected) this.surface(f, f.s, dpr, dt);
+      const t = f.covered && f.host.layer && this.textures.get(f.host.layer);
+      if (!t || !t.ready) continue;
+      this.target(0, W, H);
+      this.scissor(f.clip, dpr, H);
+      const r = f.host.el.getBoundingClientRect();
+      this.layerQuad(t.tex, box(r), f.s ? 1 : f.alpha);
+      gl.disable(gl.SCISSOR_TEST);
+    }
+    this.flush();
+  }
+
+  /** Finished surfaces waiting in the default framebuffer. Copying them out together costs one snapshot of it instead of one each. */
+  private atlas: {s: Surface; x: number; y: number; w: number; h: number}[] = [];
+  private shelf = {x: 0, y: 0, h: 0};
+  private reserve(w: number, h: number): [number, number] {
+    const {shelf, stage} = this;
+    if (shelf.x + w > stage.width) { shelf.y += shelf.h; shelf.x = shelf.h = 0; }
+    if (shelf.y + h > stage.height) this.flush();
+    const at: [number, number] = [shelf.x, shelf.y];
+    shelf.x += w; shelf.h = Math.max(shelf.h, h);
+    return at;
+  }
+  private flush() {
+    const {gl, stage, shelf} = this;
+    for (const {s, x, y, w, h} of this.atlas) {
+      if (s.canvas.width !== w || s.canvas.height !== h) { s.canvas.width = w; s.canvas.height = h; } else s.ctx.clearRect(0, 0, w, h);
+      s.ctx.drawImage(stage, x, y, w, h, 0, 0, w, h);
+    }
+    this.atlas = [];
+    shelf.x = shelf.y = shelf.h = 0;
+    this.target(null, stage.width, stage.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+  private scissor(c: Box, dpr: number, H: number) {
+    // Row 0 of the scene is its top.
+    const x = Math.max(0, Math.floor(c.x * dpr)), y = Math.max(0, Math.floor(c.y * dpr));
+    this.gl.enable(this.gl.SCISSOR_TEST);
+    this.gl.scissor(x, y, Math.max(0, Math.ceil(c.r * dpr) - x), Math.max(0, Math.min(H, Math.ceil(c.b * dpr)) - y));
+  }
+  private layerQuad(tex: WebGLTexture, r: Box, alpha: number) {
+    const {gl} = this, u = this.use('copy');
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.uniform4f(u('uRect'), r.x, r.y, r.r - r.x, r.b - r.y);
+    gl.uniform4f(u('uClip'), 2 / innerWidth, 2 / innerHeight, -1, -1);
+    gl.uniform1f(u('uAlpha'), alpha);
+    this.quad();
+  }
+
+  /** Blurs a region of the scene. Returns the scratch texture and how screen px map into it. */
+  private blur(region: Box, sigma: number, a: number) {
+    const {gl, W, H} = this;
+    const reach = Math.ceil(sigma * 3) + 2;
+    const r = meet({x: Math.floor(region.x) - reach, y: Math.floor(region.y) - reach, r: Math.ceil(region.r) + reach, b: Math.ceil(region.b) + reach}, {x: 0, y: 0, r: W, b: H});
+    if (sigma < 0.3 || r.r <= r.x || r.b <= r.y) return {tex: this.targets[0].tex, x: 0, y: 0, w: W, h: H};
+    const u = this.use('blur');
+    gl.disable(gl.BLEND);
+    gl.uniform4f(u('uRect'), 0, 0, 1, 1);
+    gl.uniform4f(u('uClip'), 2, 2, -1, -1);
+    let src = 0, sx = r.x, sy = r.y, w = r.r - r.x, h = r.b - r.y, k = 1;
+    const pass = (dw: number, dh: number, dx: number, dy: number, s: number) => {
+      const dst = src === a ? a + 1 : a;
+      this.target(dst, dw, dh);
+      gl.bindTexture(gl.TEXTURE_2D, this.targets[src].tex);
+      gl.uniform4f(u('uSrc'), sx / W, sy / H, w / W, h / H);
+      gl.uniform4f(u('uBounds'), (sx + 0.5) / W, (sy + 0.5) / H, (sx + w - 0.5) / W, (sy + h - 0.5) / H);
+      gl.uniform2f(u('uDir'), dx / W, dy / H);
+      gl.uniform1f(u('uSigma'), s);
+      this.quad();
+      src = dst; sx = sy = 0; w = dw; h = dh;
+    };
+    // Halve until the kernel is small.
+    while (sigma / k > 5 && w > 8 && h > 8) { pass(Math.ceil(w / 2), Math.ceil(h / 2), 0, 0, 0); k *= 2; }
+    pass(w, h, 1, 0, sigma / k);
+    pass(w, h, 0, 1, sigma / k);
+    gl.enable(gl.BLEND);
+    return {tex: this.targets[src].tex, x: r.x, y: r.y, w, h, sw: r.r - r.x, sh: r.b - r.y};
+  }
+
+  private surface(f: Frame, s: Surface, dpr: number, dt: number) {
+    const {gl, stage, W, H} = this, o = s.options.optics ?? opticsAt(0.5);
+    const inside = meet(f.rect, f.clip), sees = this.live;
+    const region = {x: inside.x * dpr, y: inside.y * dpr, r: inside.r * dpr, b: inside.b * dpr};
+    const back = sees ? this.blur(region, o.frost * f.scale * dpr, 1) : null;
+    const wide = sees && o.diffusion > 0 ? this.blur(region, SCATTER * f.scale * dpr, 3) : null;
+
+    const pressed = s.host.dataset.pressed !== undefined;
+    if (pressed) s.glowAt = [parseFloat(s.host.style.getPropertyValue('--lg-px')) || f.w / 2, parseFloat(s.host.style.getPropertyValue('--lg-py')) || f.h / 2];
+    s.glow += ((pressed ? 1 : 0) - s.glow) * (1 - Math.exp(-dt * (pressed ? 18 : 7)));
+    if (s.glow > 0.004 && !pressed) this.wake(); else if (!pressed) s.glow = 0;
+
+    const u = this.use('glass');
+    const shapes = f.shapes.length ? f.shapes : [{x: -999, y: -999, w: 1, h: 1, radius: 0}];
+    const box4 = new Float32Array(MAX_SHAPES * 4), corner = new Float32Array(MAX_SHAPES * 2);
+    let half = Infinity;
+    shapes.forEach((q, i) => {
+      const c = continuousCorner(q.w, q.h, q.radius);
+      box4.set([q.x + q.w / 2, q.y + q.h / 2, q.w / 2, q.h / 2], i * 4);
+      corner.set([c.extent, c.n], i * 2);
+      half = Math.min(half, q.w / 2, q.h / 2);
+    });
+    const flat = s.options.flat, lens = o.magnify > 1.001, mix = (a: number, b: number) => a + (b - a) * f.dark;
+    // Glass too small for the full bend gets a proportionally smaller one.
+    const small = Math.min(1, half / 24), tone = (k: keyof GlassTone) => mix(o.light[k], o.dark[k]);
+    gl.uniform4fv(u('uShape'), box4);
+    gl.uniform2fv(u('uCorner'), corner);
+    gl.uniform1i(u('uCount'), shapes.length);
+    gl.uniform1f(u('uMerge'), (s.options.spacing ?? 0) * 2);
+    gl.uniform2f(u('uCentre'), f.w / 2, f.h / 2);
+    gl.uniform2f(u('uBend'), flat ? 0 : o.refraction * small, Math.max(0.01, o.falloff * small));
+    gl.uniform1f(u('uDiffusion'), wide ? o.diffusion : 0);
+    gl.uniform1f(u('uDispersion'), o.dispersion);
+    gl.uniform1f(u('uMagnify'), o.magnify);
+    gl.uniform1f(u('uHasBackdrop'), sees ? 1 : 0);
+    gl.uniform4f(u('uTone'), tone('gain'), tone('lift') / 255, tone('saturation'), o.cut);
+    gl.uniform4f(u('uTint'), ...f.tint, o.wash);
+    gl.uniform4f(u('uColour'), ...(f.colour ?? ([0, 0, 0] as RGB)), f.colour ? 0.92 : 0);
+    if (flat) gl.uniform4f(u('uEdge'), 0, 0, 0, 0);
+    else gl.uniform4f(u('uEdge'), f.colour ? 0.6 : 1, mix(0.21, 0), mix(0.95, 1.3), lens ? 1 : 0);
+    gl.uniform2f(u('uRim'), mix(0.11, 0.235), mix(0.4, 0.16));
+    gl.uniform1f(u('uShadow'), flat ? 0 : s.options.raised ? mix(0.05, 0.12) : 0.006);
+    gl.uniform3f(u('uGlow'), s.glowAt[0], s.glowAt[1], s.glow * mix(1, 0.55));
+    gl.uniform1i(u('uTex'), 0);
+    gl.uniform1i(u('uWide'), 1);
+    const place = (b: NonNullable<typeof back>, map: string, bounds: string) => {
+      const kx = b.sw ? b.w / b.sw : 1, ky = b.sh ? b.h / b.sh : 1;
+      gl.uniform4f(u(map), (f.scale * dpr * kx) / W, ((f.rect.b - f.rect.y) / f.h) * dpr * ky / H, ((f.rect.x * dpr - b.x) * kx) / W, ((f.rect.y * dpr - b.y) * ky) / H);
+      gl.uniform4f(u(bounds), 0.5 / W, 0.5 / H, (b.w - 0.5) / W, (b.h - 0.5) / H);
+      gl.bindTexture(gl.TEXTURE_2D, b.tex);
+    };
+    if (wide) { gl.activeTexture(gl.TEXTURE1); place(wide, 'uWideMap', 'uWideBounds'); gl.activeTexture(gl.TEXTURE0); }
+    if (back) place(back, 'uMap', 'uBounds');
+    // Land the canvas on whole device pixels, or the browser would resample it and smear the hairlines.
+    const snap = (at: number) => (Math.abs(f.scale - 1) < 1e-3 ? Math.round(at * dpr) / dpr - at : 0);
+    const ox = snap(f.rect.x - PAD) - PAD, oy = snap(f.rect.y - PAD) - PAD;
+    if (Math.abs(ox - s.at[0]) + Math.abs(oy - s.at[1]) > 0.02) { s.at = [ox, oy]; s.canvas.style.left = `${ox}px`; s.canvas.style.top = `${oy}px`; }
+    gl.uniform4f(u('uRect'), ox, oy, f.w + PAD * 2, f.h + PAD * 2);
+
+    // Into the element's own canvas. The default framebuffer is upside down compared to the scene.
+    const pw = Math.round((f.w + PAD * 2) * dpr), ph = Math.round((f.h + PAD * 2) * dpr), fit = Math.min(1, stage.width / pw, stage.height / ph), SH = stage.height, cw = Math.round(pw * fit), ch = Math.round(ph * fit);
+    const [ax, ay] = this.reserve(cw, ch);
+    this.target(null, cw, ch, ax, SH - ay - ch);
+    const clip = (x: number, y: number, w: number, h: number) => gl.uniform4f(u('uClip'), 2 / w, -2 / h, -1 - (2 * x) / w, 1 + (2 * y) / h);
+    clip(ox, oy, f.w + PAD * 2, f.h + PAD * 2);
+    gl.uniform1f(u('uPx'), dpr * fit);
+    gl.uniform1f(u('uAlpha'), 1);
+    this.quad();
+    this.atlas.push({s, x: ax, y: ay, w: cw, h: ch});
+
+    // And into the scene, for whatever glass lies on top of this one.
+    if (f.covered && sees) {
+      this.target(0, W, H);
+      this.scissor(f.clip, dpr, H);
+      const sy = (f.rect.b - f.rect.y) / f.h;
+      gl.uniform4f(u('uClip'), (2 * f.scale) / innerWidth, (2 * sy) / innerHeight, (2 * f.rect.x) / innerWidth - 1, (2 * f.rect.y) / innerHeight - 1);
+      gl.uniform1f(u('uPx'), f.scale * dpr);
+      gl.uniform1f(u('uAlpha'), f.alpha);
+      if (back!.tex === this.targets[0].tex) {
+        // Unblurred glass samples the scene it is about to be drawn into, so it reads from a copy.
+        gl.bindTexture(gl.TEXTURE_2D, this.targets[1].tex);
+        gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, W, H);
+      }
+      this.quad();
+      gl.disable(gl.SCISSOR_TEST);
+    }
+  }
+
+  get capturing() { return this.live; }
+}
+
+let renderer: Renderer | undefined | null;
+function shared(): Renderer | null {
+  if (renderer === undefined) {
+    const stage = document.createElement('canvas') as Stage;
+    const gl = stage.getContext('webgl2', {alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance'});
+    renderer = gl ? new Renderer(gl, stage) : null;
+    if (!gl) document.documentElement.classList.add('lg-no-gpu');
+  }
+  return renderer;
+}
+
+/** Whether this browser can hand the live page to the GPU, which refraction needs. */
+export const supportsRefraction = () => !!shared()?.capturing;
+
+/**
+ * Turns an element into glass. It should be an empty, absolutely positioned layer
+ * behind its siblings: its parent's other children are treated as lying on the glass.
+ */
+export function attachGlass(el: HTMLElement, options: GlassOptions = {}): GlassHandle {
+  return shared()?.attach(el, options) ?? {update() {}, destroy() {}};
+}
+
+/** Call after a change the page cannot announce by itself, such as drawing into a canvas behind the glass. */
+export const refreshGlass = () => shared()?.wake();

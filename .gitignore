@@ -1,5 +1,5 @@
 node_modules
 dist
-dist-site
+dist-demo
 *.tgz
-.export-target
+test-results

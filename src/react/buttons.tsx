@@ -1,0 +1,61 @@
+import {type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode, type Ref} from 'react';
+import {cx} from './context';
+import {Glass} from './glass';
+import {Icons} from './icons';
+
+export type ControlSize = 'mini' | 'small' | 'medium' | 'large' | 'xlarge';
+export type ButtonVariant = 'glass' | 'prominent' | 'clear' | 'filled' | 'tinted' | 'bordered' | 'borderless';
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
+  size?: ControlSize;
+  icon?: ReactNode;
+  role?: 'button' | 'destructive' | 'cancel' | (string & {});
+  /** Overrides the accent colour. */
+  tint?: string;
+  /** Stretch to the width of the parent. */
+  block?: boolean;
+  ref?: Ref<HTMLButtonElement>;
+}
+
+/** Glass, prominent glass, and the four standard styles. An icon with no children gives a round button. */
+export function Button({variant = 'glass', size = 'medium', icon, role, tint, block, className, children, type = 'button', ref, ...rest}: ButtonProps) {
+  const destructive = role === 'destructive';
+  const shared = {
+    ...rest, type,
+    role: role === 'destructive' || role === 'cancel' ? undefined : role,
+    className: cx('lg-button', className),
+    'data-variant': variant, 'data-size': size, 'data-block': block || undefined,
+    'data-icon-only': (icon && children === undefined) || undefined, 'data-destructive': destructive || undefined,
+  };
+  const colour = tint ?? (destructive ? 'var(--lg-red)' : 'var(--lg-accent)');
+  const body = <span className="lg-button-label">{icon && <span className="lg-icon">{icon}</span>}{children}</span>;
+  if (variant === 'glass' || variant === 'prominent' || variant === 'clear') {
+    return (
+      <Glass as="button" {...(shared as HTMLAttributes<HTMLElement>)} ref={ref as Ref<HTMLElement>} interactive={!rest.disabled}
+        variant={variant === 'clear' ? 'clear' : 'regular'} tint={variant === 'prominent' ? colour : undefined}>{body}</Glass>
+    );
+  }
+  return <button {...shared} ref={ref} style={{...rest.style, ...({'--lg-control-tint': colour} as object)}}>{body}</button>;
+}
+
+/** Buttons that share one capsule of glass, as toolbar items grouped by purpose do. */
+export function ButtonGroup({className, children, ...rest}: HTMLAttributes<HTMLElement>) {
+  return <Glass {...rest} role="group" className={cx('lg-button-group', className)}>{children}</Glass>;
+}
+
+export interface ToolbarButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {icon?: ReactNode; selected?: boolean; badge?: ReactNode; ref?: Ref<HTMLButtonElement>}
+/** A borderless item for `ButtonGroup`, `Toolbar` and `NavigationBar`. */
+export function ToolbarButton({icon, selected, badge, className, children, ...rest}: ToolbarButtonProps) {
+  return (
+    <button type="button" {...rest} className={cx('lg-toolbar-button', className)} aria-pressed={selected} data-icon-only={(icon && !children) || undefined}>
+      {icon && <span className="lg-icon">{icon}</span>}{children}
+      {badge !== undefined && <span className="lg-badge">{badge}</span>}
+    </button>
+  );
+}
+
+export const CloseButton = (p: Omit<ButtonProps, 'icon' | 'children'>) => <Button aria-label="Close" {...p} icon={<Icons.close />} />;
+
+export interface LinkProps extends React.AnchorHTMLAttributes<HTMLAnchorElement> {}
+export const Link = ({className, ...p}: LinkProps) => <a {...p} className={cx('lg-link', className)} />;
