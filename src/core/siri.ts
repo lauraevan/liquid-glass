@@ -1,4 +1,4 @@
-import {QUAD_VS} from './shaders';
+import {shared} from './renderer';
 
 const SIRI_FS = `#version 300 es
 precision highp float;
@@ -61,35 +61,17 @@ export class SiriEffect {
   private glow = 0;
   private want = 0;
   private last = 0;
-  private photo = false;
   private skip = false;
-  private gl: WebGL2RenderingContext | null;
-  private at = new Map<string, WebGLUniformLocation | null>();
-  private program?: WebGLProgram;
+  private gpu = shared();
+  private tex: WebGLTexture | null = null;
+  private ctx: CanvasRenderingContext2D;
 
-  constructor(private canvas: HTMLCanvasElement, public options: SiriOptions = {}) {
-    const gl = this.gl = canvas.getContext('webgl2', {alpha: true, premultipliedAlpha: true, antialias: false, depth: false});
-    if (!gl) return;
-    const p = this.program = gl.createProgram()!;
-    for (const [type, src] of [[gl.VERTEX_SHADER, QUAD_VS], [gl.FRAGMENT_SHADER, SIRI_FS]] as const) {
-      const s = gl.createShader(type)!;
-      gl.shaderSource(s, src); gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(`Siri shader: ${gl.getShaderInfoLog(s)}`);
-      gl.attachShader(p, s);
-    }
-    gl.linkProgram(p); gl.useProgram(p);
-    gl.bindVertexArray(gl.createVertexArray());
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
-  }
+  constructor(private canvas: HTMLCanvasElement, public options: SiriOptions = {}) { this.ctx = canvas.getContext('2d')!; }
 
   /** `picture` is what the wave bends and blurs, see `snapshotPage`. Without one it only tints. */
   start(picture: HTMLCanvasElement | null) {
-    const {gl} = this;
     this.want = 1;
-    this.photo = !!picture;
-    if (gl && picture) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, picture); gl.generateMipmap(gl.TEXTURE_2D); }
+    this.tex = this.gpu?.picture(picture, this.tex) ?? null;
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     // The clock starts with the first frame, so a slow one does not swallow the wave.
     this.began = still ? -1e4 : Infinity;
@@ -97,13 +79,12 @@ export class SiriEffect {
     this.run();
   }
   stop() { this.want = 0; this.run(); }
-  destroy() { cancelAnimationFrame(this.raf); this.raf = -1; }
+  destroy() { cancelAnimationFrame(this.raf); this.raf = -1; this.gpu?.picture(null, this.tex); this.tex = null; }
 
-  private run() { if (!this.raf && this.gl) { this.last = performance.now(); this.raf = requestAnimationFrame(this.frame); } }
-  private u(n: string) { if (!this.at.has(n)) this.at.set(n, this.gl!.getUniformLocation(this.program!, n)); return this.at.get(n)!; }
+  private run() { if (!this.raf && this.gpu) { this.last = performance.now(); this.raf = requestAnimationFrame(this.frame); } }
   private frame = (now: number) => {
     if (this.began === Infinity) this.began = now;
-    const {canvas, options} = this, gl = this.gl!, wave = Math.max(0, now - this.began);
+    const {canvas, options} = this, wave = Math.max(0, now - this.began);
     this.raf = requestAnimationFrame(this.frame);
     // The resting glow turns slowly, every other frame will do.
     if ((this.skip = !this.skip) && wave > 1300 && this.want && this.glow > 0.99) return;
@@ -113,19 +94,17 @@ export class SiriEffect {
     if (!w || !h) return;
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     const gone = !this.want && this.glow < 0.01, [ox, oy] = options.origin ?? [1, 0.34];
-    gl.viewport(0, 0, w, h);
-    gl.uniform4f(this.u('uRect'), 0, 0, 1, 1);
-    gl.uniform4f(this.u('uClip'), 2, -2, -1, 1);
-    gl.uniform4f(this.u('uCrop'), r.left / innerWidth, r.top / innerHeight, r.width / innerWidth, r.height / innerHeight);
-    gl.uniform2f(this.u('uSize'), r.width, r.height);
-    gl.uniform2f(this.u('uOrigin'), ox * r.width, oy * r.height);
-    gl.uniform1f(this.u('uPhoto'), this.photo ? 1 : 0);
-    gl.uniform1f(this.u('uWave'), this.want ? wave : 1e5);
-    gl.uniform1f(this.u('uGlow'), gone ? 0 : this.glow);
-    gl.uniform1f(this.u('uTime'), now / 1000 % 3600);
-    gl.uniform1f(this.u('uRadius'), options.radius ?? 0);
-    gl.uniform1f(this.u('uDpr'), dpr);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    this.gpu!.effect(SIRI_FS, this.ctx, this.tex, (gl, u) => {
+      gl.uniform4f(u('uCrop'), r.left / innerWidth, r.top / innerHeight, r.width / innerWidth, r.height / innerHeight);
+      gl.uniform2f(u('uSize'), r.width, r.height);
+      gl.uniform2f(u('uOrigin'), ox * r.width, oy * r.height);
+      gl.uniform1f(u('uPhoto'), this.tex ? 1 : 0);
+      gl.uniform1f(u('uWave'), this.want ? wave : 1e5);
+      gl.uniform1f(u('uGlow'), gone ? 0 : this.glow);
+      gl.uniform1f(u('uTime'), now / 1000 % 3600);
+      gl.uniform1f(u('uRadius'), options.radius ?? 0);
+      gl.uniform1f(u('uDpr'), dpr);
+    });
     if (gone) { cancelAnimationFrame(this.raf); this.raf = 0; this.glow = 0; }
   };
 }

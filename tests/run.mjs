@@ -204,9 +204,8 @@ await test('Siri: the wave crosses the page, the glow stays at the edge, Escape 
   await p.waitForTimeout(2600);
   const alpha = await p.evaluate(() => new Promise((done) => {
     const c = document.querySelector('body .lg-siri-light canvas'), k = c.width / 402;
-    // Read back right after a draw, while the drawing buffer still holds it.
-    const gl = c.getContext('webgl2'), draw = gl.drawArrays.bind(gl);
-    gl.drawArrays = (...a) => { draw(...a); const at = (x, y) => { const b = new Uint8Array(4); gl.readPixels(x * k, c.height - y * k, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); return b[3]; }; done([at(1, 300), at(8, 300), at(200, 300)]); };
+    const at = (x, y) => c.getContext('2d').getImageData(x * k, y * k, 1, 1).data[3];
+    done([at(1, 300), at(8, 300), at(200, 300)]);
   }));
   assert.ok(alpha[0] > 180 && alpha[1] > 15 && alpha[1] < 80 && alpha[2] === 0, `alpha at 1, 8 and 200px is ${alpha}`);
   await p.locator('body').getByRole('textbox', {name: 'Ask Siri'}).fill('Hello'); await p.keyboard.press('Enter');

@@ -32,6 +32,7 @@ interface Stage extends HTMLCanvasElement {
 /** Reach of the fully scattered light. The screenshots only show that it is at least this wide. */
 const SCATTER = 18;
 type RGB = [number, number, number];
+interface Program {p: WebGLProgram; u: (n: string) => WebGLUniformLocation | null}
 interface Surface {
   el: HTMLElement; host: HTMLElement; options: GlassOptions; canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D;
   glow: number; glowAt: [number, number]; at: [number, number];
@@ -64,7 +65,7 @@ class Renderer {
   private source!: Mirror | Painter;
   private surfaces = new Map<HTMLElement, Surface>();
   private layers = new Set<HTMLElement>();
-  private programs: Record<'copy' | 'blur' | 'glass', {p: WebGLProgram; u: (n: string) => WebGLUniformLocation | null}>;
+  private programs: Record<'copy' | 'blur' | 'glass', Program>;
   private textures = new Map<Element, {tex: WebGLTexture; w: number; h: number; ready: boolean}>();
   private targets: {tex: WebGLTexture; fb: WebGLFramebuffer}[] = [];
   private order = new Map<Element, number>();
@@ -87,19 +88,7 @@ class Renderer {
     stage.style.cssText = 'position:fixed;left:0;top:0;z-index:-2147483648;pointer-events:none;margin:0;border:0;padding:0';
     // Outside <body>, so that observing the page never sees the copy.
     document.documentElement.append(stage);
-    const build = (fs: string) => {
-      const p = gl.createProgram()!;
-      for (const [type, src] of [[gl.VERTEX_SHADER, QUAD_VS], [gl.FRAGMENT_SHADER, fs]] as const) {
-        const s = gl.createShader(type)!;
-        gl.shaderSource(s, src); gl.compileShader(s);
-        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(`Liquid Glass shader: ${gl.getShaderInfoLog(s)}`);
-        gl.attachShader(p, s);
-      }
-      gl.linkProgram(p);
-      const at = new Map<string, WebGLUniformLocation | null>();
-      return {p, u: (n: string) => { if (!at.has(n)) at.set(n, gl.getUniformLocation(p, n)); return at.get(n)!; }};
-    };
-    this.programs = {copy: build(COPY_FS), blur: build(BLUR_FS), glass: build(GLASS_FS)};
+    this.programs = {copy: this.build(COPY_FS), blur: this.build(BLUR_FS), glass: this.build(GLASS_FS)};
     gl.bindVertexArray(gl.createVertexArray());
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.enable(gl.BLEND);
@@ -138,6 +127,53 @@ class Renderer {
     document.addEventListener('visibilitychange', wake);
     stage.addEventListener('webglcontextlost', (e) => e.preventDefault());
     stage.addEventListener('webglcontextrestored', () => { renderer = undefined; });
+  }
+
+  private build(fs: string): Program {
+    const {gl} = this, p = gl.createProgram()!;
+    for (const [type, src] of [[gl.VERTEX_SHADER, QUAD_VS], [gl.FRAGMENT_SHADER, fs]] as const) {
+      const s = gl.createShader(type)!;
+      gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(`Liquid Glass shader: ${gl.getShaderInfoLog(s)}`);
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    const at = new Map<string, WebGLUniformLocation | null>();
+    return {p, u: (n) => { if (!at.has(n)) at.set(n, gl.getUniformLocation(p, n)); return at.get(n)!; }};
+  }
+
+  private effects = new Map<string, Program>();
+  /**
+   * Runs a shader over a whole canvas. It shares the glass's context: browsers allow only a few,
+   * and WebKit was seen mixing up textures between two that draw in the same frame.
+   */
+  effect(fs: string, ctx: CanvasRenderingContext2D, picture: WebGLTexture | null, set: (gl: WebGL2RenderingContext, u: Program['u']) => void) {
+    const {gl, stage} = this, {width, height} = ctx.canvas, w = Math.min(width, stage.width), h = Math.min(height, stage.height);
+    if (gl.isContextLost()) return;
+    let e = this.effects.get(fs);
+    if (!e) this.effects.set(fs, (e = this.build(fs)));
+    gl.disable(gl.SCISSOR_TEST);
+    this.target(null, w, h, 0, stage.height - h);
+    gl.useProgram(e.p);
+    gl.bindTexture(gl.TEXTURE_2D, picture);
+    gl.uniform4f(e.u('uRect'), 0, 0, 1, 1);
+    gl.uniform4f(e.u('uClip'), 2, -2, -1, 1);
+    set(gl, e.u);
+    this.quad();
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(stage, 0, 0, w, h, 0, 0, width, height);
+    this.flush();
+  }
+  /** Uploads a picture with smaller versions of itself, for cheap wide blurs. Without a canvas it only deletes `old`. */
+  picture(c: HTMLCanvasElement | null, old: WebGLTexture | null) {
+    const {gl} = this;
+    if (old) gl.deleteTexture(old);
+    if (!c) return null;
+    const tex = this.texture(1, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    return tex;
   }
 
   private scanLayers(root: Element) {
@@ -532,7 +568,8 @@ class Renderer {
 }
 
 let renderer: Renderer | undefined | null;
-function shared(): Renderer | null {
+/** The one renderer all glass and effects draw with, or null without WebGL2. */
+export function shared(): Renderer | null {
   if (renderer === undefined) {
     const stage = document.createElement('canvas') as Stage;
     const gl = stage.getContext('webgl2', {alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance'});
