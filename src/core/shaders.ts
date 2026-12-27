@@ -54,7 +54,8 @@ uniform vec4 uTint;         // surface colour, coverage in a
 uniform vec4 uColour;       // prominent colour, coverage in a
 uniform vec4 uEdge;         // rim light, hairline on top and bottom, hairline on the sides, lens
 uniform vec2 uRim;          // rim light of its own, and share taken from the backdrop
-uniform float uShadow;
+uniform float uShadow, uDark;
+uniform vec2 uDepth;        // how much this is a bar, how much a panel
 uniform vec3 uGlow;         // position xy, strength
 in vec2 vPos; out vec4 o;
 
@@ -101,9 +102,19 @@ void main() {
   }
   vec3 raw = col;
   float luma = dot(col, vec3(.2126, .7152, .0722));
-  col = clamp(uTone.x * (luma + uTone.z * (col - luma)) + uTone.y, 0., 1.);
+  float grey = uTone.x * luma + uTone.y;
+  vec3 hue = uTone.x * uTone.z * (col - luma);
+  // Colours too strong to show give up some saturation, not only the channel that ran out.
+  float most = max(hue.r, max(hue.g, hue.b)), least = min(hue.r, min(hue.g, hue.b));
+  float fits = min(1., min(most > 1e-4 ? (1. - grey) / most : 1., least < -1e-4 ? grey / -least : 1.));
+  col = clamp(grey + hue * mix(1., max(fits, 0.), .5), 0., 1.);
   col = mix(max(col - uTone.w, 0.), uTint.rgb, uTint.a);
   if (uColour.a > 0.) col = mix(col, uColour.rgb, uColour.a);
+
+  // Light bars carry a faint shade under the top edge. Panels are lit there instead, and darker towards the bottom.
+  float top = vPos.y - (uShape[0].y - uShape[0].w);
+  col -= uDepth.x * (1. - uDark) * .025 * smoothstep(2., 6., top) * (1. - smoothstep(13., 24., top));
+  col += uDepth.y * upright * (n.y < 0. ? .075 * exp(-inside / 4.5) : -.04 * exp(-inside / 7.));
 
   // Light falls straight down and is caught again on the way out, so top and bottom shine and the sides do not.
   float lit = uEdge.x * mix(pow(upright, 1.5), 1., uEdge.w * .5);

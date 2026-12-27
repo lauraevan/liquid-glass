@@ -1,5 +1,5 @@
 import {createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ElementType, type HTMLAttributes, type PointerEvent, type ReactNode, type Ref} from 'react';
-import {attachGlass, LENS_OPTICS, opticsAt, PILL_OPTICS, refreshGlass, type GlassHandle, type GlassOptics, type GlassShape} from '../core';
+import {attachGlass, CLEAR_PANEL, LENS_OPTICS, opticsAt, PILL_OPTICS, refreshGlass, type GlassHandle, type GlassOptics, type GlassShape} from '../core';
 import {cx, useGlass, useIsoLayoutEffect} from './context';
 
 export type GlassVariant = 'regular' | 'clear' | 'tinted' | 'lens' | 'pill' | 'identity';
@@ -29,14 +29,16 @@ export function Material({variant = 'regular', radius = 'capsule', tint, optics,
   const handle = useRef<GlassHandle | null>(null);
   const {level} = useGlass();
   const resolved = resolveOptics(variant, level, optics, thick);
-  const key = JSON.stringify([radius, resolved, flat]);
+  const grown = thick || flat || optics || tint || variant === 'lens' || variant === 'pill' ? undefined : variant === 'clear' ? CLEAR_PANEL : resolveOptics(variant, level, undefined, true);
+  const options = {radius, optics: resolved, grown, flat: flat || variant === 'pill', raised: thick};
+  const key = JSON.stringify(options);
   useIsoLayoutEffect(() => {
-    handle.current = attachGlass(ref.current!, {radius, optics: resolved, flat: flat || variant === 'pill', raised: thick});
+    handle.current = attachGlass(ref.current!, options);
     return () => { handle.current?.destroy(); handle.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useIsoLayoutEffect(() => {
-    handle.current?.update({radius, optics: resolved, flat: flat || variant === 'pill', raised: thick});
+    handle.current?.update(options);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return <span ref={ref} aria-hidden className={cx('lg-material', className)} data-variant={variant} data-tinted={tint ? '' : undefined}

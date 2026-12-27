@@ -1,7 +1,8 @@
 body { margin: 0; }
 .d-page-root { background: var(--lg-bg-grouped); min-height: 100vh; }
-.d-hero { height: 340px; display: grid; place-content: center; text-align: center; color: #fff; text-shadow: 0 1px 20px rgb(0 0 0 / .25); }
+.d-hero { height: 340px; display: grid; place-content: center; text-align: center; color: #fff; text-shadow: 0 1px 24px rgb(0 0 0 / .55); }
 .d-hero h1 { font-size: 72px; line-height: 80px; font-weight: 700; letter-spacing: -2px; } .d-hero p { font-size: 20px; line-height: 28px; }
+.d-hero small { margin-top: 8px; font-size: 13px; line-height: 18px; opacity: .85; }
 .d-hero .d-note { max-width: 460px; margin: 14px auto 0; padding: 0 20px; font-size: 15px; line-height: 20px; }
 .d-controls { position: sticky; top: 14px; z-index: 50; margin: -40px auto 0; width: min(620px, calc(100% - 24px)); } .d-controlbar { display: flex; align-items: center; gap: 20px; padding: 14px 20px; } .d-controlbar .lg-segmented { flex: none; }
 .d-devices { display: flex; flex-wrap: wrap; justify-content: safe center; overflow-x: auto; gap: 48px; padding: 70px 20px; }

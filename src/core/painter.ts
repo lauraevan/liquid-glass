@@ -10,7 +10,7 @@ interface Rect {x: number; y: number; r: number; b: number}
 type Ctx = CanvasRenderingContext2D;
 interface Look {
   hidden: boolean; opacity: number; clips: boolean; z: number; color: string; font: string; spacing: number; upper: boolean;
-  fill: string; images: string[]; radius: number[]; borders: [number, string][]; svgColor: string;
+  fill: string; images: string[]; place: number[]; radius: number[]; borders: [number, string][]; svgColor: string;
 }
 const SKIP = new Set(['SCRIPT', 'STYLE', 'LINK', 'NOSCRIPT', 'TEMPLATE', 'IFRAME', 'OBJECT', 'EMBED', 'OPTION']);
 const CLEAR = /^(transparent|rgba\(0, 0, 0, 0\)|.*\/ 0\))$/;
@@ -81,7 +81,7 @@ export class Painter {
     l = {
       hidden: s.display === 'none', opacity: s.visibility === 'hidden' ? 0 : Number(s.opacity), clips: s.overflowX !== 'visible' && s.display !== 'contents', z: s.zIndex === 'auto' ? 0 : Number(s.zIndex),
       color: s.color, svgColor: s.color, font: `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`, spacing: px(s.letterSpacing), upper: s.textTransform === 'uppercase',
-      fill: s.backgroundColor, images: s.backgroundImage === 'none' || s.display === 'contents' ? [] : split(s.backgroundImage),
+      fill: s.backgroundColor, place: s.backgroundPosition.split(',')[0].split(' ').map((v) => (v.endsWith('%') ? px(v) / 100 : 0.5)), images: s.backgroundImage === 'none' || s.display === 'contents' ? [] : split(s.backgroundImage),
       radius: [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map((v) => (v.includes('%') ? -px(v) : px(v))),
       borders: [side('top'), side('right'), side('bottom'), side('left')],
     };
@@ -135,7 +135,7 @@ export class Painter {
         if (i.startsWith('url(')) {
           const image = this.image(i.slice(4, -1).replace(/^["']|["']$/g, '').replace(/\\(["'()])/g, '$1'));
           if (!image) continue;
-          g.save(); g.clip(); this.raster(g, image, r, true); g.restore();
+          g.save(); g.clip(); this.raster(g, image, r, true, l.place); g.restore();
         } else { const f = this.gradient(g, i, r); if (f) { g.fillStyle = f; g.fill(); } }
       }
     }
@@ -150,9 +150,9 @@ export class Painter {
       if (i % 2) g.fillRect(i === 1 ? r.right - w : r.left, r.top, w, r.height); else g.fillRect(r.left, i ? r.bottom - w : r.top, r.width, w);
     });
   }
-  private cover(g: Ctx, i: CanvasImageSource, r: DOMRect, w: number, h: number) {
+  private cover(g: Ctx, i: CanvasImageSource, r: DOMRect, w: number, h: number, [x, y]: number[] = [0.5, 0.5]) {
     const s = Math.max(r.width / w, r.height / h);
-    g.drawImage(i, r.left + (r.width - w * s) / 2, r.top + (r.height - h * s) / 2, w * s, h * s);
+    g.drawImage(i, r.left + (r.width - w * s) * x, r.top + (r.height - h * s) * (y ?? 0.5), w * s, h * s);
   }
   private gradient(g: Ctx, css: string, r: DOMRect): CanvasGradient | undefined {
     const m = css.match(/^(?:repeating-)?(linear|radial|conic)-gradient\((.*)\)$/s);
@@ -213,9 +213,9 @@ export class Painter {
     const i = this.image(`data:image/svg+xml,${encodeURIComponent(c.outerHTML)}`);
     if (i) this.raster(g, i, r, false);
   }
-  private raster(g: Ctx, image: HTMLImageElement, r: DOMRect, cover: boolean) {
+  private raster(g: Ctx, image: HTMLImageElement, r: DOMRect, cover: boolean, place = [0.5, 0.5]) {
     const ratio = g.getTransform().a, w = Math.max(1, Math.round(r.width * ratio)), h = Math.max(1, Math.round(r.height * ratio));
-    const key = `${cover} ${(w / h).toFixed(2)} ${image.src}`;
+    const key = `${cover && place} ${(w / h).toFixed(2)} ${image.src}`;
     let c = this.rasters.get(key);
     // Something growing or shrinking reuses what it has until that would look soft.
     if (!c || w > c.width * 1.25 || w < c.width * 0.5) {
@@ -223,7 +223,7 @@ export class Painter {
       if (this.rasterArea > 24e6) { this.rasters.clear(); this.rasterArea = 0; }
       c = document.createElement('canvas'); c.width = w; c.height = h;
       const d = c.getContext('2d')!, all = new DOMRect(0, 0, w, h);
-      if (cover) this.cover(d, image, all, image.naturalWidth || w, image.naturalHeight || h); else d.drawImage(image, 0, 0, w, h);
+      if (cover) this.cover(d, image, all, image.naturalWidth || w, image.naturalHeight || h, place); else d.drawImage(image, 0, 0, w, h);
       this.rasterArea += w * h;
       this.rasters.set(key, c);
     }

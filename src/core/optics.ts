@@ -41,20 +41,26 @@ const THICK_STOPS: readonly GlassOptics[] = [
   {...BASE, frost: 14, diffusion: 0.4, light: {gain: 0.125, lift: 217, saturation: 2.6}, dark: {gain: 0.16, lift: 40, saturation: 2}},
 ];
 
+/** The clear variant at the size of a panel, from Apple's own illustration: softened, but neither milky nor tinted. */
+export const CLEAR_PANEL: GlassOptics = {...BASE, frost: 5, diffusion: 0, light: {gain: 0.92, lift: 26, saturation: 1}, dark: {gain: 0.78, lift: 18, saturation: 1}};
 /** The lens that toggles, sliders, segments and tabs turn into while pressed. */
 export const LENS_OPTICS: GlassOptics = {...BASE, refraction: 14, falloff: 3.5, dispersion: 0.2, frost: 0, diffusion: 0, magnify: 1.1, light: NEUTRAL, dark: NEUTRAL};
 /** The mark behind the selected tab. */
 export const PILL_OPTICS: GlassOptics = {...BASE, refraction: 0, dispersion: 0, frost: 4, diffusion: 0, light: NEUTRAL, dark: NEUTRAL, cut: 0.115};
 
+/** Blends two materials. */
+export function mixOptics<T extends object>(a: T, b: T, t: number): T {
+  return Object.fromEntries(Object.entries(a).map(([k, v]) => {
+    const w = b[k as keyof T] as unknown;
+    return [k, typeof v === 'number' ? v + ((w as number) - v) * t : mixOptics(v as object, w as object, t)];
+  })) as T;
+}
+
 /** Optics for a slider position: 0 is clearest, 0.5 the default, 1 fully tinted. */
 export function opticsAt(level: number, thick = false): GlassOptics {
   const stops = thick ? THICK_STOPS : GLASS_STOPS;
   const x = Math.min(1, Math.max(0, level)) * 2, i = Math.min(1, Math.floor(x)), t = x - i;
-  const lerp = <T extends object>(a: T, b: T): T => Object.fromEntries(Object.entries(a).map(([k, v]) => {
-    const w = b[k as keyof T] as unknown;
-    return [k, typeof v === 'number' ? v + ((w as number) - v) * t : lerp(v as object, w as object)];
-  })) as T;
-  return lerp(stops[i], stops[i + 1]);
+  return mixOptics(stops[i], stops[i + 1], t);
 }
 
 /**

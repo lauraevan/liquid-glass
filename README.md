@@ -31,7 +31,7 @@ There is no `backdrop-filter` and no SVG filter. A picture of the page is handed
 | Browser | How the page reaches the shader |
 | --- | --- |
 | Chromium 157 and later | The browser draws it, through [HTML-in-Canvas](https://html-in-canvas.dev/docs/overview/) |
-| Safari, Firefox and others with WebGL2 | The package draws it: backgrounds, gradients, borders, images, icons, form values and text. Shadows, filters, masks, rotation and `::before`/`::after` behind glass are left out |
+| Safari, Firefox and others with WebGL2 | The package draws it: backgrounds, gradients, borders, images (always scaled to cover), icons, form values and text. Shadows, filters, masks, rotation and `::before`/`::after` behind glass are left out |
 | No WebGL2 | Plain tinted surfaces |
 
 Things to know:
@@ -48,7 +48,7 @@ Not exact, or not verified:
 
 - San Francisco and SF Symbols cannot be redistributed. Apple devices use the system font. Elsewhere it falls back to Inter or the system sans. Bring your own icons.
 - macOS control sizes and the window radius are estimates.
-- The pressed lens, and dark menus at the default and tinted levels, are not fitted to screenshots. The dark tinted tone rests on one sample.
+- The pressed lens, and dark menus at the default and tinted levels, are not fitted to screenshots. Glass thickens from bar to panel as it grows, and both ends are measured, but the sizes in between are not. The dark tinted tone rests on one sample.
 
 ## Components
 
@@ -64,3 +64,5 @@ npm run dev
 npm run build
 npm test        # runs both ways of drawing the page; needs Chromium 157 or later; set CHROMIUM_PATH to choose one
 ```
+
+The demo shows public domain (CC0) works from the [Art Institute of Chicago](https://www.artic.edu/open-access/open-access-images).

@@ -1,4 +1,4 @@
-import {continuousCorner, opticsAt, type GlassOptics, type GlassTone} from './optics';
+import {continuousCorner, opticsAt, mixOptics, type GlassOptics, type GlassTone} from './optics';
 import {Mirror, type Host} from './mirror';
 import {Painter} from './painter';
 import {BLUR_FS, COPY_FS, GLASS_FS, MAX_SHAPES, QUAD_VS} from './shaders';
@@ -8,6 +8,8 @@ export interface GlassOptions {
   /** Corner radius in px, or `capsule`. */
   radius?: number | 'capsule';
   optics?: GlassOptics;
+  /** What `optics` turns into as the glass grows from the height of a bar to that of a panel. */
+  grown?: GlassOptics;
   /** Several shapes drawn as one liquid surface, in the element's own coordinates. At most 8. */
   shapes?: () => GlassShape[];
   /** Distance at which those shapes start to flow together. */
@@ -409,7 +411,9 @@ class Renderer {
   }
 
   private surface(f: Frame, s: Surface, dpr: number, dt: number) {
-    const {gl, stage, W, H} = this, o = s.options.optics ?? opticsAt(0.5);
+    const {gl, stage, W, H} = this, side = f.shapes.length ? Math.max(...f.shapes.map((q) => Math.min(q.w, q.h))) : 0;
+    const big = Math.min(1, Math.max(0, (side - 64) / 76)), depth = s.options.raised ? 1 : s.options.grown ? big * big * (3 - 2 * big) : 0;
+    const thin = s.options.optics ?? opticsAt(0.5), o = s.options.grown && depth ? mixOptics(thin, s.options.grown, depth) : thin;
     const inside = meet(f.rect, f.clip);
     const region = {x: inside.x * dpr, y: inside.y * dpr, r: inside.r * dpr, b: inside.b * dpr};
     const back = this.blur(region, o.frost * f.scale * dpr, 1);
@@ -448,7 +452,9 @@ class Renderer {
     if (flat) gl.uniform4f(u('uEdge'), 0, 0, 0, 0);
     else gl.uniform4f(u('uEdge'), f.colour ? 0.6 : 1, mix(0.21, 0), mix(0.95, 1.3), lens ? 1 : 0);
     gl.uniform2f(u('uRim'), mix(0.11, 0.235), mix(0.4, 0.16));
-    gl.uniform1f(u('uShadow'), flat ? 0 : s.options.raised ? mix(0.05, 0.12) : 0.006);
+    gl.uniform1f(u('uShadow'), flat ? 0 : 0.006 + depth * mix(0.044, 0.114));
+    gl.uniform2f(u('uDepth'), flat || lens || f.colour ? 0 : 1 - depth, flat || lens ? 0 : depth);
+    gl.uniform1f(u('uDark'), f.dark);
     gl.uniform3f(u('uGlow'), s.glowAt[0], s.glowAt[1], s.glow * mix(1, 0.55));
     gl.uniform1i(u('uTex'), 0);
     gl.uniform1i(u('uWide'), 1);
