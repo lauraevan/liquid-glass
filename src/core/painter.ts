@@ -39,6 +39,8 @@ export class Painter {
   private rasterArea = 0;
   private lines = new WeakMap<Text, {text: string; width: number; parts: [number, number][]}>();
   private areas: Rect[] = [];
+  /** Images still on their way. */
+  loading = 0;
   constructor(private wake: () => void) {}
 
   /** Forget computed styles. Positions are always read afresh. */
@@ -199,7 +201,9 @@ export class Painter {
       if (this.images.size > 400) this.images.clear();
       this.images.set(url, (i = new Image()));
       if (!/^(data|blob):/.test(url)) i.crossOrigin = 'anonymous';
-      i.onload = this.wake;
+      this.loading++;
+      i.onload = () => { this.loading--; this.wake(); };
+      i.onerror = () => { this.loading--; };
       i.src = url;
     }
     return i.complete && i.naturalWidth ? i : undefined;

@@ -149,10 +149,10 @@ await test('menu: opens focused, arrows move, submenu unfolds, Escape restores f
   assert.equal(await page.locator('body [role=menu]').count(), 0);
   assert.ok(await b.evaluate((e) => e === document.activeElement));
 });
-await test('alert: 300 wide, traps focus, Escape closes', async () => {
+await test('alert: 320 wide, traps focus, Escape closes', async () => {
   await card('Alerts, sheets, banners').getByRole('button', {name: 'Alert', exact: true}).click();
   const a = page.getByRole('alertdialog'); await a.waitFor();
-  assert.equal((await size(a))[0], 300);
+  assert.equal((await size(a))[0], 320);
   for (let i = 0; i < 5; i++) { await page.keyboard.press('Tab'); assert.ok(await a.evaluate((e) => e.contains(document.activeElement))); }
   await page.keyboard.press('Escape'); await a.waitFor({state: 'detached'});
 });
@@ -194,6 +194,26 @@ await test('custom element renders glass', async () => {
     return a;
   });
   assert.equal(painted, 255);
+});
+await test('Siri: the wave crosses the page, the glow stays at the edge, Escape sends it away', async () => {
+  const p = await context({viewport: {width: 402, height: 600}});
+  p.on('pageerror', (e) => problems.push(e.message));
+  await p.goto(`${url}#siri`); await p.waitForTimeout(600);
+  await p.locator('body').getByRole('button', {name: 'Activate Siri'}).click();
+  await p.locator('body').getByRole('region', {name: 'Siri'}).waitFor();
+  await p.waitForTimeout(2600);
+  const alpha = await p.evaluate(() => new Promise((done) => {
+    const c = document.querySelector('body .lg-siri-light canvas'), k = c.width / 402;
+    // Read back right after a draw, while the drawing buffer still holds it.
+    const gl = c.getContext('webgl2'), draw = gl.drawArrays.bind(gl);
+    gl.drawArrays = (...a) => { draw(...a); const at = (x, y) => { const b = new Uint8Array(4); gl.readPixels(x * k, c.height - y * k, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); return b[3]; }; done([at(1, 300), at(8, 300), at(200, 300)]); };
+  }));
+  assert.ok(alpha[0] > 180 && alpha[1] > 15 && alpha[1] < 80 && alpha[2] === 0, `alpha at 1, 8 and 200px is ${alpha}`);
+  await p.locator('body').getByRole('textbox', {name: 'Ask Siri'}).fill('Hello'); await p.keyboard.press('Enter');
+  await p.locator('body .lg-siri-answer').waitFor();
+  await p.keyboard.press('Escape'); await p.waitForTimeout(900);
+  assert.equal(await p.locator('body .lg-siri').count(), 0);
+  await p.context().close();
 });
 await test('no CSS filters stand in for the shader', async () => {
   assert.equal(await page.evaluate(() => [...document.body.querySelectorAll('*')].filter((e) => { const s = getComputedStyle(e); return s.backdropFilter !== 'none' || /url/.test(s.filter); }).length), 0);

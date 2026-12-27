@@ -14,4 +14,5 @@ export * from './react/lists';
 export * from './react/pickers';
 export * from './react/status';
 export * from './react/system';
+export * from './react/siri';
 export * from './react/macos';

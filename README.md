@@ -42,20 +42,32 @@ Things to know:
 
 ## Accuracy
 
-The material is fitted to native 3x screenshots of iOS 27, and `npm test` checks it against pixel values read from them: body colour, rim light and hairline in light and dark, the tone at the three slider positions, and the mirrored refraction at the rim.
+Two references are used:
+
+- **Native 3x screenshots of iOS 27** set the clear and tinted ends of the transparency slider, menus and alerts. `npm test` checks body colour, rim light and hairline against pixel values read from them.
+- **The rendered output of [uikit.even.how](https://uikit.even.how)**, a UIKit recreation and not a device, sets the default material, `variant="clear"`, the bend at the edge, merging, the pressed lens and Siri. It was measured from screenshots over the same backdrop. In the samples compared, the median difference was 1 to 8 levels out of 255. None of that site's code is used.
 
 Not exact, or not verified:
 
 - San Francisco and SF Symbols cannot be redistributed. Apple devices use the system font. Elsewhere it falls back to Inter or the system sans. Bring your own icons.
 - macOS control sizes and the window radius are estimates.
-- The pressed lens is matched by eye and by pixel samples to the rendered output of [uikit.even.how](https://uikit.even.how), a UIKit recreation, not to a device. None of that site's code is used.
+- The pressed lens and Siri's colours are matched by eye and by pixel samples.
 - Dark menus at the default and tinted levels are not fitted to screenshots. Glass thickens from bar to panel as it grows, and both ends are measured, but the sizes in between are not. The dark tinted tone rests on one sample.
 
 ## Components
 
-**Glass** Glass, GlassContainer, Material · **Buttons** Button, ButtonGroup, Toolbar · **Controls** Toggle, Slider, SegmentedControl, Stepper, Checkbox, RadioGroup · **Fields** TextField, SecureField, TextArea, SearchField, TokenField, ComboBox · **Menus** Menu, ContextMenu, PopUpButton, EditMenu, Popover, Tooltip · **Dialogs** alerts, action sheets, Sheet, banners · **Navigation** ScrollView, TabBar, Sidebar, PageView, PageControl · **Lists** List, ListRow, DisclosureGroup, Table · **Pickers** Calendar, DatePicker, TimePicker, ColorPicker · **Status** progress, gauges, rating, badges · **System** Keyboard, Notification, LiveActivity, Dynamic Island, Control Centre, widgets, app icons · **macOS** Window, MenuBar, Dock, Spotlight
+**Glass** Glass, GlassContainer, Material · **Buttons** Button, ButtonGroup, Toolbar · **Controls** Toggle, Slider, SegmentedControl, Stepper, Checkbox, RadioGroup · **Fields** TextField, SecureField, TextArea, SearchField, TokenField, ComboBox · **Menus** Menu, ContextMenu, PopUpButton, EditMenu, Popover, Tooltip · **Dialogs** alerts, action sheets, Sheet, banners · **Navigation** ScrollView, TabBar, Sidebar, PageView, PageControl · **Lists** List, ListRow, DisclosureGroup, Table · **Pickers** Calendar, DatePicker, TimePicker, ColorPicker · **Status** progress, gauges, rating, badges · **System** Keyboard, Notification, LiveActivity, Dynamic Island, Control Centre, widgets, app icons, Siri · **macOS** Window, MenuBar, Dock, Spotlight
 
 `npm run dev` opens a gallery app with a screen for each. Add `?everything` to see them all on one page.
+
+### Siri
+
+```tsx
+const [open, setOpen] = useState(false);
+<Siri open={open} onOpenChange={setOpen} onAsk={(text) => ask(text)}>{answer}</Siri>
+```
+
+A wave of light leaves the side button, bends and blurs the page as it passes, and leaves a glow around the edge. The page stays usable underneath. `origin` moves the starting point. Leave out `onAsk` for the light alone. It brings the look only: answers are yours to supply.
 
 ## Development
 

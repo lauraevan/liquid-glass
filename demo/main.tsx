@@ -6,7 +6,7 @@ import {
   ContextMenu, ControlCenter, ControlModule, ControlSlider, ControlTile, DatePicker, Desktop, DisclosureGroup, Dock, DynamicIsland, EditMenu, EmptyState, FaceID, Gauge, Glass,
   GlassContainer, GroupBox, HUD, Inspector, Keyboard, LargeTitle, LevelIndicator, LiquidGlassProvider, List, ListRow, ListSection, LiveActivity, LockClock, Menu, MenuBar, NavigationBar,
   Notification, OutlineView, PageView, PasskeySheet, PathControl, PermissionAlert, PhoneFrame, Popover, PopUpButton, ProgressBar, RadioGroup, RatingIndicator, ReviewPrompt, ScrollView,
-  SearchField, SecureField, SegmentedControl, Sheet, Sidebar, Slider, Spinner, Spotlight, Stepper, TabBar, Table, Text, TextArea, TextField, TimePicker, Toggle, TokenField, Toolbar,
+  SearchField, SecureField, SegmentedControl, Sheet, Sidebar, Siri, Slider, Spinner, Spotlight, Stepper, TabBar, Table, Text, TextArea, TextField, TimePicker, Toggle, TokenField, Toolbar,
   ToolbarButton, Tooltip, Widget, Window, type MenuEntry, type PhoneFrameProps, type Scheme,
 } from '../src';
 import {supportsRefraction} from '../src/core';
@@ -182,6 +182,7 @@ const GALLERY: {title: string; items: Entry[]}[] = [
   {title: 'In use', items: [
     {id: 'music', title: 'Music', icon: <L.Music />, colour: 'var(--lg-pink)'}, {id: 'lock-screen', title: 'Lock Screen', icon: <L.LockKeyhole />, colour: 'var(--lg-indigo)'}, {id: 'mac', title: 'Mac Desktop', icon: <L.Laptop />, colour: 'var(--lg-blue)'}]},
   {title: 'Glass', items: [
+    {id: 'siri', title: 'Siri', icon: <L.Sparkles />, colour: 'var(--lg-purple)', wall: walls.water},
     {id: 'glass', title: 'Glass', icon: <L.Droplet />, colour: 'var(--lg-blue)', card: 'Glass', wall: walls.water}, {id: 'merging', title: 'Glass Container', icon: <L.Droplets />, colour: 'var(--lg-blue)', card: 'GlassContainer', wall: walls.cliff}]},
   {title: 'Controls', items: [
     {id: 'button', title: 'Button', icon: <L.RectangleHorizontal />, colour: 'var(--lg-blue)', card: 'Button', wall: walls.trees}, {id: 'plain-button', title: 'Standard Button', icon: <L.SquareMousePointer />, colour: 'var(--lg-blue)', card: 'Standard buttons'},
@@ -202,8 +203,17 @@ const GALLERY: {title: string; items: Entry[]}[] = [
 ];
 const ENTRIES = GALLERY.flatMap((g) => g.items);
 
-function Page({entry, scheme, onBack}: {entry: Entry; scheme: Scheme; onBack?: () => void}) {
+function Page({entry, scheme, onBack, siri, setSiri}: {entry: Entry; scheme: Scheme; onBack?: () => void; siri: boolean; setSiri: (on: boolean) => void}) {
   const back = onBack && <Button size="large" className="d-back" aria-label="Back" icon={<L.ChevronLeft />} onClick={onBack} />;
+  if (entry.id === 'siri') return (
+    <div className="d-screen" data-wall="" style={{background: entry.wall}}>
+      <div className="d-stage"><Glass radius={26} className="d-siri">
+        <p>Plays Siri’s arrival over the whole app. The glow stays while you browse the other screens.</p>
+        <div><Button size="large" variant="prominent" onClick={() => { setSiri(false); requestAnimationFrame(() => setSiri(true)); }}>Activate Siri</Button><Button size="large" variant="bordered" disabled={!siri} onClick={() => setSiri(false)}>Dismiss</Button></div>
+      </Glass></div>
+      <header className="d-bar">{back}<h2>Siri</h2></header>
+    </div>
+  );
   if (entry.id === 'music') return <Full.Provider value><MusicPhone scheme={scheme} />{back}</Full.Provider>;
   if (entry.id === 'lock-screen') return <Full.Provider value><LockPhone scheme="dark" />{back}</Full.Provider>;
   return (
@@ -218,6 +228,7 @@ function App() {
   const read = () => ENTRIES.find((e) => e.id === location.hash.slice(1));
   const [entry, setEntry] = useState(read), [scheme, setScheme] = useState<Scheme>('light'), [level, setLevel] = useState(0.5);
   const [wide, setWide] = useState(innerWidth >= 860);
+  const [siri, setSiri] = useState(false), [answer, setAnswer] = useState('');
   const list = useRef<HTMLDivElement>(null), at = useRef(0);
   useEffect(() => {
     const hash = () => setEntry(read()), size = () => setWide(innerWidth >= 860);
@@ -242,7 +253,8 @@ function App() {
           <p className="d-credit">Paintings from the Art Institute of Chicago, public domain</p>
         </div>
       )}
-      {shown && <main key={shown.id} className="d-detail" data-push={!wide || undefined}><Page entry={shown} scheme={scheme} onBack={wide ? undefined : () => go()} /></main>}
+      {shown && <main key={shown.id} className="d-detail" data-push={!wide || undefined}><Page entry={shown} scheme={scheme} siri={siri} setSiri={setSiri} onBack={wide ? undefined : () => go()} /></main>}
+      <Siri open={siri} onOpenChange={(on) => { setSiri(on); if (!on) setAnswer(''); }} onAsk={(q) => setAnswer(q)}>{answer && <><b>{answer}</b><p>This demo has no assistant behind it, so this is where your answer would go.</p></>}</Siri>
     </LiquidGlassProvider>
   );
 }

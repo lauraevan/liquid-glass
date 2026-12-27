@@ -49,3 +49,4 @@ html, body, #root { height: 100%; }
 .d-full .lg-tabbar { max-width: 402px; margin-inline: auto; }
 @media (min-width: 860px) { .d-full .d-albums { grid-template-columns: repeat(4, 1fr); } }
 .d-solo[data-only='TabBar'] { position: absolute; inset: auto 0 calc(21px + env(safe-area-inset-bottom)); padding: 0 16px; }
+.d-siri { margin: auto; padding: 20px 16px 16px; width: 100%; max-width: 370px; text-align: center; font-size: 15px; line-height: 20px; } .d-siri > div { display: flex; gap: 12px; margin-top: 16px; } .d-siri > div > * { flex: 1; }

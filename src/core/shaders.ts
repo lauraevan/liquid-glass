@@ -83,6 +83,8 @@ vec3 behind(vec2 p) {
 void main() {
   float d = field(vPos), cover = clamp(.5 - d * uPx, 0., 1.);
   vec2 n = vec2(field(vPos + vec2(.5, 0.)) - field(vPos - vec2(.5, 0.)), field(vPos + vec2(0., .5)) - field(vPos - vec2(0., .5)));
+  // Where two pieces flow together the slope fades out instead of flipping over.
+  float whole = smoothstep(0., .9, length(n));
   n /= max(1e-4, length(n));
   float upright = abs(n.y);
 
@@ -95,15 +97,17 @@ void main() {
   if (cover <= 0.) { o = outside; return; }
   float inside = max(0., -d);
 
-  // Displacement decays exponentially from the rim. Near it the slope passes -1, which is what mirrors the backdrop.
+  // The edge is a round bevel, so the bend follows a circle: steep at the rim, where it mirrors the backdrop, and gone where the top is flat.
   // A lens also looks outwards further in, so what lies around it appears squeezed inside its edge.
   float out_ = uLens * 3.9 * exp(-(inside - 7.) * (inside - 7.) / 25.);
   // Close to the middle line there is nothing to squeeze: a thin slider track keeps its thickness there.
   vec2 pull = n * out_;
   pull.y *= mix(1., smoothstep(3., 11., abs(vPos.y - uShape[0].y)), uLens);
-  vec2 bend = -n * uBend.x * exp(-inside / uBend.y) + pull, base = vPos + (vPos - uCentre) * (1. / uMagnify - 1.);
+  float rise = clamp(1. - inside / uBend.y, 0., 1.);
+  float amount = uLens > 0. ? exp(-inside / uBend.y) : (1. - sqrt(1. - rise * rise)) * whole;
+  vec2 bend = -n * uBend.x * amount + pull, base = vPos + (vPos - uCentre) * (1. / uMagnify - 1.);
   vec3 col = behind(base + bend);
-  if (uDispersion > 0. && inside < max(uBend.y * 5., uLens * 16.)) {
+  if (uDispersion > 0. && inside < (uLens > 0. ? 16. : uBend.y)) {
     if (uLens > 0.) {
       // A lens spreads the spectrum smoothly instead of showing three separate copies.
       vec3 sum = vec3(0.), total = vec3(0.);
@@ -142,8 +146,8 @@ void main() {
   col += uDepth.y * upright * (n.y < 0. ? .075 * exp(-inside / 4.5) : -.04 * exp(-inside / 7.));
 
   // Light falls straight down and is caught again on the way out, so top and bottom shine and the sides do not.
-  float lit = uEdge.x * mix(pow(upright, 1.5), 1., uEdge.w * .5);
-  col += lit * ((uRim.x + uRim.y * raw) * max(0., 1. - inside / 1.25) + .035 * exp(-inside / 1.5));
+  float lit = whole * uEdge.x * mix(pow(upright, 1.5), 1., uEdge.w * .5);
+  col += lit * ((uRim.x + uRim.y * raw) * max(0., 1. - inside / 1.25) + .035 * exp(-inside / 2.5));
   if (uGlow.z > 0.) col = mix(col, vec3(1.), uGlow.z * (.12 + .4 * exp(-dot(vPos - uGlow.xy, vPos - uGlow.xy) / 2600.)));
 
   float a = cover * uAlpha;

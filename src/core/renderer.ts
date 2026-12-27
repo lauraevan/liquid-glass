@@ -30,7 +30,7 @@ interface Stage extends HTMLCanvasElement {
   onpaint: ((e: Event & {changedElements?: Element[]}) => void) | null;
 }
 /** Reach of the fully scattered light. The screenshots only show that it is at least this wide. */
-const SCATTER = 32;
+const SCATTER = 18;
 type RGB = [number, number, number];
 interface Surface {
   el: HTMLElement; host: HTMLElement; options: GlassOptions; canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D;
@@ -253,6 +253,8 @@ class Renderer {
       return hit({x: r.x - PAD, y: r.y - PAD, r: r.r + PAD, b: r.b + PAD}, clip) ? {rect: r, clip} : undefined;
     };
     for (const s of this.surfaces.values()) {
+      // Siri takes a picture of the page, not of itself.
+      if (this.snaps.length && s.el.closest('.lg-siri')) continue;
       const v = visible(s.el, s.host);
       if (!v) continue;
       const c = getComputedStyle(s.el), alpha = Number(c.opacity) * Number(getComputedStyle(s.host).opacity);
@@ -271,6 +273,7 @@ class Renderer {
     }
     out.sort((a, b) => a.order - b.order);
     for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length && !out[i].covered; j++) if (out[j].s && hit(out[i].rect, out[j].rect)) out[i].covered = true;
+    if (this.snaps.length) for (const f of out) f.covered = true;
     {
       const need = new Set(out.filter((f) => f.covered).map((f) => f.host));
       for (const h of this.source.hosts.values()) {
@@ -316,7 +319,8 @@ class Renderer {
     if (gl.isContextLost()) return;
     if (this.painter) {
       const ratio = Math.min(2, devicePixelRatio), glass = this.frames.filter((f) => f.s);
-      if (glass.length) this.painter.page(ratio, glass.map((f) => meet(f.rect, f.clip)));
+      if (this.snaps.length) this.painter.page(ratio, [{x: 0, y: 0, r: innerWidth, b: innerHeight}]);
+      else if (glass.length) this.painter.page(ratio, glass.map((f) => meet(f.rect, f.clip)));
       this.send(this.painter.base);
       for (const f of this.frames) if (f.covered && f.host.layer) { this.painter.layer(f.host, ratio); this.send(f.host.layer as HTMLCanvasElement); }
     } else for (const el of changed ?? []) if (el.isConnected) this.upload(el);
@@ -340,6 +344,28 @@ class Renderer {
       gl.disable(gl.SCISSOR_TEST);
     }
     this.flush();
+    if (this.snaps.length) this.develop();
+  }
+
+  private snaps: ((c: HTMLCanvasElement) => void)[] = [];
+  private patience = 0;
+  /** A picture of the viewport in device px, glass included. */
+  snapshot() { return new Promise<HTMLCanvasElement>((done) => { this.snaps.push(done); this.patience = 8; this.wake(); }); }
+  private develop() {
+    // Layers the browser paints for us can take a frame or two to arrive.
+    if (this.patience-- > 0 && (this.painter?.loading || this.frames.some((f) => !f.host.layer || !this.textures.get(f.host.layer)?.ready))) return this.wake();
+    const {gl, stage, W, H} = this, c = document.createElement('canvas'), u = this.use('copy');
+    c.width = W; c.height = H;
+    this.target(null, W, H, 0, stage.height - H);
+    gl.bindTexture(gl.TEXTURE_2D, this.targets[0].tex);
+    gl.uniform4f(u('uRect'), 0, 0, 1, 1);
+    gl.uniform4f(u('uClip'), 2, -2, -1, 1);
+    gl.uniform1f(u('uAlpha'), 1);
+    this.quad();
+    c.getContext('2d')!.drawImage(stage, 0, 0, W, H, 0, 0, W, H);
+    this.flush();
+    for (const done of this.snaps.splice(0)) done(c);
+    this.wake();
   }
 
   /** Finished surfaces waiting in the default framebuffer. Copying them out together costs one snapshot of it instead of one each. */
@@ -440,9 +466,10 @@ class Renderer {
     gl.uniform4fv(u('uShape'), box4);
     gl.uniform2fv(u('uCorner'), corner);
     gl.uniform1i(u('uCount'), shapes.length);
-    gl.uniform1f(u('uMerge'), (s.options.spacing ?? 0) * 2);
+    gl.uniform1f(u('uMerge'), (s.options.spacing ?? 0) * 1.25);
     gl.uniform2f(u('uCentre'), f.w / 2, f.h / 2);
-    gl.uniform2f(u('uBend'), flat ? 0 : o.refraction * small, Math.max(0.01, o.falloff * small));
+    if (lens) gl.uniform2f(u('uBend'), o.refraction * small, Math.max(0.01, o.falloff * small));
+    else gl.uniform2f(u('uBend'), flat ? 0 : o.refraction * Math.min(half * 2, 120), Math.max(0.01, Math.min(20, o.falloff * half * 2)));
     gl.uniform1f(u('uDiffusion'), wide ? o.diffusion : 0);
     gl.uniform1f(u('uDispersion'), o.dispersion);
     gl.uniform1f(u('uMagnify'), o.magnify);
@@ -451,7 +478,7 @@ class Renderer {
     gl.uniform4f(u('uColour'), ...(f.colour ?? ([0, 0, 0] as RGB)), f.colour ? 0.92 : 0);
     if (flat) gl.uniform4f(u('uEdge'), 0, 0, 0, 0);
     else gl.uniform4f(u('uEdge'), lens ? 0.12 : f.colour ? 0.6 : 1, lens ? 0.24 : mix(0.21, 0), lens ? 0.6 : mix(0.95, 1.3), lens ? 1 : 0);
-    gl.uniform2f(u('uRim'), mix(0.11, 0.235), mix(0.4, 0.16));
+    gl.uniform2f(u('uRim'), mix(0.11, 0.235) * o.rim, mix(0.4, 0.16) * o.rim);
     gl.uniform1f(u('uLens'), o.lens);
     gl.uniform1f(u('uShadow'), flat ? 0 : lens ? mix(0.075, 0.2) : 0.006 + depth * mix(0.044, 0.114));
     gl.uniform2f(u('uDepth'), flat || lens || f.colour ? 0 : 1 - depth, flat || lens ? 0 : depth);
@@ -525,6 +552,9 @@ export const supportsRefraction = () => !!shared();
 export function attachGlass(el: HTMLElement, options: GlassOptions = {}): GlassHandle {
   return shared()?.attach(el, options) ?? {update() {}, destroy() {}};
 }
+
+/** A picture of what is in the viewport, or nothing without WebGL2. Parts the page copy leaves out are missing here too. */
+export const snapshotPage = (): Promise<HTMLCanvasElement | null> => shared()?.snapshot() ?? Promise.resolve(null);
 
 /** Call after a change the page cannot announce by itself, such as drawing into a canvas behind the glass. */
 export const refreshGlass = () => shared()?.wake();

@@ -40,7 +40,7 @@
 .lg-edit-menu button:active { opacity: .5; }
 
 .lg-center { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none !important; }
-.lg-alert { position: relative; isolation: isolate; width: 300px; outline: none; pointer-events: auto; transform: scale(1.12); transition: transform .24s; }
+.lg-alert { position: relative; isolation: isolate; width: 320px; max-width: calc(100vw - 32px); outline: none; pointer-events: auto; transform: scale(1.12); transition: transform .24s; }
 .lg-alert[data-state='closed'] { transform: scale(.96); pointer-events: none; }
 .lg-alert[data-state='open'] { transform: none; transition: transform .55s var(--lg-ease); }
 .lg-alert form { padding: 22px 14px 14px; }
@@ -81,4 +81,4 @@
 [data-platform='macos'] .lg-alert { width: 260px; transform: scale(.94); } [data-platform='macos'] .lg-alert[data-state='open'] { transform: none; } [data-platform='macos'] .lg-alert form { padding: 20px 16px 16px; } [data-platform='macos'] .lg-alert :is(h2, p, .lg-alert-icon) { padding-inline: 0; } [data-platform='macos'] .lg-alert h2 { font-weight: 700; } [data-platform='macos'] .lg-alert p { font-size: 11px; line-height: 14px; color: inherit; } [data-platform='macos'] .lg-alert-actions { gap: 8px; margin-top: 16px; } [data-platform='macos'] .lg-alert-actions .lg-button { height: 28px; font-weight: 500; } [data-platform='macos'] .lg-alert .lg-field { min-height: 26px; }
 [data-platform='macos'] .lg-action-sheet { width: 260px; padding: 16px; } [data-platform='macos'] .lg-action-sheet .lg-button { height: 28px; } [data-platform='macos'] .lg-bottom { place-items: center; padding: 0; }
 [data-platform='macos'] .lg-sheet { inset: 0; margin: auto; width: min(520px, 90%); height: fit-content; max-height: 85%; transform: scale(.94); transition: transform .3s; } [data-platform='macos'] .lg-sheet > * { opacity: 0; transition: opacity .2s; } [data-platform='macos'] .lg-sheet[data-state='open'] { transform: none; transition: transform .5s var(--lg-ease); } [data-platform='macos'] .lg-sheet[data-state='open'] > * { opacity: 1; } [data-platform='macos'] .lg-sheet-bar .lg-button[data-size='large'] { --lg-h: 28px; } [data-platform='macos'] .lg-sheet-body { padding-bottom: 20px; }
-[role='dialog']:focus-visible, [role='alertdialog']:focus-visible { outline: none; }
+.lg-root .lg-menu:focus-visible, [role='dialog']:focus-visible, [role='alertdialog']:focus-visible { outline: none; }
