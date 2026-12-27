@@ -9,7 +9,9 @@ import {
   SearchField, SecureField, SegmentedControl, Sheet, Sidebar, Slider, Spinner, Spotlight, Stepper, TabBar, Table, Text, TextArea, TextField, TimePicker, Toggle, TokenField, Toolbar,
   ToolbarButton, Tooltip, Widget, Window, type MenuEntry, type Scheme,
 } from '../src';
+import {supportsRefraction} from '../src/core';
 import {walls} from './wallpaper';
+import '../src/styles/index.css';
 import './demo.css';
 
 const TILES: [string, string, ReactNode][] = [
@@ -158,7 +160,7 @@ function App() {
   const [scheme, setScheme] = useState<Scheme>((params.get('scheme') as Scheme) ?? 'light'), [level, setLevel] = useState(Number(params.get('level') ?? 0.5));
   return (
     <LiquidGlassProvider scheme={scheme} level={level} className="d-page-root">
-      <header className="d-hero" style={{background: scheme === 'dark' ? walls.night : walls.bloom}}><h1>Liquid Glass</h1><p>iOS 27 and macOS 27 components for React</p></header>
+      <header className="d-hero" style={{background: scheme === 'dark' ? walls.night : walls.bloom}}><h1>Liquid Glass</h1><p>iOS 27 and macOS 27 components for React</p>{!supportsRefraction() && <p className="d-note">This browser can’t give a page’s pixels to the GPU, so you’re seeing tinted glass without refraction. Open it in Chrome 157 or later for the real thing.</p>}</header>
       <div className="d-controls"><Glass radius={32} className="d-controlbar"><SegmentedControl options={[{value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}]} value={scheme} onChange={setScheme} style={{width: 160}} /><Slider aria-label="Liquid Glass" min={0} max={1} step={0.01} value={level} onChange={setLevel} minLabel="Clear" maxLabel="Tinted" /></Glass></div>
       <section className="d-devices"><MusicPhone scheme={scheme} /><LockPhone scheme="dark" /></section>
       <section className="d-macwrap"><Mac scheme={scheme} /></section>
