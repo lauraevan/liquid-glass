@@ -1,4 +1,5 @@
 // Drives the demo in Chromium: geometry against the reference sizes, optics, and the main interactions.
+// With --painted it runs without HTML-in-Canvas, the way Safari and Firefox do.
 // Set CHROMIUM_PATH to use a browser other than the one Playwright installed.
 import assert from 'node:assert/strict';
 import {createServer} from 'vite';
@@ -8,7 +9,12 @@ const server = await createServer({server: {port: 0}, logLevel: 'error'});
 await server.listen();
 const url = server.resolvedUrls.local[0];
 const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH});
-const page = await browser.newPage({viewport: {width: 1360, height: 1000}});
+const context = async (o) => {
+  const c = await browser.newContext(o);
+  if (process.argv.includes('--painted')) await c.addInitScript(() => { delete WebGL2RenderingContext.prototype.texElementSubImage2D; });
+  return c.newPage();
+};
+const page = await context({viewport: {width: 1360, height: 1000}});
 const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
@@ -56,7 +62,7 @@ await test('phone chrome: 402 x 874 screen, 201 x 37 compact island', async () =
 });
 
 // The rest of the material is checked against pixels read off native 3x iOS 27 screenshots.
-const glass = await browser.newPage({viewport: {width: 402, height: 140}, deviceScaleFactor: 3});
+const glass = await context({viewport: {width: 402, height: 140}, deviceScaleFactor: 3});
 await glass.goto(`${url}tests/blank.html`);
 /** Puts a 360 x 48 capsule at 21, 40 over `html` and returns a reader for device pixels. */
 const scene = async ({background, dark = 0, level = 0, html = ''}) => {

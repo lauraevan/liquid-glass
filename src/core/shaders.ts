@@ -48,7 +48,7 @@ uniform vec4 uMap, uBounds;         // glass px to uv of the direct image: scale
 uniform vec4 uWideMap, uWideBounds; // the same for the scattered one
 uniform vec2 uCentre;
 uniform vec2 uBend;         // displacement at the rim, falloff
-uniform float uDiffusion, uDispersion, uMagnify, uPx, uHasBackdrop, uAlpha;
+uniform float uDiffusion, uDispersion, uMagnify, uPx, uAlpha;
 uniform vec4 uTone;         // gain, lift, saturation, cut
 uniform vec4 uTint;         // surface colour, coverage in a
 uniform vec4 uColour;       // prominent colour, coverage in a
@@ -94,30 +94,22 @@ void main() {
 
   // Displacement decays exponentially from the rim. Near it the slope passes -1, which is what mirrors the backdrop.
   vec2 bend = -n * uBend.x * exp(-inside / uBend.y), base = vPos + (vPos - uCentre) * (1. / uMagnify - 1.);
-  vec3 col, raw = vec3(.5);
-  float alpha = 1.;
-  if (uHasBackdrop > 0.) {
-    col = behind(base + bend);
-    if (uDispersion > 0. && inside < uBend.y * 5.) {
-      col.r = behind(base + bend * (1. - uDispersion * .5)).r;
-      col.b = behind(base + bend * (1. + uDispersion * .5)).b;
-    }
-    raw = col;
-    float luma = dot(col, vec3(.2126, .7152, .0722));
-    col = clamp(uTone.x * (luma + uTone.z * (col - luma)) + uTone.y, 0., 1.);
-    col = mix(max(col - uTone.w, 0.), uTint.rgb, uTint.a);
-  } else {
-    // Nothing to refract: keep the shape and its light over a denser tint.
-    col = uTint.rgb; alpha = max(.8, uTint.a);
-    if (uTone.w > 0.) { col = vec3(0.); alpha = uTone.w; }
+  vec3 col = behind(base + bend);
+  if (uDispersion > 0. && inside < uBend.y * 5.) {
+    col.r = behind(base + bend * (1. - uDispersion * .5)).r;
+    col.b = behind(base + bend * (1. + uDispersion * .5)).b;
   }
-  if (uColour.a > 0.) { col = mix(col, uColour.rgb, uColour.a); alpha = 1.; }
+  vec3 raw = col;
+  float luma = dot(col, vec3(.2126, .7152, .0722));
+  col = clamp(uTone.x * (luma + uTone.z * (col - luma)) + uTone.y, 0., 1.);
+  col = mix(max(col - uTone.w, 0.), uTint.rgb, uTint.a);
+  if (uColour.a > 0.) col = mix(col, uColour.rgb, uColour.a);
 
   // Light falls straight down and is caught again on the way out, so top and bottom shine and the sides do not.
   float lit = uEdge.x * mix(pow(upright, 1.5), 1., uEdge.w * .5);
   col += lit * ((uRim.x + uRim.y * raw) * max(0., 1. - inside / 1.25) + .035 * exp(-inside / 1.5));
   if (uGlow.z > 0.) col = mix(col, vec3(1.), uGlow.z * (.12 + .4 * exp(-dot(vPos - uGlow.xy, vPos - uGlow.xy) / 2600.)));
 
-  float a = cover * alpha * uAlpha;
+  float a = cover * uAlpha;
   o = vec4(clamp(col, 0., 1.) * a, a) + outside * (1. - cover);
 }`;

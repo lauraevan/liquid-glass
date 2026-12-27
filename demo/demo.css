@@ -28,3 +28,9 @@ body { margin: 0; }
   .d-hero h1 { font-size: 52px; line-height: 60px; letter-spacing: -1.5px; } .d-hero p { font-size: 17px; line-height: 23px; padding: 0 20px; }
   .d-controlbar { flex-direction: column; align-items: stretch; gap: 10px; } .d-controlbar .lg-segmented { width: 100% !important; }
 }
+@media (max-width: 480px) {
+  .d-devices { gap: 20px; padding: 48px 0; overflow: visible; }
+  .d-devices > .lg-phone { flex: none; scale: .84; margin: -72px -34px; }
+}
+@media (max-width: 380px) { .d-devices > .lg-phone { scale: .77; margin: -104px -49px; } }
+.d-controlbar .lg-slider-label { color: var(--lg-label); }

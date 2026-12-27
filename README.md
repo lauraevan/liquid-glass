@@ -26,17 +26,17 @@ attachGlass(layer, {radius: 'capsule', optics: opticsAt(0)}); // an empty, absol
 
 ## How it renders
 
-There is no `backdrop-filter` and no SVG filter. A still copy of the page is handed to the GPU with [HTML-in-Canvas](https://html-in-canvas.dev/docs/overview/). For every piece of glass, in paint order, a shader refracts what is behind it, scatters it, remaps its tone and adds the rim. Glass on top of glass sees the glass below it. An idle page does no GPU work.
+There is no `backdrop-filter` and no SVG filter. A picture of the page is handed to the GPU, and for every piece of glass, in paint order, a shader refracts what is behind it, scatters it, remaps its tone and adds the rim. Glass on top of glass sees the glass below it. An idle page does no GPU work.
 
-| Browser | Result |
+| Browser | How the page reaches the shader |
 | --- | --- |
-| Chromium 157 and later | Full glass over the live page |
-| Others with WebGL2 (Safari, Firefox) | Same shape, rim and hairline over a denser tint. They cannot give a page's pixels to the GPU, so there is no refraction or blur |
+| Chromium 157 and later | The browser draws it, through [HTML-in-Canvas](https://html-in-canvas.dev/docs/overview/) |
+| Safari, Firefox and others with WebGL2 | The package draws it: backgrounds, gradients, borders, images, icons, form values and text. Shadows, filters, masks, rotation and `::before`/`::after` behind glass are left out |
 | No WebGL2 | Plain tinted surfaces |
 
 Things to know:
 
-- The copy lives in a canvas outside `<body>`. Scope global queries to `body` (`document.body.querySelectorAll(...)`) or they will find elements twice.
+- In Chromium the copy lives in a canvas outside `<body>`. Scope global queries to `body` (`document.body.querySelectorAll(...)`) or they will find elements twice.
 - Browsers leave cross-origin iframes and images without CORS out of the copy, so glass over them shows a gap.
 - After drawing into your own canvas behind glass, call `refreshGlass()`.
 
@@ -62,5 +62,5 @@ Not exact, or not verified:
 npm install
 npm run dev
 npm run build
-npm test        # needs Chromium 157 or later; set CHROMIUM_PATH to choose one
+npm test        # runs both ways of drawing the page; needs Chromium 157 or later; set CHROMIUM_PATH to choose one
 ```

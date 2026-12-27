@@ -1,5 +1,6 @@
 import {continuousCorner, opticsAt, type GlassOptics, type GlassTone} from './optics';
 import {Mirror, type Host} from './mirror';
+import {Painter} from './painter';
 import {BLUR_FS, COPY_FS, GLASS_FS, MAX_SHAPES, QUAD_VS} from './shaders';
 
 export interface GlassShape {x: number; y: number; w: number; h: number; radius: number}
@@ -56,6 +57,9 @@ const colour = (v: string): RGB | undefined => {
 class Renderer {
   private live: boolean;
   private mirror?: Mirror;
+  private painter?: Painter;
+  /** Whichever of the two supplies the page. */
+  private source!: Mirror | Painter;
   private surfaces = new Map<HTMLElement, Surface>();
   private layers = new Set<HTMLElement>();
   private programs: Record<'copy' | 'blur' | 'glass', {p: WebGLProgram; u: (n: string) => WebGLUniformLocation | null}>;
@@ -101,10 +105,14 @@ class Renderer {
     this.resize();
 
     if (this.live) {
-      this.mirror = new Mirror(stage);
+      this.source = this.mirror = new Mirror(stage);
       stage.onpaint = (e) => this.paint(e.changedElements);
       this.scanLayers(document.body);
       this.mirror.reset();
+    } else {
+      this.source = this.painter = new Painter(() => this.wake());
+      this.scanLayers(document.body);
+      for (const t of ['transitionend', 'animationend']) addEventListener(t, () => { this.painter!.invalidate(); this.wake(); }, true);
     }
     const wake = () => this.wake();
     const observer = new MutationObserver((list) => {
@@ -113,9 +121,10 @@ class Renderer {
       for (const r of seen) if (r.type === 'childList') {
         this.stale = true;
         for (const n of r.addedNodes) if (n instanceof Element) this.scanLayers(n);
-        for (const n of r.removedNodes) if (n instanceof Element && !n.isConnected) for (const l of this.layers) if (n.contains(l)) { this.layers.delete(l); this.mirror?.setHost(l, false); }
+        for (const n of r.removedNodes) if (n instanceof Element && !n.isConnected) for (const l of this.layers) if (n.contains(l)) { this.layers.delete(l); this.source.setHost(l, false); }
       }
       this.mirror?.mutate(seen);
+      this.painter?.invalidate();
       this.wake();
     });
     observer.observe(document.body, {subtree: true, childList: true, characterData: true, attributes: true});
@@ -132,7 +141,7 @@ class Renderer {
   private scanLayers(root: Element) {
     for (const el of [root, ...root.querySelectorAll('[data-lg-layer]')]) if (el instanceof HTMLElement && el.hasAttribute('data-lg-layer') && !this.layers.has(el)) {
       this.layers.add(el);
-      this.mirror?.setHost(el, true);
+      this.source.setHost(el, true);
     }
   }
 
@@ -167,7 +176,7 @@ class Renderer {
     el.append(canvas);
     const s: Surface = {el, host: el.parentElement!, options, canvas, ctx: canvas.getContext('2d')!, glow: 0, glowAt: [0, 0], at: [-PAD, -PAD]};
     this.surfaces.set(el, s);
-    this.mirror?.setHost(s.host, true);
+    this.source.setHost(s.host, true);
     this.stale = true;
     this.wake();
     return {
@@ -175,7 +184,7 @@ class Renderer {
       destroy: () => {
         this.surfaces.delete(el);
         canvas.remove();
-        if (![...this.surfaces.values()].some((x) => x.host === s.host)) this.mirror?.setHost(s.host, false);
+        if (![...this.surfaces.values()].some((x) => x.host === s.host)) this.source.setHost(s.host, false);
         this.stale = true;
         this.wake();
       },
@@ -189,8 +198,12 @@ class Renderer {
   }
   private tick = (now: number) => {
     this.raf = 0;
-    const busy = now < this.until || this.mirror?.hasMedia || document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity);
-    if (this.live) { this.mirror!.measure(); this.collect(); this.stage.requestPaint(); } else this.paint();
+    const moving = document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity);
+    const busy = now < this.until || this.source.hasMedia || moving;
+    if (moving) this.painter?.invalidate();
+    this.source.measure();
+    this.collect();
+    if (this.live) this.stage.requestPaint(); else this.paint();
     if (busy && !document.hidden) this.raf = requestAnimationFrame(this.tick);
   };
 
@@ -228,7 +241,7 @@ class Renderer {
   private collect() {
     this.sort();
     const view: Box = {x: 0, y: 0, r: innerWidth, b: innerHeight}, out: Frame[] = [];
-    const hosts = this.mirror?.hosts;
+    const hosts = this.source.hosts;
     const visible = (el: HTMLElement, host: Element) => {
       const r = box(el.getBoundingClientRect());
       if (r.r - r.x < 1 || r.b - r.y < 1) return;
@@ -247,20 +260,20 @@ class Renderer {
       const r = s.options.radius ?? 'capsule';
       const shapes = s.options.shapes?.().slice(0, MAX_SHAPES) ?? [{x: 0, y: 0, w, h, radius: r === 'capsule' ? 1e4 : r}];
       const tint = c.getPropertyValue('--lg-tint-rgb').trim().split(/[\s,]+/).map((n) => Number(n) / 255) as RGB;
-      out.push({s, host: hosts?.get(s.host) ?? {el: s.host, w, h}, ...v, w, h, scale: (v.rect.r - v.rect.x) / w, alpha, order: this.order.get(s.host) ?? 0, shapes,
+      out.push({s, host: hosts.get(s.host) ?? {el: s.host, w, h}, ...v, w, h, scale: (v.rect.r - v.rect.x) / w, alpha, order: this.order.get(s.host) ?? 0, shapes,
         dark: Number(c.getPropertyValue('--lg-dark')) || 0, tint: tint.length === 3 ? tint : [0.98, 0.98, 0.988], colour: s.el.hasAttribute('data-tinted') ? colour(c.color) : undefined, covered: false});
     }
     for (const el of this.layers) {
-      const v = visible(el, el), alpha = v ? Number(getComputedStyle(el).opacity) : 0, host = hosts?.get(el);
+      const v = visible(el, el), alpha = v ? Number(getComputedStyle(el).opacity) : 0, host = hosts.get(el);
       if (v && host && alpha > 0.01) out.push({host, ...v, w: host.w, h: host.h, scale: 1, alpha, order: this.order.get(el) ?? 0, shapes: [], dark: 0, tint: [0, 0, 0], covered: false});
     }
     out.sort((a, b) => a.order - b.order);
     for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length && !out[i].covered; j++) if (out[j].s && hit(out[i].rect, out[j].rect)) out[i].covered = true;
-    if (this.mirror) {
+    {
       const need = new Set(out.filter((f) => f.covered).map((f) => f.host));
-      for (const h of this.mirror.hosts.values()) {
+      for (const h of this.source.hosts.values()) {
         const had = h.layer;
-        this.mirror.setLayer(h, need.has(h));
+        this.source.setLayer(h, need.has(h));
         if (had && !h.layer) { const t = this.textures.get(had); if (t) this.gl.deleteTexture(t.tex); this.textures.delete(had); }
       }
     }
@@ -289,22 +302,31 @@ class Renderer {
     try { (gl as unknown as Capture).texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, el); t.ready = true; } catch { /* Not laid out yet. It is reported as changed again once it is. */ }
   }
 
+  private send(c: HTMLCanvasElement) {
+    const {gl} = this, t = this.textures.get(c);
+    if (t?.w === c.width && t.h === c.height) gl.bindTexture(gl.TEXTURE_2D, t.tex);
+    else { if (t) gl.deleteTexture(t.tex); this.textures.set(c, {tex: this.texture(c.width, c.height), w: c.width, h: c.height, ready: true}); }
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c);
+  }
+
   private paint(changed?: Element[]) {
     const {gl} = this;
     if (gl.isContextLost()) return;
-    if (this.live) {
-      for (const el of changed ?? []) if (el.isConnected) this.upload(el);
-      if (!this.textures.get(this.mirror!.base)?.ready) return;
-    } else this.collect();
+    if (this.painter) {
+      const ratio = Math.min(2, devicePixelRatio), glass = this.frames.filter((f) => f.s);
+      if (glass.length) this.painter.page(ratio, glass.map((f) => meet(f.rect, f.clip)));
+      this.send(this.painter.base);
+      for (const f of this.frames) if (f.covered && f.host.layer) { this.painter.layer(f.host, ratio); this.send(f.host.layer as HTMLCanvasElement); }
+    } else for (const el of changed ?? []) if (el.isConnected) this.upload(el);
+    const page = this.textures.get(this.source.base);
+    if (!page?.ready) return;
     const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000), {W, H} = this, dpr = W / innerWidth;
     this.last = now;
     gl.disable(gl.SCISSOR_TEST);
-    if (this.live) {
-      this.target(0, W, H);
-      gl.disable(gl.BLEND);
-      this.layerQuad(this.textures.get(this.mirror!.base)!.tex, {x: 0, y: 0, r: innerWidth, b: innerHeight}, 1);
-      gl.enable(gl.BLEND);
-    }
+    this.target(0, W, H);
+    gl.disable(gl.BLEND);
+    this.layerQuad(page.tex, {x: 0, y: 0, r: innerWidth, b: innerHeight}, 1);
+    gl.enable(gl.BLEND);
     for (const f of this.frames) {
       if (f.s && f.s.el.isConnected) this.surface(f, f.s, dpr, dt);
       const t = f.covered && f.host.layer && this.textures.get(f.host.layer);
@@ -388,10 +410,10 @@ class Renderer {
 
   private surface(f: Frame, s: Surface, dpr: number, dt: number) {
     const {gl, stage, W, H} = this, o = s.options.optics ?? opticsAt(0.5);
-    const inside = meet(f.rect, f.clip), sees = this.live;
+    const inside = meet(f.rect, f.clip);
     const region = {x: inside.x * dpr, y: inside.y * dpr, r: inside.r * dpr, b: inside.b * dpr};
-    const back = sees ? this.blur(region, o.frost * f.scale * dpr, 1) : null;
-    const wide = sees && o.diffusion > 0 ? this.blur(region, SCATTER * f.scale * dpr, 3) : null;
+    const back = this.blur(region, o.frost * f.scale * dpr, 1);
+    const wide = o.diffusion > 0 ? this.blur(region, SCATTER * f.scale * dpr, 3) : null;
 
     const pressed = s.host.dataset.pressed !== undefined;
     if (pressed) s.glowAt = [parseFloat(s.host.style.getPropertyValue('--lg-px')) || f.w / 2, parseFloat(s.host.style.getPropertyValue('--lg-py')) || f.h / 2];
@@ -420,7 +442,6 @@ class Renderer {
     gl.uniform1f(u('uDiffusion'), wide ? o.diffusion : 0);
     gl.uniform1f(u('uDispersion'), o.dispersion);
     gl.uniform1f(u('uMagnify'), o.magnify);
-    gl.uniform1f(u('uHasBackdrop'), sees ? 1 : 0);
     gl.uniform4f(u('uTone'), tone('gain'), tone('lift') / 255, tone('saturation'), o.cut);
     gl.uniform4f(u('uTint'), ...f.tint, o.wash);
     gl.uniform4f(u('uColour'), ...(f.colour ?? ([0, 0, 0] as RGB)), f.colour ? 0.92 : 0);
@@ -438,7 +459,7 @@ class Renderer {
       gl.bindTexture(gl.TEXTURE_2D, b.tex);
     };
     if (wide) { gl.activeTexture(gl.TEXTURE1); place(wide, 'uWideMap', 'uWideBounds'); gl.activeTexture(gl.TEXTURE0); }
-    if (back) place(back, 'uMap', 'uBounds');
+    place(back, 'uMap', 'uBounds');
     // Land the canvas on whole device pixels, or the browser would resample it and smear the hairlines.
     const snap = (at: number) => (Math.abs(f.scale - 1) < 1e-3 ? Math.round(at * dpr) / dpr - at : 0);
     const ox = snap(f.rect.x - PAD) - PAD, oy = snap(f.rect.y - PAD) - PAD;
@@ -457,14 +478,14 @@ class Renderer {
     this.atlas.push({s, x: ax, y: ay, w: cw, h: ch});
 
     // And into the scene, for whatever glass lies on top of this one.
-    if (f.covered && sees) {
+    if (f.covered) {
       this.target(0, W, H);
       this.scissor(f.clip, dpr, H);
       const sy = (f.rect.b - f.rect.y) / f.h;
       gl.uniform4f(u('uClip'), (2 * f.scale) / innerWidth, (2 * sy) / innerHeight, (2 * f.rect.x) / innerWidth - 1, (2 * f.rect.y) / innerHeight - 1);
       gl.uniform1f(u('uPx'), f.scale * dpr);
       gl.uniform1f(u('uAlpha'), f.alpha);
-      if (back!.tex === this.targets[0].tex) {
+      if (back.tex === this.targets[0].tex) {
         // Unblurred glass samples the scene it is about to be drawn into, so it reads from a copy.
         gl.bindTexture(gl.TEXTURE_2D, this.targets[1].tex);
         gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, W, H);
@@ -474,7 +495,6 @@ class Renderer {
     }
   }
 
-  get capturing() { return this.live; }
 }
 
 let renderer: Renderer | undefined | null;
@@ -488,8 +508,8 @@ function shared(): Renderer | null {
   return renderer;
 }
 
-/** Whether this browser can hand the live page to the GPU, which refraction needs. */
-export const supportsRefraction = () => !!shared()?.capturing;
+/** Whether this browser can draw the glass at all. */
+export const supportsRefraction = () => !!shared();
 
 /**
  * Turns an element into glass. It should be an empty, absolutely positioned layer
