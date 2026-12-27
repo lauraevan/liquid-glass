@@ -434,7 +434,7 @@ class Renderer {
       corner.set([c.extent, c.n], i * 2);
       half = Math.min(half, q.w / 2, q.h / 2);
     });
-    const flat = s.options.flat, lens = o.magnify > 1.001, mix = (a: number, b: number) => a + (b - a) * f.dark;
+    const flat = s.options.flat, lens = o.lens > 0, mix = (a: number, b: number) => a + (b - a) * f.dark;
     // Glass too small for the full bend gets a proportionally smaller one.
     const small = Math.min(1, half / 24), tone = (k: keyof GlassTone) => mix(o.light[k], o.dark[k]);
     gl.uniform4fv(u('uShape'), box4);
@@ -450,9 +450,10 @@ class Renderer {
     gl.uniform4f(u('uTint'), ...f.tint, o.wash);
     gl.uniform4f(u('uColour'), ...(f.colour ?? ([0, 0, 0] as RGB)), f.colour ? 0.92 : 0);
     if (flat) gl.uniform4f(u('uEdge'), 0, 0, 0, 0);
-    else gl.uniform4f(u('uEdge'), f.colour ? 0.6 : 1, mix(0.21, 0), mix(0.95, 1.3), lens ? 1 : 0);
+    else gl.uniform4f(u('uEdge'), lens ? 0.12 : f.colour ? 0.6 : 1, lens ? 0.24 : mix(0.21, 0), lens ? 0.6 : mix(0.95, 1.3), lens ? 1 : 0);
     gl.uniform2f(u('uRim'), mix(0.11, 0.235), mix(0.4, 0.16));
-    gl.uniform1f(u('uShadow'), flat ? 0 : 0.006 + depth * mix(0.044, 0.114));
+    gl.uniform1f(u('uLens'), o.lens);
+    gl.uniform1f(u('uShadow'), flat ? 0 : lens ? mix(0.075, 0.2) : 0.006 + depth * mix(0.044, 0.114));
     gl.uniform2f(u('uDepth'), flat || lens || f.colour ? 0 : 1 - depth, flat || lens ? 0 : depth);
     gl.uniform1f(u('uDark'), f.dark);
     gl.uniform3f(u('uGlow'), s.glowAt[0], s.glowAt[1], s.glow * mix(1, 0.55));

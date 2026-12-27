@@ -114,7 +114,7 @@ export function TabBar<T extends string = string>({items, value, defaultValue, o
               </button>
             );
           })}
-          <span className="lg-lens"><Material variant="lens" /></span>
+          <span className="lg-lens"><Material variant="track-lens" /></span>
         </div>
         <button type="button" className="lg-tab-mini" aria-label={`Show tabs, ${current?.label}`} inert={!minimized} onClick={onExpand}><span className="lg-icon">{current?.selectedIcon ?? current?.icon}</span></button>
       </Glass>

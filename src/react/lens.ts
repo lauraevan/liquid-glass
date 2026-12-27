@@ -24,11 +24,11 @@ export function useLensTrack(track: RefObject<HTMLElement | null>, index: number
     return best;
   };
   const place = (centre: number, velocity: number) => {
-    const s = Math.min(0.22, Math.abs(velocity) / 5000);
+    const s = Math.min(0.07, Math.abs(velocity) / 9000);
     track.current?.querySelectorAll<HTMLElement>(':scope > .lg-lens, :scope > .lg-pill').forEach((el) => {
       el.style.setProperty('--lg-x', `${centre - el.offsetWidth / 2}px`);
       el.style.setProperty('--lg-stretch', String(1 + s));
-      el.style.setProperty('--lg-squash', String(1 - s * 0.6));
+      el.style.setProperty('--lg-squash', String(1 - s * 1.3));
     });
   };
   const centreOf = (i: number) => { const el = items()[i]; return el ? el.offsetLeft + el.offsetWidth / 2 : 0; };

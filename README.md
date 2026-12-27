@@ -48,13 +48,14 @@ Not exact, or not verified:
 
 - San Francisco and SF Symbols cannot be redistributed. Apple devices use the system font. Elsewhere it falls back to Inter or the system sans. Bring your own icons.
 - macOS control sizes and the window radius are estimates.
-- The pressed lens, and dark menus at the default and tinted levels, are not fitted to screenshots. Glass thickens from bar to panel as it grows, and both ends are measured, but the sizes in between are not. The dark tinted tone rests on one sample.
+- The pressed lens is matched by eye and by pixel samples to the rendered output of [uikit.even.how](https://uikit.even.how), a UIKit recreation, not to a device. None of that site's code is used.
+- Dark menus at the default and tinted levels are not fitted to screenshots. Glass thickens from bar to panel as it grows, and both ends are measured, but the sizes in between are not. The dark tinted tone rests on one sample.
 
 ## Components
 
 **Glass** Glass, GlassContainer, Material · **Buttons** Button, ButtonGroup, Toolbar · **Controls** Toggle, Slider, SegmentedControl, Stepper, Checkbox, RadioGroup · **Fields** TextField, SecureField, TextArea, SearchField, TokenField, ComboBox · **Menus** Menu, ContextMenu, PopUpButton, EditMenu, Popover, Tooltip · **Dialogs** alerts, action sheets, Sheet, banners · **Navigation** ScrollView, TabBar, Sidebar, PageView, PageControl · **Lists** List, ListRow, DisclosureGroup, Table · **Pickers** Calendar, DatePicker, TimePicker, ColorPicker · **Status** progress, gauges, rating, badges · **System** Keyboard, Notification, LiveActivity, Dynamic Island, Control Centre, widgets, app icons · **macOS** Window, MenuBar, Dock, Spotlight
 
-`npm run dev` opens a page with all of them.
+`npm run dev` opens a gallery app with a screen for each. Add `?everything` to see them all on one page.
 
 ## Development
 

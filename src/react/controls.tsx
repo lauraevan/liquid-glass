@@ -117,7 +117,7 @@ export function Slider({value, defaultValue, onChange, onCommit, min = 0, max = 
         }}
         onPointerMove={(e) => { if (drag.current) put(drag.current.from + ((e.clientX - drag.current.x) / span()) * (max - min)); }}
         onPointerUp={done} onPointerCancel={done}>
-        <span className="lg-slider-track" />
+        <span className="lg-slider-track"><i /></span>
         {ticks && <span className="lg-slider-ticks">{Array.from({length: ticks}, (_, i) => <i key={i} />)}</span>}
         <span className="lg-knob"><span className="lg-knob-face" /><Material variant="lens" className="lg-knob-lens" /></span>
       </div>
@@ -150,7 +150,7 @@ export function SegmentedControl<T extends string = string>({options, value, def
           {o.icon && <span className="lg-icon">{o.icon}</span>}{o.label}
         </button>
       ))}
-      <span className="lg-lens"><Material variant="lens" /></span>
+      <span className="lg-lens"><Material variant="track-lens" /></span>
     </div>
   );
   const props = {...rest, role: 'radiogroup', 'data-size': size, 'data-held': lens.held || undefined, className: cx('lg-segmented', glass && 'lg-segmented-glass', className)};

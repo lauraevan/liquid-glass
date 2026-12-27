@@ -1,4 +1,4 @@
-import {useState, type ReactNode} from 'react';
+import {createContext, useContext, useEffect, useRef, useState, type ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
 import * as L from 'lucide-react';
 import {
@@ -7,7 +7,7 @@ import {
   GlassContainer, GroupBox, HUD, Inspector, Keyboard, LargeTitle, LevelIndicator, LiquidGlassProvider, List, ListRow, ListSection, LiveActivity, LockClock, Menu, MenuBar, NavigationBar,
   Notification, OutlineView, PageView, PasskeySheet, PathControl, PermissionAlert, PhoneFrame, Popover, PopUpButton, ProgressBar, RadioGroup, RatingIndicator, ReviewPrompt, ScrollView,
   SearchField, SecureField, SegmentedControl, Sheet, Sidebar, Slider, Spinner, Spotlight, Stepper, TabBar, Table, Text, TextArea, TextField, TimePicker, Toggle, TokenField, Toolbar,
-  ToolbarButton, Tooltip, Widget, Window, type MenuEntry, type Scheme,
+  ToolbarButton, Tooltip, Widget, Window, type MenuEntry, type PhoneFrameProps, type Scheme,
 } from '../src';
 import {supportsRefraction} from '../src/core';
 import {ALBUMS, walls} from './art';
@@ -28,13 +28,20 @@ const FILE_MENU: MenuEntry[] = [
   '-', {label: 'Delete', icon: <L.Trash2 />, destructive: true},
 ];
 
+/** Fills the window with a phone's screen instead of drawing the phone around it. */
+const Full = createContext(false);
+function Screen(p: PhoneFrameProps) {
+  const {island, statusBar, statusColor, children, ...rest} = p;
+  return useContext(Full) ? <LiquidGlassProvider {...rest} contained className="d-full">{children}</LiquidGlassProvider> : <PhoneFrame {...p} />;
+}
+
 function MusicPhone({scheme}: {scheme: Scheme}) {
   const [tab, setTab] = useState('home'), [small, setSmall] = useState(false), [sheet, setSheet] = useState(false), [play, setPlay] = useState(false), [share, setShare] = useState(false);
   return (
-    <PhoneFrame scheme={scheme} accent="var(--lg-pink)" island={<DynamicIsland leading={<Art i={4} size={22} />} trailing={<L.AudioLines size={18} color="#ff5b7f" />}>
+    <Screen scheme={scheme} accent="var(--lg-pink)" island={<DynamicIsland leading={<Art i={4} size={22} />} trailing={<L.AudioLines size={18} color="#ff5b7f" />}>
       <div className="d-island"><Art i={4} size={52} /><div><b>{ALBUMS[4].title}</b><small>Now playing</small></div><L.AudioLines color="#ff5b7f" /></div><ProgressBar value={0.4} aria-label="Playback" /></DynamicIsland>}>
       <ScrollView onDirectionChange={(d) => setSmall(d === 'down')}
-        header={<div style={{paddingTop: 58}}><NavigationBar display="large" title="Listen Now" trailing={<ButtonGroup><ToolbarButton aria-label="Share" icon={<L.Share />} onClick={() => setShare(true)} /><Menu items={FILE_MENU} align="end"><ToolbarButton aria-label="More" icon={<L.Ellipsis />} /></Menu></ButtonGroup>} /></div>}
+        header={<div className="d-head"><NavigationBar display="large" title="Listen Now" trailing={<ButtonGroup><ToolbarButton aria-label="Share" icon={<L.Share />} onClick={() => setShare(true)} /><Menu items={FILE_MENU} align="end"><ToolbarButton aria-label="More" icon={<L.Ellipsis />} /></Menu></ButtonGroup>} /></div>}
         footer={<TabBar value={tab} onChange={setTab} minimized={small} onExpand={() => setSmall(false)}
           accessory={<div className="d-now"><Art i={4} size={30} /><b onClick={() => setSheet(true)}>{ALBUMS[4].title}<small>{ALBUMS[4].artist}</small></b><ToolbarButton aria-label={play ? 'Pause' : 'Play'} icon={play ? <L.Pause fill="currentColor" /> : <L.Play fill="currentColor" />} onClick={() => setPlay(!play)} /></div>}
           items={[{value: 'home', label: 'Home', icon: <L.House />, selectedIcon: <L.House fill="currentColor" />}, {value: 'new', label: 'New', icon: <L.LayoutGrid />, selectedIcon: <L.LayoutGrid fill="currentColor" />, badge: 2}, {value: 'radio', label: 'Radio', icon: <L.Radio />}, {value: 'library', label: 'Library', icon: <L.LibraryBig />}, {value: 'search', label: 'Search', icon: <L.Search />, badge: undefined}]} />}>
@@ -48,14 +55,14 @@ function MusicPhone({scheme}: {scheme: Scheme}) {
           <Slider defaultValue={60} aria-label="Volume" minLabel={<L.Volume1 size={18} />} maxLabel={<L.Volume2 size={20} />} /></div>
       </Sheet>
       <ActivityView open={share} onOpenChange={setShare} title="Listen Now" subtitle="8 albums" preview={<Art i={2} size={40} />} people={[{name: 'Ada L'}, {name: 'Sam K'}, {name: 'Noor B'}, {name: 'Leo M'}]} apps={['Mail', 'Notes', 'Files'].map((n) => ({name: n, icon: icon(n, 60)}))} actions={[{label: 'Copy', icon: <L.Copy />}, {label: 'Add to Reading List', icon: <L.Glasses />}]} />
-    </PhoneFrame>
+    </Screen>
   );
 }
 
 function LockPhone({scheme}: {scheme: Scheme}) {
   const [cc, setCc] = useState(false);
   return (
-    <PhoneFrame scheme={scheme} statusColor="#fff" style={{background: walls.boat.replace('center', '4% 50%')}}>
+    <Screen scheme={scheme} statusColor="#fff" style={{background: walls.boat.replace('center', '4% 50%')}}>
       {cc ? (
         <div className="d-cc"><ControlCenter>
           <ControlModule className="d-conn"><ControlTile label="Aeroplane Mode" icon={<L.Plane />} color="var(--lg-orange)" /><ControlTile label="Wi-Fi" icon={<L.Wifi />} defaultOn /><ControlTile label="Bluetooth" icon={<L.Bluetooth />} defaultOn /><ControlTile label="Cellular" icon={<L.Signal />} defaultOn color="var(--lg-green)" /></ControlModule>
@@ -67,7 +74,7 @@ function LockPhone({scheme}: {scheme: Scheme}) {
           <Notification icon={icon('Mail', 38)} title="Noor" time="9:41" body="Tickets are booked. See you at the pier!" stack={3} /></div></div>
       )}
       <div className="d-lockbar"><Button size="large" aria-label="Torch" icon={<L.Flashlight />} /><Button size="large" onClick={() => setCc(!cc)}>{cc ? 'Lock Screen' : 'Control Centre'}</Button><Button size="large" aria-label="Camera" icon={<L.Camera />} /></div>
-    </PhoneFrame>
+    </Screen>
   );
 }
 
@@ -106,9 +113,13 @@ function Mac({scheme}: {scheme: Scheme}) {
   );
 }
 
-const Card = ({name, wall, wide, children}: {name: string; wall?: string; wide?: boolean; children: ReactNode}) => (
-  <figure className="d-card" data-wide={wide || undefined} data-card={name}><div style={{background: wall}} data-wall={wall ? '' : undefined}>{children}</div><figcaption>{name}</figcaption></figure>
-);
+/** The one card a gallery page shows. */
+const Only = createContext('');
+const Card = ({name, wall, wide, children}: {name: string; wall?: string; wide?: boolean; children: ReactNode}) => {
+  const only = useContext(Only);
+  if (only) return only === name ? <div className="d-solo" data-plain={!wall || undefined} data-only={name}>{children}</div> : null;
+  return <figure className="d-card" data-wide={wide || undefined} data-card={name}><div style={{background: wall}} data-wall={wall ? '' : undefined}>{children}</div><figcaption>{name}</figcaption></figure>;
+};
 
 function Catalogue() {
   const [open, setOpen] = useState<string | null>(null);
@@ -153,17 +164,86 @@ function Catalogue() {
   );
 }
 
-function App() {
+/** Everything on one long page, which the tests drive. */
+function Everything() {
   const params = new URLSearchParams(location.search);
-  const [scheme, setScheme] = useState<Scheme>((params.get('scheme') as Scheme) ?? 'light'), [level, setLevel] = useState(Number(params.get('level') ?? 0.5));
+  const scheme = (params.get('scheme') as Scheme) ?? 'light', level = Number(params.get('level') ?? 0.5);
   return (
     <LiquidGlassProvider scheme={scheme} level={level} className="d-page-root">
-      <header className="d-hero" style={{background: scheme === 'dark' ? walls.boat : walls.water}}><h1>Liquid Glass</h1><p>iOS 27 and macOS 27 components for React</p><small>Paintings from the Art Institute of Chicago, public domain</small>{!supportsRefraction() && <p className="d-note">WebGL 2 is off in this browser, so the glass is a plain tint.</p>}</header>
-      <div className="d-controls"><Glass radius={32} className="d-controlbar"><SegmentedControl options={[{value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}]} value={scheme} onChange={setScheme} style={{width: 160}} /><Slider aria-label="Liquid Glass" min={0} max={1} step={0.01} value={level} onChange={setLevel} minLabel="Clear" maxLabel="Tinted" /></Glass></div>
       <section className="d-devices"><MusicPhone scheme={scheme} /><LockPhone scheme="dark" /></section>
       <section className="d-macwrap"><Mac scheme={scheme} /></section>
       <Catalogue />
     </LiquidGlassProvider>
   );
 }
-createRoot(document.getElementById('root')!).render(<App />);
+
+interface Entry {id: string; title: string; icon: ReactNode; colour: string; card?: string; wall?: string}
+const GALLERY: {title: string; items: Entry[]}[] = [
+  {title: 'In use', items: [
+    {id: 'music', title: 'Music', icon: <L.Music />, colour: 'var(--lg-pink)'}, {id: 'lock-screen', title: 'Lock Screen', icon: <L.LockKeyhole />, colour: 'var(--lg-indigo)'}, {id: 'mac', title: 'Mac Desktop', icon: <L.Laptop />, colour: 'var(--lg-blue)'}]},
+  {title: 'Glass', items: [
+    {id: 'glass', title: 'Glass', icon: <L.Droplet />, colour: 'var(--lg-blue)', card: 'Glass', wall: walls.water}, {id: 'merging', title: 'Glass Container', icon: <L.Droplets />, colour: 'var(--lg-blue)', card: 'GlassContainer', wall: walls.cliff}]},
+  {title: 'Controls', items: [
+    {id: 'button', title: 'Button', icon: <L.RectangleHorizontal />, colour: 'var(--lg-blue)', card: 'Button', wall: walls.trees}, {id: 'plain-button', title: 'Standard Button', icon: <L.SquareMousePointer />, colour: 'var(--lg-blue)', card: 'Standard buttons'},
+    {id: 'switch', title: 'Switch', icon: <L.ToggleRight />, colour: 'var(--lg-green)', card: 'Toggle'}, {id: 'slider', title: 'Slider', icon: <L.SlidersHorizontal />, colour: 'var(--lg-blue)', card: 'Slider'},
+    {id: 'segmented', title: 'Segmented Control', icon: <L.Columns3 />, colour: 'var(--lg-blue)', card: 'SegmentedControl'}, {id: 'stepper', title: 'Stepper & Checkbox', icon: <L.Diff />, colour: 'var(--lg-blue)', card: 'Stepper, Checkbox, RadioGroup'},
+    {id: 'fields', title: 'Text Field', icon: <L.TextCursorInput />, colour: 'var(--lg-orange)', card: 'TextField, SecureField, TextArea'}, {id: 'search', title: 'Search & Tokens', icon: <L.Search />, colour: 'var(--lg-orange)', card: 'SearchField, TokenField, ComboBox'},
+    {id: 'keyboard', title: 'Keyboard', icon: <L.Keyboard />, colour: 'var(--lg-orange)', card: 'Keyboard', wall: walls.cliff}]},
+  {title: 'Bars & menus', items: [
+    {id: 'tab-bar', title: 'Tab Bar', icon: <L.PanelBottom />, colour: 'var(--lg-indigo)', card: 'TabBar', wall: walls.cliff}, {id: 'toolbar', title: 'Toolbar', icon: <L.PanelTop />, colour: 'var(--lg-indigo)', card: 'ButtonGroup and Toolbar', wall: walls.water},
+    {id: 'menu', title: 'Menu', icon: <L.Ellipsis />, colour: 'var(--lg-indigo)', card: 'Menu, PopUpButton, ContextMenu', wall: walls.trees}, {id: 'popover', title: 'Popover & Tooltip', icon: <L.MessageSquare />, colour: 'var(--lg-indigo)', card: 'Popover, Tooltip, EditMenu', wall: walls.cliff},
+    {id: 'alert', title: 'Alert & Sheet', icon: <L.TriangleAlert />, colour: 'var(--lg-red)', card: 'Alerts, sheets, banners', wall: walls.water}]},
+  {title: 'Pickers', items: [
+    {id: 'calendar', title: 'Calendar', icon: <L.Calendar />, colour: 'var(--lg-red)', card: 'Calendar'}, {id: 'date', title: 'Date & Time', icon: <L.Clock />, colour: 'var(--lg-red)', card: 'DatePicker, TimePicker'}, {id: 'colour', title: 'Colour', icon: <L.Palette />, colour: 'var(--lg-pink)', card: 'ColorPicker, ColorWell'}]},
+  {title: 'Content', items: [
+    {id: 'list', title: 'List', icon: <L.List />, colour: 'var(--lg-green)', card: 'List, ListRow, DisclosureGroup'}, {id: 'progress', title: 'Progress & Gauge', icon: <L.Gauge />, colour: 'var(--lg-green)', card: 'Progress and gauges'},
+    {id: 'pages', title: 'Page View', icon: <L.GalleryHorizontal />, colour: 'var(--lg-green)', card: 'PageView, PageControl', wall: walls.water}, {id: 'notification', title: 'Notification', icon: <L.Bell />, colour: 'var(--lg-red)', card: 'Notification, LiveActivity', wall: walls.volcano},
+    {id: 'widget', title: 'App Icon & Widget', icon: <L.LayoutGrid />, colour: 'var(--lg-green)', card: 'AppIcon, Widget', wall: walls.trees}, {id: 'avatar', title: 'Avatar & Text', icon: <L.CircleUser />, colour: 'var(--lg-green)', card: 'FaceID, Avatar, Badge, Text'}, {id: 'empty', title: 'Empty State', icon: <L.Inbox />, colour: 'var(--lg-green)', card: 'EmptyState'}]},
+];
+const ENTRIES = GALLERY.flatMap((g) => g.items);
+
+function Page({entry, scheme, onBack}: {entry: Entry; scheme: Scheme; onBack?: () => void}) {
+  const back = onBack && <Button size="large" className="d-back" aria-label="Back" icon={<L.ChevronLeft />} onClick={onBack} />;
+  if (entry.id === 'music') return <Full.Provider value><MusicPhone scheme={scheme} />{back}</Full.Provider>;
+  if (entry.id === 'lock-screen') return <Full.Provider value><LockPhone scheme="dark" />{back}</Full.Provider>;
+  return (
+    <div className="d-screen" data-wall={entry.wall ? '' : undefined} style={{background: entry.wall}}>
+      <div className="d-stage" data-mac={entry.id === 'mac' || undefined}>{entry.id === 'mac' ? <Mac scheme={scheme} /> : <Only.Provider value={entry.card!}><Catalogue /></Only.Provider>}</div>
+      <header className="d-bar">{back}<h2>{entry.title}</h2></header>
+    </div>
+  );
+}
+
+function App() {
+  const read = () => ENTRIES.find((e) => e.id === location.hash.slice(1));
+  const [entry, setEntry] = useState(read), [scheme, setScheme] = useState<Scheme>('light'), [level, setLevel] = useState(0.5);
+  const [wide, setWide] = useState(innerWidth >= 860);
+  const list = useRef<HTMLDivElement>(null), at = useRef(0);
+  useEffect(() => {
+    const hash = () => setEntry(read()), size = () => setWide(innerWidth >= 860);
+    addEventListener('hashchange', hash); addEventListener('resize', size);
+    return () => { removeEventListener('hashchange', hash); removeEventListener('resize', size); };
+  }, []);
+  const go = (e?: Entry) => { at.current = list.current?.scrollTop ?? at.current; setEntry(e); try { history.replaceState(null, '', e ? `#${e.id}` : '#'); } catch { /* the address is only a convenience */ } };
+  const shown = entry ?? (wide ? ENTRIES[3] : undefined);
+  useEffect(() => { if (!entry && list.current) list.current.scrollTop = at.current; }, [entry]);
+  return (
+    <LiquidGlassProvider scheme={scheme} level={level} contained className="d-app">
+      {(wide || !shown) && (
+        <div className="d-list" ref={list}>
+          <h1>Liquid Glass</h1>
+          <List style={{background: 'none'}}>
+            <ListSection header="Appearance" footer={supportsRefraction() ? undefined : 'WebGL 2 is off in this browser, so the glass is a plain tint.'}>
+              <div className="d-setting"><SegmentedControl options={[{value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}]} value={scheme} onChange={setScheme} /></div>
+              <div className="d-setting"><Slider aria-label="Liquid Glass" min={0} max={1} step={0.01} value={level} onChange={setLevel} minLabel="Clear" maxLabel="Tinted" /></div>
+            </ListSection>
+            {GALLERY.map((g) => <ListSection key={g.title} header={g.title}>{g.items.map((e) => <ListRow key={e.id} data-current={(wide && e === shown) || undefined} icon={<span className="d-glyph" style={{color: e.colour}}>{e.icon}</span>} title={e.title} onSelect={() => go(e)} />)}</ListSection>)}
+          </List>
+          <p className="d-credit">Paintings from the Art Institute of Chicago, public domain</p>
+        </div>
+      )}
+      {shown && <main key={shown.id} className="d-detail" data-push={!wide || undefined}><Page entry={shown} scheme={scheme} onBack={wide ? undefined : () => go()} /></main>}
+    </LiquidGlassProvider>
+  );
+}
+createRoot(document.getElementById('root')!).render(location.search.includes('everything') ? <Everything /> : <App />);

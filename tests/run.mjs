@@ -22,9 +22,8 @@ let failed = 0;
 const test = async (name, fn) => {
   try { await fn(); console.log(`ok    ${name}`); } catch (e) { failed++; console.log(`FAIL  ${name}\n      ${e.message.split('\n').slice(0, 6).join('\n      ')}`); }
 };
-await page.goto(url);
-await page.waitForSelector('.lg-material');
-await page.addStyleTag({content: '.d-controls{position:static!important}'});
+await page.goto(`${url}?everything`);
+await page.waitForSelector('.lg-tabs > .lg-material');
 await page.waitForTimeout(800);
 const card = (n) => page.locator(`body [data-card="${n}"] > div`);
 const size = (l) => l.evaluate((e) => [e.offsetWidth, e.offsetHeight]);

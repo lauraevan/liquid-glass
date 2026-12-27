@@ -54,7 +54,7 @@ uniform vec4 uTint;         // surface colour, coverage in a
 uniform vec4 uColour;       // prominent colour, coverage in a
 uniform vec4 uEdge;         // rim light, hairline on top and bottom, hairline on the sides, lens
 uniform vec2 uRim;          // rim light of its own, and share taken from the backdrop
-uniform float uShadow, uDark;
+uniform float uShadow, uDark, uLens;
 uniform vec2 uDepth;        // how much this is a bar, how much a panel
 uniform vec3 uGlow;         // position xy, strength
 in vec2 vPos; out vec4 o;
@@ -88,17 +88,36 @@ void main() {
 
   // A dark hairline hugs the outside, strongest where the rim light is weakest.
   float beyond = max(d, 0.), line = min(1., mix(uEdge.z * exp(-beyond / .27), uEdge.y * exp(-beyond / .57), upright * upright));
-  float shade = uShadow > 0. ? uShadow * (1. - smoothstep(-10., 26., field(vPos - vec2(0., 4.)))) : 0.;
+  // The shadow of a lens falls 8px lower and is lightest right where the two touch.
+  float under = field(vPos - vec2(0., 8.)) + 2.5;
+  float shade = uLens > 0. ? uLens * uShadow * exp(-under * under / 27.) : uShadow > 0. ? uShadow * (1. - smoothstep(-10., 26., field(vPos - vec2(0., 4.)))) : 0.;
   vec4 outside = vec4(0., 0., 0., (1. - (1. - line) * (1. - shade)) * uAlpha);
   if (cover <= 0.) { o = outside; return; }
   float inside = max(0., -d);
 
   // Displacement decays exponentially from the rim. Near it the slope passes -1, which is what mirrors the backdrop.
-  vec2 bend = -n * uBend.x * exp(-inside / uBend.y), base = vPos + (vPos - uCentre) * (1. / uMagnify - 1.);
+  // A lens also looks outwards further in, so what lies around it appears squeezed inside its edge.
+  float out_ = uLens * 3.9 * exp(-(inside - 7.) * (inside - 7.) / 25.);
+  // Close to the middle line there is nothing to squeeze: a thin slider track keeps its thickness there.
+  vec2 pull = n * out_;
+  pull.y *= mix(1., smoothstep(3., 11., abs(vPos.y - uShape[0].y)), uLens);
+  vec2 bend = -n * uBend.x * exp(-inside / uBend.y) + pull, base = vPos + (vPos - uCentre) * (1. / uMagnify - 1.);
   vec3 col = behind(base + bend);
-  if (uDispersion > 0. && inside < uBend.y * 5.) {
-    col.r = behind(base + bend * (1. - uDispersion * .5)).r;
-    col.b = behind(base + bend * (1. + uDispersion * .5)).b;
+  if (uDispersion > 0. && inside < max(uBend.y * 5., uLens * 16.)) {
+    if (uLens > 0.) {
+      // A lens spreads the spectrum smoothly instead of showing three separate copies.
+      vec3 sum = vec3(0.), total = vec3(0.);
+      for (int i = 0; i < 9; i++) {
+        float t = float(i) / 4. - 1.;
+        vec3 w = max(vec3(0.), 1. - abs(t - vec3(-.55, 0., .55)) / vec3(.6));
+        sum += w * behind(base + bend * (1. + t * uDispersion));
+        total += w;
+      }
+      col = sum / total;
+    } else {
+      col.r = behind(base + bend * (1. - uDispersion * .5)).r;
+      col.b = behind(base + bend * (1. + uDispersion * .5)).b;
+    }
   }
   vec3 raw = col;
   float luma = dot(col, vec3(.2126, .7152, .0722));
@@ -110,6 +129,12 @@ void main() {
   col = clamp(grey + hue * mix(1., max(fits, 0.), .5), 0., 1.);
   col = mix(max(col - uTone.w, 0.), uTint.rgb, uTint.a);
   if (uColour.a > 0.) col = mix(col, uColour.rgb, uColour.a);
+
+  if (uLens > 0.) {
+    float under_ = vPos.y - (uShape[0].y - uShape[0].w), side = uShape[0].z - abs(vPos.x - uShape[0].x);
+    col *= 1. - uLens * mix(.09, .16, uDark) * smoothstep(-1., 8., under_) * (1. - smoothstep(8.5, 17., under_)) * smoothstep(-4., 14., side);
+    col += (uDispersion > 0. ? .015 : mix(.035, .1, uDark)) * (1. - col);
+  }
 
   // Light bars carry a faint shade under the top edge. Panels are lit there instead, and darker towards the bottom.
   float top = vPos.y - (uShape[0].y - uShape[0].w);

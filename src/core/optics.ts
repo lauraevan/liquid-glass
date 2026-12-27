@@ -11,8 +11,10 @@ export interface GlassOptics {
   frost: number;
   /** Share of light that arrives fully scattered, 0 to 1. */
   diffusion: number;
-  /** Uniform magnification of the backdrop, used by the control lenses. */
+  /** Uniform magnification of the backdrop. */
   magnify: number;
+  /** 1 for the lens of a pressed control: it squeezes its surroundings in around the edge, and is shaded inside and below. */
+  lens: number;
   light: GlassTone;
   dark: GlassTone;
   /** Subtracted from every channel, 0 to 1. The selected tab is darker than its bar by this much. */
@@ -28,7 +30,7 @@ export interface GlassOptics {
  * dark tinted tone and the dark and default menus, which had one sample or none.
  */
 export const NEUTRAL: GlassTone = {gain: 1, lift: 0, saturation: 1};
-const BASE = {refraction: 28, falloff: 3.5, dispersion: 0.04, magnify: 1, cut: 0, wash: 0};
+const BASE = {refraction: 28, falloff: 3.5, dispersion: 0.04, magnify: 1, lens: 0, cut: 0, wash: 0};
 export const GLASS_STOPS: readonly GlassOptics[] = [
   {...BASE, frost: 0.3, diffusion: 0, light: {gain: 0.567, lift: 104, saturation: 2.06}, dark: {gain: 0.446, lift: 32, saturation: 1.3}},
   {...BASE, frost: 0.6, diffusion: 0.33, light: {gain: 0.457, lift: 133, saturation: 2.06}, dark: {gain: 0.446, lift: 32, saturation: 1.3}},
@@ -43,8 +45,10 @@ const THICK_STOPS: readonly GlassOptics[] = [
 
 /** The clear variant at the size of a panel, from Apple's own illustration: softened, but neither milky nor tinted. */
 export const CLEAR_PANEL: GlassOptics = {...BASE, frost: 5, diffusion: 0, light: {gain: 0.92, lift: 26, saturation: 1}, dark: {gain: 0.78, lift: 18, saturation: 1}};
-/** The lens that toggles, sliders, segments and tabs turn into while pressed. */
-export const LENS_OPTICS: GlassOptics = {...BASE, refraction: 14, falloff: 3.5, dispersion: 0.2, frost: 0, diffusion: 0, magnify: 1.1, light: NEUTRAL, dark: NEUTRAL};
+/** The lens that the knob of a toggle or slider turns into while pressed. */
+export const LENS_OPTICS: GlassOptics = {...BASE, refraction: 16, falloff: 1.1, dispersion: 0, frost: 0, diffusion: 0, lens: 1, light: NEUTRAL, dark: NEUTRAL};
+/** The larger one that slides over segments and tabs, which also enlarges and splits colours. */
+export const TRACK_LENS_OPTICS: GlassOptics = {...LENS_OPTICS, falloff: 0.6, dispersion: 0.16, magnify: 1.05};
 /** The mark behind the selected tab. */
 export const PILL_OPTICS: GlassOptics = {...BASE, refraction: 0, dispersion: 0, frost: 4, diffusion: 0, light: NEUTRAL, dark: NEUTRAL, cut: 0.115};
 
