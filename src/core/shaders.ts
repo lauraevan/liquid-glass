@@ -68,6 +68,16 @@ float shape(vec2 p, vec4 s, vec2 c) {
   float f = pow(pow(q.x, c.y) + pow(q.y, c.y), 1. / c.y);
   return (f - c.x) / max(1e-4, length(pow(q / f, vec2(c.y - 1.))));
 }
+/** The same for one shape, with the direction away from it, which comes almost for free here. */
+float edge(vec2 p, vec4 s, vec2 c, out vec2 n) {
+  vec2 r = p - s.xy, q = abs(r) - (s.zw - c.x), side = vec2(r.x < 0. ? -1. : 1., r.y < 0. ? -1. : 1.);
+  if (min(q.x, q.y) <= 0.) { n = q.x > q.y ? vec2(side.x, 0.) : vec2(0., side.y); return max(q.x, q.y) - c.x; }
+  float f = pow(pow(q.x, c.y) + pow(q.y, c.y), 1. / c.y);
+  vec2 g = pow(q / f, vec2(c.y - 1.));
+  float l = max(1e-4, length(g));
+  n = side * g / l;
+  return (f - c.x) / l;
+}
 float field(vec2 p) {
   float d = shape(p, uShape[0], uCorner[0]);
   for (int i = 1; i < MAX; i++) {
@@ -134,24 +144,30 @@ vec4 orb(float d, vec2 n, float cover) {
 }
 
 void main() {
-  float d = field(vPos), cover = clamp(.5 - d * uPx, 0., 1.);
+  float d, whole = 1.; vec2 n;
+  if (uCount == 1) d = edge(vPos, uShape[0], uCorner[0], n); else d = field(vPos);
   // No shadow reaches this far.
   if (d > (uOrb.z > 0. ? 47. : 31.)) { o = vec4(0.); return; }
-  // Nor does the edge matter this far in, which spares large panels four more looks at their shape.
-  vec2 n = d < -40. && uLens == 0. && uOrb.z == 0. ? vec2(0., .001) : vec2(field(vPos + vec2(.5, 0.)) - field(vPos - vec2(.5, 0.)), field(vPos + vec2(0., .5)) - field(vPos - vec2(0., .5)));
-  // Where two pieces flow together the slope fades out instead of flipping over.
-  float whole = smoothstep(0., .9, length(n));
-  n /= max(1e-4, length(n));
+  if (uCount > 1) {
+    n = vec2(field(vPos + vec2(.5, 0.)) - field(vPos - vec2(.5, 0.)), field(vPos + vec2(0., .5)) - field(vPos - vec2(0., .5)));
+    // Where two pieces flow together the slope fades out instead of flipping over.
+    whole = smoothstep(0., .9, length(n));
+    n /= max(1e-4, length(n));
+  }
+  float cover = clamp(.5 - d * uPx, 0., 1.);
   float upright = abs(n.y);
   if (uOrb.z > 0.) { o = orb(d, n, cover); return; }
 
-  // A dark hairline hugs the outside, strongest where the rim light is weakest.
-  float beyond = max(d, 0.), line = min(1., mix(uEdge.z * exp(-beyond / .27), uEdge.y * exp(-beyond / .57), upright * upright));
-  // The shadow of a lens falls 8px lower and is lightest right where the two touch.
-  float under = field(vPos - vec2(0., 8.)) + 2.5;
-  float shade = uLens > 0. ? uLens * uShadow * exp(-under * under / 27.) : uShadow > 0. ? uShadow * (1. - smoothstep(-10., 26., field(vPos - vec2(0., 4.)))) : 0.;
-  vec4 outside = vec4(0., 0., 0., (1. - (1. - line) * (1. - shade)) * uAlpha);
-  if (cover <= 0.) { o = outside; return; }
+  vec4 outside = vec4(0.);
+  if (cover < 1.) {
+    // A dark hairline hugs the outside, strongest where the rim light is weakest.
+    float beyond = max(d, 0.), line = min(1., mix(uEdge.z * exp(-beyond / .27), uEdge.y * exp(-beyond / .57), upright * upright));
+    // The shadow of a lens falls 8px lower and is lightest right where the two touch.
+    float under = field(vPos - vec2(0., 8.)) + 2.5;
+    float shade = uLens > 0. ? uLens * uShadow * exp(-under * under / 27.) : uShadow > 0. ? uShadow * (1. - smoothstep(-10., 26., field(vPos - vec2(0., 4.)))) : 0.;
+    outside = vec4(0., 0., 0., (1. - (1. - line) * (1. - shade)) * uAlpha);
+    if (cover <= 0.) { o = outside; return; }
+  }
   float inside = max(0., -d);
 
   // The edge is a round bevel, so the bend follows a circle: steep at the rim, where it mirrors the backdrop, and gone where the top is flat.

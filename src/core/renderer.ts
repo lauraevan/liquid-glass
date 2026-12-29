@@ -492,7 +492,7 @@ class Renderer {
       src = dst; sx = sy = 0; w = dw; h = dh;
     };
     // Halve until the kernel is small.
-    while (sigma / k > 3 && w > 8 && h > 8) { pass(Math.ceil(w / 2), Math.ceil(h / 2), 0, 0, 0); k *= 2; }
+    while (sigma / k > 5 && w > 8 && h > 8) { pass(Math.ceil(w / 2), Math.ceil(h / 2), 0, 0, 0); k *= 2; }
     pass(w, h, 1, 0, sigma / k);
     pass(w, h, 0, 1, sigma / k);
     gl.enable(gl.BLEND);
