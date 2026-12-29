@@ -44,29 +44,31 @@ Things to know:
 
 The glass is fitted to native 3x screenshots of iOS 27: body colour in light and dark, how sharp and how scattered the backdrop is at the slider positions, rim light, hairline, and the selected tab. The bend at the edge was solved from mirrored text in two bars, 48 and 62pt high. `npm test` checks the pixel values.
 
-The lens that slides along a tab bar, its size, its flared sides and the band along its top and bottom come from a device photo taken mid-drag in dark mode, as does how dark bars lighten over black. The timing of its movement, the lens on switches and sliders, merging and Siri are matched to the rendered output of [uikit.even.how](https://uikit.even.how), a UIKit recreation and not a device. None of that site's code is used.
+The lens that slides along a tab bar, its size, its flared sides and the band along its top and bottom come from a device photo taken mid-drag in dark mode, as does how dark bars lighten over black. The timing of its movement, the lens on switches and sliders, and merging are matched to the rendered output of [uikit.even.how](https://uikit.even.how), a UIKit recreation and not a device. None of that site's code is used.
+
+Siri follows published material on macOS 27 and iPadOS 27: Apple's own screenshots and press screenshots for Search or Ask and the conversation, and recordings of the orb on iPad and iPhone for its look and motion.
 
 Not exact, or not verified:
 
 - San Francisco and SF Symbols cannot be redistributed. Apple devices use the system font. Elsewhere it falls back to Inter or the system sans. Bring your own icons.
 - macOS control sizes and the window radius are estimates.
-- The lens profile was fitted by eye to that one capture. Siri's colours are matched by eye and by pixel samples.
+- The lens profile was fitted by eye to that one capture. Siri's orb and its wave are matched by eye, and its size on a Mac is assumed to be that on an iPad. No recording of the orb on a Mac was available.
 - Dark menus at the default and tinted levels are not fitted to screenshots. Glass thickens from bar to panel as it grows, and both ends are measured, but the sizes in between are not. The dark tinted tone rests on one sample.
 
 ## Components
 
-**Glass** Glass, GlassContainer, Material · **Buttons** Button, ButtonGroup, Toolbar · **Controls** Toggle, Slider, SegmentedControl, Stepper, Checkbox, RadioGroup · **Fields** TextField, SecureField, TextArea, SearchField, TokenField, ComboBox · **Menus** Menu, ContextMenu, PopUpButton, EditMenu, Popover, Tooltip · **Dialogs** alerts, action sheets, Sheet, banners · **Navigation** ScrollView, TabBar, Sidebar, PageView, PageControl · **Lists** List, ListRow, DisclosureGroup, Table · **Pickers** Calendar, DatePicker, TimePicker, ColorPicker · **Status** progress, gauges, rating, badges · **System** Keyboard, Notification, LiveActivity, Dynamic Island, Control Centre, widgets, app icons, Siri · **macOS** Window, MenuBar, Dock, Spotlight
+**Glass** Glass, GlassContainer, Material · **Buttons** Button, ButtonGroup, Toolbar · **Controls** Toggle, Slider, SegmentedControl, Stepper, Checkbox, RadioGroup · **Fields** TextField, SecureField, TextArea, SearchField, TokenField, ComboBox · **Menus** Menu, ContextMenu, PopUpButton, EditMenu, Popover, Tooltip · **Dialogs** alerts, action sheets, Sheet, banners · **Navigation** ScrollView, TabBar, Sidebar, PageView, PageControl · **Lists** List, ListRow, DisclosureGroup, Table · **Pickers** Calendar, DatePicker, TimePicker, ColorPicker · **Status** progress, gauges, rating, badges · **System** Keyboard, Notification, LiveActivity, Dynamic Island, Control Centre, widgets, app icons · **Siri** Siri, SearchOrAsk · **macOS** Window, MenuBar, Dock, Spotlight
 
 `npm run dev` opens a gallery app with a screen for each. Add `?everything` to see them all on one page.
 
 ### Siri
 
 ```tsx
-const [open, setOpen] = useState(false);
-<Siri open={open} onOpenChange={setOpen} onAsk={(text) => ask(text)}>{answer}</Siri>
+<Siri open={listening} onOpenChange={setListening} level={() => microphone.level} />
+<SearchOrAsk open={open} onOpenChange={setOpen} search={find} onAsk={ask} messages={messages} busy={busy} />
 ```
 
-A wave of light leaves the side button, bends and blurs the page as it passes, and leaves a glow around the edge. The page stays usable underneath. `origin` moves the starting point. Leave out `onAsk` for the light alone. It brings the look only: answers are yours to supply.
+`Siri` is the orb: it drips out of the top edge as liquid, black above and clear glass below, with a wave of light that follows `level` (0 to 1). `SearchOrAsk` is what Command Space opens on the Mac. It completes and lists what `search` returns, and offers everything else to Siri. Once there are `messages` it becomes a conversation. Browsers never see Command Space on a Mac, so open it with a shortcut of your own. Both bring the look only: hearing and answering are yours to supply.
 
 ## Development
 

@@ -18,6 +18,10 @@ export interface GlassOptions {
   flat?: boolean;
   /** Casts a visible shadow, as menus and alerts do. */
   raised?: boolean;
+  /** Black at the top that clears towards the bottom, as on Siri's glass: where it starts to clear, and how much light passes at the bottom. Both 0 to 1. */
+  shade?: [start: number, through: number];
+  /** Siri's orb. Centre and radius are in the element's own coordinates, `level` is how loud the voice is, 0 to 1, and `time` is in seconds. */
+  orb?: () => {x: number; y: number; r: number; level: number; time: number};
 }
 export interface GlassHandle {update(options: GlassOptions): void; destroy(): void}
 
@@ -145,40 +149,6 @@ class Renderer {
     return {p, u: (n) => { if (!at.has(n)) at.set(n, gl.getUniformLocation(p, n)); return at.get(n)!; }};
   }
 
-  private effects = new Map<string, Program>();
-  /**
-   * Runs a shader over a whole canvas. It shares the glass's context: browsers allow only a few,
-   * and WebKit was seen mixing up textures between two that draw in the same frame.
-   */
-  effect(fs: string, ctx: CanvasRenderingContext2D, picture: WebGLTexture | null, set: (gl: WebGL2RenderingContext, u: Program['u']) => void) {
-    const {gl, stage} = this, {width, height} = ctx.canvas, w = Math.min(width, stage.width), h = Math.min(height, stage.height);
-    if (gl.isContextLost()) return;
-    let e = this.effects.get(fs);
-    if (!e) this.effects.set(fs, (e = this.build(fs)));
-    gl.disable(gl.SCISSOR_TEST);
-    this.target(null, w, h, 0, stage.height - h);
-    gl.useProgram(e.p);
-    gl.bindTexture(gl.TEXTURE_2D, picture);
-    gl.uniform4f(e.u('uRect'), 0, 0, 1, 1);
-    gl.uniform4f(e.u('uClip'), 2, -2, -1, 1);
-    set(gl, e.u);
-    this.quad();
-    ctx.clearRect(0, 0, width, height);
-    ctx.drawImage(stage, 0, 0, w, h, 0, 0, width, height);
-    this.flush();
-  }
-  /** Uploads a picture with smaller versions of itself, for cheap wide blurs. Without a canvas it only deletes `old`. */
-  picture(c: HTMLCanvasElement | null, old: WebGLTexture | null) {
-    const {gl} = this;
-    if (old) gl.deleteTexture(old);
-    if (!c) return null;
-    const tex = this.texture(1, 1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    return tex;
-  }
-
   private scanLayers(root: Element) {
     for (const el of [root, ...root.querySelectorAll('[data-lg-layer]')]) if (el instanceof HTMLElement && el.hasAttribute('data-lg-layer') && !this.layers.has(el)) {
       this.layers.add(el);
@@ -292,8 +262,6 @@ class Renderer {
       return hit({x: r.x - PAD, y: r.y - PAD, r: r.r + PAD, b: r.b + PAD}, clip) ? {rect: r, clip} : undefined;
     };
     for (const s of this.surfaces.values()) {
-      // Siri takes a picture of the page, not of itself.
-      if (this.snaps.length && s.el.closest('.lg-siri')) continue;
       const v = visible(s.el, s.host);
       if (!v) continue;
       const c = getComputedStyle(s.el), alpha = Number(c.opacity) * Number(getComputedStyle(s.host).opacity);
@@ -312,7 +280,6 @@ class Renderer {
     }
     out.sort((a, b) => a.order - b.order);
     for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length && !out[i].covered; j++) if (out[j].s && hit(out[i].rect, out[j].rect)) out[i].covered = true;
-    if (this.snaps.length) for (const f of out) f.covered = true;
     {
       const need = new Set(out.filter((f) => f.covered).map((f) => f.host));
       for (const h of this.source.hosts.values()) {
@@ -358,8 +325,7 @@ class Renderer {
     if (gl.isContextLost()) return;
     if (this.painter) {
       const ratio = Math.min(2, devicePixelRatio), glass = this.frames.filter((f) => f.s);
-      if (this.snaps.length) this.painter.page(ratio, [{x: 0, y: 0, r: innerWidth, b: innerHeight}]);
-      else if (glass.length) this.painter.page(ratio, glass.map((f) => meet(f.rect, f.clip)));
+      if (glass.length) this.painter.page(ratio, glass.map((f) => meet(f.rect, f.clip)));
       this.send(this.painter.base);
       for (const f of this.frames) if (f.covered && f.host.layer) { this.painter.layer(f.host, ratio); this.send(f.host.layer as HTMLCanvasElement); }
     } else for (const el of changed ?? []) if (el.isConnected) this.upload(el);
@@ -383,28 +349,6 @@ class Renderer {
       gl.disable(gl.SCISSOR_TEST);
     }
     this.flush();
-    if (this.snaps.length) this.develop();
-  }
-
-  private snaps: ((c: HTMLCanvasElement) => void)[] = [];
-  private patience = 0;
-  /** A picture of the viewport in device px, glass included. */
-  snapshot() { return new Promise<HTMLCanvasElement>((done) => { this.snaps.push(done); this.patience = 8; this.wake(); }); }
-  private develop() {
-    // Layers the browser paints for us can take a frame or two to arrive.
-    if (this.patience-- > 0 && (this.painter?.loading || this.frames.some((f) => !f.host.layer || !this.textures.get(f.host.layer)?.ready))) return this.wake();
-    const {gl, stage, W, H} = this, c = document.createElement('canvas'), u = this.use('copy');
-    c.width = W; c.height = H;
-    this.target(null, W, H, 0, stage.height - H);
-    gl.bindTexture(gl.TEXTURE_2D, this.targets[0].tex);
-    gl.uniform4f(u('uRect'), 0, 0, 1, 1);
-    gl.uniform4f(u('uClip'), 2, -2, -1, 1);
-    gl.uniform1f(u('uAlpha'), 1);
-    this.quad();
-    c.getContext('2d')!.drawImage(stage, 0, 0, W, H, 0, 0, W, H);
-    this.flush();
-    for (const done of this.snaps.splice(0)) done(c);
-    this.wake();
   }
 
   /** Finished surfaces waiting in the default framebuffer. Copying them out together costs one snapshot of it instead of one each. */
@@ -522,6 +466,10 @@ class Renderer {
     gl.uniform1f(u('uShadow'), flat ? 0 : lens ? mix(0.075, 0.2) : 0.006 + depth * mix(0.044, 0.114));
     gl.uniform2f(u('uDepth'), flat || lens || f.colour ? 0 : 1 - depth, flat || lens ? 0 : depth);
     gl.uniform1f(u('uDark'), f.dark);
+    gl.uniform2f(u('uShade'), ...(s.options.shade ?? ([0, -1] as [number, number])));
+    const orb = s.options.orb?.();
+    gl.uniform4f(u('uOrb'), orb?.x ?? 0, orb?.y ?? 0, orb?.r ?? 0, orb?.level ?? 0);
+    gl.uniform1f(u('uTime'), orb?.time ?? 0);
     gl.uniform3f(u('uGlow'), s.glowAt[0], s.glowAt[1], s.glow * mix(1, 0.55));
     gl.uniform1i(u('uTex'), 0);
     gl.uniform1i(u('uWide'), 1);
@@ -594,7 +542,6 @@ export function attachGlass(el: HTMLElement, options: GlassOptions = {}): GlassH
 }
 
 /** A picture of what is in the viewport, or nothing without WebGL2. Parts the page copy leaves out are missing here too. */
-export const snapshotPage = (): Promise<HTMLCanvasElement | null> => shared()?.snapshot() ?? Promise.resolve(null);
 
 /** Call after a change the page cannot announce by itself, such as drawing into a canvas behind the glass. */
 export const refreshGlass = () => shared()?.wake();

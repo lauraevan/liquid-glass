@@ -185,11 +185,11 @@ await test('scrolling collapses the title and the tab bar', async () => {
   assert.deepEqual(await size(phone.locator('.lg-tabs')), [48, 48]);
   assert.equal((await phone.locator('.lg-tab-accessory').boundingBox()).y, (await phone.locator('.lg-tabs').boundingBox()).y);
 });
-await test('Mac: menu bar submenu and Spotlight', async () => {
+await test('Mac: menu bar submenu and Search or Ask', async () => {
   const m = page.locator('body .d-mac'); await m.scrollIntoViewIfNeeded();
   await m.getByRole('menuitem', {name: 'File', exact: true}).click(); await m.getByText('Open With').hover();
   await m.getByText('Preview', {exact: true}).waitFor(); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
-  await m.getByLabel('Spotlight').click(); await page.keyboard.type('mus'); await m.getByRole('option', {name: 'Music'}).waitFor(); await page.keyboard.press('Escape');
+  await m.getByLabel('Siri', {exact: true}).click(); await page.keyboard.type('mus'); await m.getByRole('option', {name: 'Music'}).waitFor(); await page.keyboard.press('Escape');
 });
 await test('keyboard types', async () => {
   const k = card('Keyboard'); await k.scrollIntoViewIfNeeded();
@@ -209,23 +209,50 @@ await test('custom element renders glass', async () => {
   });
   assert.equal(painted, 255);
 });
-await test('Siri: the wave crosses the page, the glow stays at the edge, Escape sends it away', async () => {
-  const p = await context({viewport: {width: 402, height: 600}});
+await test('Siri: the orb drops in, black above and clear below, and Escape sends it away', async () => {
+  const p = await context({viewport: {width: 760, height: 700}});
   p.on('pageerror', (e) => problems.push(e.message));
   await p.goto(`${url}#siri`); await p.waitForTimeout(600);
-  await p.locator('body').getByRole('button', {name: 'Activate Siri'}).click();
+  await p.locator('body').getByRole('button', {name: 'Speak'}).click();
   await p.locator('body').getByRole('region', {name: 'Siri'}).waitFor();
-  await p.waitForTimeout(2600);
-  const alpha = await p.evaluate(() => new Promise((done) => {
-    const c = document.querySelector('body .lg-siri-light canvas'), k = c.width / 402;
-    const at = (x, y) => c.getContext('2d').getImageData(x * k, y * k, 1, 1).data[3];
-    done([at(1, 300), at(8, 300), at(200, 300)]);
-  }));
-  assert.ok(alpha[0] > 180 && alpha[1] > 15 && alpha[1] < 80 && alpha[2] === 0, `alpha at 1, 8 and 200px is ${alpha}`);
-  await p.locator('body').getByRole('textbox', {name: 'Ask Siri'}).fill('Hello'); await p.keyboard.press('Enter');
-  await p.locator('body .lg-siri-answer').waitFor();
+  await p.waitForTimeout(1500);
+  const read = () => p.evaluate(() => {
+    const c = document.querySelector('body .lg-siri canvas'), k = c.width / c.clientWidth, g = c.getContext('2d');
+    // The canvas has a margin of 32px, so the orb's centre is at 182, 116.
+    return [[182, 80], [182, 158], [182, 116 + 60], [20, 50]].map(([x, y]) => [...g.getImageData(x * k, y * k, 1, 1).data]);
+  });
+  const [top, bottom, below, far] = await read();
+  assert.ok(Math.max(...top.slice(0, 3)) < 24 && top[3] === 255, `top is ${top}`);
+  assert.ok(Math.max(...bottom.slice(0, 3)) > 60 && bottom[3] === 255, `bottom is ${bottom}`);
+  assert.ok(below[3] > 20 && below[3] < 140, `shadow is ${below}`);
+  assert.equal(far[3], 0);
   await p.keyboard.press('Escape'); await p.waitForTimeout(900);
   assert.equal(await p.locator('body .lg-siri').count(), 0);
+  await p.context().close();
+});
+await test('Search or Ask: completes, lists, grows, and turns into a conversation', async () => {
+  const p = await context({viewport: {width: 760, height: 700}});
+  p.on('pageerror', (e) => problems.push(e.message));
+  await p.goto(`${url}#siri`); await p.waitForTimeout(600);
+  const b = p.locator('body'), field = b.getByRole('textbox', {name: 'Search or Ask'}), height = () => p.locator('body .lg-ask-body').evaluate((e) => e.offsetHeight);
+  await b.getByRole('button', {name: 'Search or Ask'}).click(); await field.waitFor(); await p.waitForTimeout(500);
+  assert.equal(await height(), 88);
+  await p.keyboard.type('tab');
+  await b.getByRole('option', {name: 'Tab Bar'}).waitFor();
+  assert.match(await p.locator('body .lg-ask-text > div').textContent(), /^tab bar \u2014 Open$/i);
+  await field.fill('What does it take to build a button out of nothing but light'); await p.waitForTimeout(800);
+  assert.ok(await height() > 110, 'the field did not grow');
+  assert.match(await p.locator('body .lg-ask-text > div').textContent(), /\u2014 Ask Siri$/);
+  await b.getByRole('button', {name: 'Show Results'}).click(); await b.getByRole('option', {name: 'Standard Button'}).waitFor();
+  await field.fill('Why is the sky blue?'); await p.keyboard.press('Enter');
+  await b.getByRole('status', {name: 'Thinking'}).waitFor();
+  await b.getByRole('log').getByText('would go').waitFor();
+  const reply = b.getByRole('textbox', {name: 'Ask Siri'});
+  assert.ok(await reply.evaluate((e) => e === document.activeElement), 'the reply field has no focus');
+  await reply.fill('And at night?'); await p.keyboard.press('Enter');
+  await p.waitForFunction(() => document.querySelectorAll('body .lg-ask-log [data-from=siri] p').length === 4);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(700);
+  assert.equal(await p.locator('body .lg-ask').count(), 0);
   await p.context().close();
 });
 await test('no CSS filters stand in for the shader', async () => {

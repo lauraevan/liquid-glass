@@ -14,6 +14,8 @@ export interface MaterialProps {
   thick?: boolean;
   /** No rim light, edge or shadow, for bars that meet the window edge. */
   flat?: boolean;
+  /** Black at the top that clears downwards, as on Siri's glass. See `GlassOptions`. */
+  shade?: [start: number, through: number];
   className?: string;
   style?: CSSProperties;
 }
@@ -24,13 +26,13 @@ export function resolveOptics(variant: GlassVariant, level: number, extra?: Part
 }
 
 /** The bare glass layer. Fills its nearest positioned ancestor; put content next to it, not inside. */
-export function Material({variant = 'regular', radius = 'capsule', tint, optics, thick, flat, className, style}: MaterialProps) {
+export function Material({variant = 'regular', radius = 'capsule', tint, optics, thick, flat, shade, className, style}: MaterialProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const handle = useRef<GlassHandle | null>(null);
   const {level} = useGlass();
   const resolved = resolveOptics(variant, level, optics, thick ? 'menu' : 'bar');
   const grown = thick || flat || optics || tint || variant.endsWith('lens') || variant === 'pill' ? undefined : resolveOptics(variant, level, undefined, 'panel');
-  const options = {radius, optics: resolved, grown, flat: flat || variant === 'pill', raised: thick};
+  const options = {radius, optics: resolved, grown, flat: flat || variant === 'pill', raised: thick, shade};
   const key = JSON.stringify(options);
   useIsoLayoutEffect(() => {
     handle.current = attachGlass(ref.current!, options);
@@ -86,17 +88,20 @@ const ContainerContext = createContext<Registry | null>(null);
 
 export interface GlassProps extends HTMLAttributes<HTMLElement> {
   as?: ElementType;
+  /** For `as="button"`. */
+  type?: 'button' | 'submit';
   variant?: GlassVariant;
   radius?: number | 'capsule';
   tint?: string;
   /** React to touch the way `.glassEffect(.regular.interactive())` does. */
   interactive?: boolean;
   optics?: Partial<GlassOptics>;
+  shade?: MaterialProps['shade'];
   ref?: Ref<HTMLElement>;
 }
 
 /** A piece of Liquid Glass with content on top. */
-export function Glass({as: As = 'div', variant = 'regular', radius = 'capsule', tint, interactive = false, optics, className, children, ref, ...rest}: GlassProps) {
+export function Glass({as: As = 'div', variant = 'regular', radius = 'capsule', tint, interactive = false, optics, shade, className, children, ref, ...rest}: GlassProps) {
   const own = useRef<HTMLElement | null>(null);
   const container = useContext(ContainerContext);
   const merged = !!container && !tint && variant === 'regular';
@@ -112,7 +117,7 @@ export function Glass({as: As = 'div', variant = 'regular', radius = 'capsule', 
   }]));
   return (
     <As {...rest} {...chained} ref={setRef} className={cx('lg-glass', interactive && 'lg-interactive', className)} data-tinted={tint ? '' : undefined}>
-      {!merged && variant !== 'identity' && <Material variant={variant} radius={radius} tint={tint} optics={optics} />}
+      {!merged && variant !== 'identity' && <Material variant={variant} radius={radius} tint={tint} optics={optics} shade={shade} />}
       {/* Glass inside glass draws its own surface instead of joining the container. */}
       {container ? <ContainerContext.Provider value={null}>{children}</ContainerContext.Provider> : children}
     </As>

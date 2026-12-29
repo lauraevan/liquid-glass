@@ -21,6 +21,9 @@ export const Icons = {
   more: make(<><circle cx="5" cy="12" r="1.9" /><circle cx="12" cy="12" r="1.9" /><circle cx="19" cy="12" r="1.9" /></>, true),
   search: make(<><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></>),
   arrowUp: make(<path d="M12 19.5V5M5.5 11.5 12 5l6.5 6.5" />),
+  /** Siri's own mark: a wave inside a circle. */
+  siri: make(<><circle cx="12" cy="12" r="9.2" strokeWidth="1.8" /><path d="M3.2 12.6c4.2-.2 5.4-2.7 8.6-2.7 3.4 0 4.4 2.7 9 2.7-3.8 1.9-5.7 2.4-8.6 2.1-3.2-.4-4.6-2-9-2.1Z" fill="currentColor" stroke="none" /></>),
+  expand: make(<path d="M14 5h5v5M19 5l-6.2 6.2M10 19H5v-5M5 19l6.2-6.2" />),
   mic: make(<><rect x="9" y="2.5" width="6" height="11.5" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5" /></>),
   star: make(<path d="m12 2.6 2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.6l-5.9 3.2 1.2-6.6L2.5 9.6l6.6-.9z" />, true),
   sidebar: make(<><rect x="3" y="4.5" width="18" height="15" rx="3.5" /><path d="M9.5 4.5v15" /></>),

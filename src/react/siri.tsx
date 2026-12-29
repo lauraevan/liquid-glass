@@ -1,68 +1,177 @@
-import {useEffect, useId, useRef, useState, type FormEvent, type ReactNode} from 'react';
-import {SiriEffect, snapshotPage, type SiriOptions} from '../core';
-import {Overlay, useControlled, usePresence} from './context';
-import {Glass} from './glass';
+import {useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode} from 'react';
+import {attachGlass, NEUTRAL, opticsAt, Spring, type GlassHandle, type GlassOptics, type GlassShape} from '../core';
+import {cx, Overlay, useControlled, useIsoLayoutEffect, useModal, usePresence} from './context';
+import {Glass, Material} from './glass';
 import {Icons} from './icons';
 
-export interface SiriProps extends SiriOptions {
+export interface SiriProps {
   open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void;
-  /** Shows a field to type to Siri. Called with what was asked. */
-  onAsk?: (text: string) => void;
-  onDictate?: () => void;
-  placeholder?: string;
-  /** Siri's answer, on a piece of glass above the field. */
-  children?: ReactNode;
+  /** How loud the voice is, 0 to 1. Pass a function to have it read on every frame, for example from a microphone. */
+  level?: number | (() => number);
 }
+const ORB = {width: 300, r: 52, y: 84};
 /**
- * Siri over the whole screen: a wave of light leaves the side button, bends and
- * blurs the page as it passes, and leaves a glow around the edge. The page stays
- * usable underneath. Escape sends Siri away.
+ * Siri listening: a ball of glass that drips out of the top edge of the screen,
+ * black above and clear below, with a wave of light across the middle. The page
+ * stays usable. Escape sends Siri away.
  */
-export function Siri({open: given, defaultOpen = false, onOpenChange, origin, radius, onAsk, onDictate, placeholder = 'Ask Siri', children}: SiriProps) {
+export function Siri({open: given, defaultOpen = false, onOpenChange, level = 0}: SiriProps) {
   const [open, setOpen] = useControlled(given, defaultOpen, onOpenChange);
-  const {mounted, state} = usePresence(open, 450);
-  const canvas = useRef<HTMLCanvasElement>(null), effect = useRef<SiriEffect | null>(null);
-  const [text, setText] = useState('');
-  const id = useId();
-  useEffect(() => {
-    if (!mounted || !canvas.current) return;
-    const root = canvas.current.closest('.lg-root'), corner = root ? parseFloat(getComputedStyle(root).borderTopLeftRadius) || 0 : 0;
-    const fx = effect.current = new SiriEffect(canvas.current, {origin, radius: radius ?? corner});
-    return () => { fx.destroy(); effect.current = null; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  const {mounted} = usePresence(open, 380);
+  const layer = useRef<HTMLSpanElement>(null), drop = useRef<Spring | null>(null), loud = useRef(level);
+  loud.current = level;
+  useIsoLayoutEffect(() => {
+    if (!mounted || !layer.current) return;
+    const spring = drop.current = new Spring(0, () => {}, 0.4, 0.62, 0.001);
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches, began = performance.now();
+    let heard = 0, raf = 0, last = began;
+    const at = () => {
+      const p = spring.value, s = Math.max(-0.16, Math.min(0.16, spring.velocity / 60));
+      return {y: -66 + (ORB.y + 66) * p, r: ORB.r * (0.74 + 0.26 * Math.min(1, Math.max(0, p))), s};
+    };
+    const options = {
+      optics: {...opticsAt(0), frost: 0, light: NEUTRAL, dark: NEUTRAL} as GlassOptics, spacing: 30,
+      // The second shape is the edge of the screen itself, just out of sight. The two part like liquid.
+      shapes: (): GlassShape[] => {
+        const {y, r, s} = at(), w = r * 2 * (1 - s * 0.5), h = r * 2 * (1 + s);
+        return [{x: ORB.width / 2 - w / 2, y: y - h / 2, w, h, radius: 1e4}, {x: -300, y: -108, w: ORB.width + 600, h: 100, radius: 0}];
+      },
+      orb: () => { const {y, r} = at(); return {x: ORB.width / 2, y, r, level: heard, time: still ? 0.6 : ((performance.now() - began) / 1000) % 3600}; },
+    };
+    const handle: GlassHandle = attachGlass(layer.current, options);
+    const frame = (now: number) => {
+      const v = loud.current, want = Math.max(0, Math.min(1, typeof v === 'function' ? v() : v));
+      heard += (want - heard) * (1 - Math.exp(-(now - last) / (want > heard ? 90 : 240)));
+      last = now;
+      handle.update(options);
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => { cancelAnimationFrame(raf); spring.stop(); handle.destroy(); drop.current = null; };
   }, [mounted]);
-  useEffect(() => {
-    if (!mounted) return;
-    if (!open) return effect.current?.stop();
-    let on = true;
-    snapshotPage().then((picture) => { if (on) effect.current?.start(picture); });
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) setOpen(false); };
-    addEventListener('keydown', key);
-    return () => { on = false; removeEventListener('keydown', key); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  useIsoLayoutEffect(() => {
+    const s = drop.current;
+    if (!s) return;
+    if (open) { s.response = 0.4; s.damping = 0.62; s.to(1); } else { s.response = 0.3; s.damping = 1; s.to(-0.1); }
   }, [mounted, open]);
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) setOpen(false); };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, [open, setOpen]);
   if (!mounted) return null;
-  const ask = (e: FormEvent) => { e.preventDefault(); if (text.trim()) { onAsk?.(text.trim()); setText(''); } };
   return (
     <Overlay>
-      <div className="lg-siri" data-state={state} role="region" aria-label="Siri">
-        {(children || onAsk) && (
-          <div className="lg-siri-panel">
-            <div aria-live="polite">{children && <Glass radius={30} className="lg-siri-answer">{children}</Glass>}</div>
-            {onAsk && (
-              <Glass className="lg-siri-field">
-                <form onSubmit={ask}>
-                  <span className="lg-siri-orb" aria-hidden />
-                  <label htmlFor={id} className="lg-sr">{placeholder}</label>
-                  <input id={id} value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} autoComplete="off" enterKeyHint="send" />
-                  {text ? <button type="submit" aria-label="Ask"><Icons.arrowUp strokeWidth={2.6} /></button> : onDictate && <button type="button" aria-label="Dictate" onClick={onDictate}><Icons.mic /></button>}
-                </form>
-              </Glass>
-            )}
-          </div>
-        )}
-        <span className="lg-material lg-siri-light" aria-hidden><canvas ref={canvas} /></span>
+      <div className="lg-siri" role="region" aria-label="Siri">
+        <div className="lg-siri-orb"><span ref={layer} className="lg-material" aria-hidden /></div>
+        <span className="lg-sr" role="status">Listening</span>
       </div>
     </Overlay>
   );
 }
+
+export interface SearchResult {id: string; title: string; subtitle?: string; icon?: ReactNode; onSelect?: () => void}
+export interface SiriMessage {from: 'user' | 'siri'; content: ReactNode}
+export interface SearchOrAskProps {
+  open: boolean; onOpenChange: (open: boolean) => void;
+  /** Called with what was asked, first in the field and then in the conversation. */
+  onAsk?: (text: string) => void;
+  /** Finds apps, files and so on. A result whose title starts with the text is offered first, before asking Siri. */
+  search?: (query: string) => SearchResult[];
+  /** The conversation so far. As soon as there is one, the field turns into a panel. */
+  messages?: SiriMessage[];
+  /** Siri is working on an answer. */
+  busy?: boolean;
+  /** Shows a microphone. */
+  onDictate?: () => void;
+  /** Shows a button that opens the conversation somewhere larger. */
+  onExpand?: () => void;
+  /** Shows a plus button next to the field of the conversation. */
+  onAttach?: () => void;
+  placeholder?: string;
+}
+const FIELD: Partial<GlassOptics> = {frost: 3, diffusion: 0.3, light: NEUTRAL, dark: NEUTRAL}, PANEL: Partial<GlassOptics> = {...FIELD, frost: 14, diffusion: 0.35};
+const DIM = {gain: 0.62, lift: 0, saturation: 1.1}, LIT = {gain: 1, lift: 20, saturation: 1};
+const PILL: Partial<GlassOptics> = {frost: 3, diffusion: 0.3, light: DIM, dark: DIM}, KNOB: Partial<GlassOptics> = {frost: 3, diffusion: 0, light: LIT, dark: LIT};
+
+/** What the Mac opens with Command Space: one field to search or to ask Siri, which grows into a conversation. */
+export function SearchOrAsk({open, onOpenChange, onAsk, search, messages = [], busy, onDictate, onExpand, onAttach, placeholder = 'Search or Ask'}: SearchOrAskProps) {
+  const {mounted, state} = usePresence(open, 260);
+  const root = useRef<HTMLDivElement>(null), area = useRef<HTMLTextAreaElement>(null), log = useRef<HTMLDivElement>(null);
+  const [text, setText] = useState(''), [caret, setCaret] = useState([0, 0]), [at, setAt] = useState(0), [shown, setShown] = useState(false), [height, setHeight] = useState(27);
+  const id = useId(), chat = messages.length > 0 || !!busy;
+  useModal(root, open && mounted, () => onOpenChange(false));
+  useEffect(() => { if (open) { setText(''); setCaret([0, 0]); setAt(0); setShown(false); } }, [open]);
+  const lines = useRef<HTMLDivElement>(null);
+  useIsoLayoutEffect(() => { if (lines.current) setHeight(Math.min(135, Math.max(27, lines.current.offsetHeight))); }, [text, caret, mounted, chat]);
+  useEffect(() => { log.current?.scrollTo({top: log.current.scrollHeight, behavior: 'smooth'}); }, [messages.length, busy]);
+  const wasChat = useRef(chat);
+  useEffect(() => { if (chat !== wasChat.current) { wasChat.current = chat; root.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus({preventScroll: true}); } }, [chat]);
+  if (!mounted) return null;
+
+  const query = text.trim(), hits = query && search && !chat ? search(query) : [], exact = !!hits[0] && hits[0].title.toLowerCase().startsWith(query.toLowerCase());
+  const listed = hits.length > 0 && (exact || shown), chosen = exact || shown ? (at < hits.length ? at : -1) : -1, hit = listed && chosen >= 0 ? hits[chosen] : undefined;
+  const run = (r: SearchResult) => { onOpenChange(false); r.onSelect?.(); };
+  const ask = () => { if (query && !busy) { onAsk?.(query); setText(''); setCaret([0, 0]); setShown(false); } };
+  const change = (v: string) => { setText(v); setAt(0); setShown(false); };
+  const keys = (e: KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return;
+    // Asking Siri comes after the last result.
+    if (listed && e.key === 'ArrowDown') setAt(Math.min(onAsk ? hits.length : hits.length - 1, at + 1));
+    else if (listed && e.key === 'ArrowUp') setAt(Math.max(0, at - 1));
+    else if (e.key === 'Enter' && !e.shiftKey) { if (hit) run(hit); else ask(); } else return;
+    e.preventDefault();
+  };
+  const select = () => { const a = area.current; if (a) setCaret([a.selectionStart, a.selectionEnd]); };
+  const rest = hit && chosen === 0 && exact ? hit.title.slice(query.length) : '', suffix = !text ? '' : hit ? (chosen === 0 && exact ? `${rest} \u2014 Open` : ` \u2014 ${hit.title}`) : onAsk ? ' \u2014 Ask Siri' : '';
+  return (
+    <Overlay>
+      {!chat && <div className="lg-scrim-clear" onPointerDown={() => onOpenChange(false)} />}
+      <div ref={root} role="dialog" aria-label={chat ? 'Siri' : placeholder} tabIndex={-1} className="lg-ask" data-state={state} data-chat={chat || undefined}>
+        <div className="lg-ask-body" style={chat ? undefined : {height: height + 61}}>
+          <Material radius={chat ? 32 : 44} optics={chat ? PANEL : FIELD} shade={chat ? [0.04, 0.62] : [0.2, 0.88]} />
+          {chat ? (
+            <div className="lg-ask-chat">
+              <header><Glass as="button" type="button" interactive optics={KNOB} aria-label="Close" onClick={() => onOpenChange(false)}><Icons.close /></Glass>
+                {onExpand && <Glass as="button" type="button" interactive optics={KNOB} aria-label="Open in Siri" onClick={onExpand}><Icons.expand /></Glass>}</header>
+              <div ref={log} className="lg-ask-log" role="log" aria-live="polite" tabIndex={0} aria-label="Conversation">
+                {messages.map((m, i) => <div key={i} data-from={m.from}>{m.content}</div>)}
+                {busy && <div data-from="siri"><span className="lg-ask-busy" role="status" aria-label="Thinking">{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} />)}</span></div>}
+              </div>
+              <form onSubmit={(e) => { e.preventDefault(); ask(); }}>
+                {onAttach && <Glass as="button" type="button" interactive optics={KNOB} aria-label="Add" onClick={onAttach}><Icons.plus /></Glass>}
+                <Glass className="lg-ask-reply" optics={KNOB}><label htmlFor={id} className="lg-sr">Ask Siri</label><input id={id} data-autofocus value={text} onChange={(e) => change(e.target.value)} placeholder="Ask Siri" autoComplete="off" enterKeyHint="send" /></Glass>
+                {onDictate && <Glass as="button" type="button" interactive optics={KNOB} aria-label="Dictate" onClick={onDictate}><Icons.mic /></Glass>}
+              </form>
+            </div>
+          ) : (
+            <div className="lg-ask-field">
+              <div className="lg-ask-text">
+                <div ref={lines} aria-hidden>{text ? <>{text.slice(0, caret[1])}{caret[0] === caret[1] && <i key={caret[1]} />}{text.slice(caret[1])}<span>{suffix}</span></> : <><i /><span>{placeholder}</span></>}</div>
+                <textarea ref={area} data-autofocus rows={1} value={text} aria-label={placeholder} onChange={(e) => { change(e.target.value); setCaret([e.target.selectionStart, e.target.selectionEnd]); }} onSelect={select} onKeyDown={keys} autoComplete="off" spellCheck={false} enterKeyHint="go"
+                  aria-controls={listed ? `${id}-list` : undefined} aria-activedescendant={hit ? `${id}-${chosen}` : undefined} />
+              </div>
+              {onDictate && !text && <button type="button" aria-label="Dictate" onClick={onDictate}><Icons.mic strokeWidth={1.7} /></button>}
+            </div>
+          )}
+        </div>
+        {!chat && hits.length > 0 && !listed && (
+          <Glass as="button" type="button" interactive optics={PILL} className="lg-ask-more" onClick={() => { setShown(true); setAt(0); area.current?.focus(); }}>
+            <span>{hits.slice(0, 2).map((h) => <span key={h.id} className="lg-icon">{h.icon}</span>)}</span>Show Results
+          </Glass>
+        )}
+        {listed && (
+          <div className="lg-ask-list" id={`${id}-list`} role="listbox" aria-label="Results">
+            <Material radius={30} optics={PANEL} shade={[-0.35, 0.5]} />
+            {hits.slice(0, 7).map((h, i) => <Row key={h.id} id={`${id}-${i}`} on={i === chosen} onEnter={() => setAt(i)} onPick={() => run(h)} icon={h.icon} title={h.title} note={h.subtitle} />)}
+            {onAsk && <Row id={`${id}-ask`} on={chosen < 0} onEnter={() => setAt(hits.length)} onPick={ask} icon={<Icons.siri />} title={query} note="Ask Siri" />}
+          </div>
+        )}
+      </div>
+    </Overlay>
+  );
+}
+const Row = ({id, on, onEnter, onPick, icon, title, note}: {id: string; on: boolean; onEnter: () => void; onPick: () => void; icon?: ReactNode; title: string; note?: string}) => (
+  <div id={id} role="option" aria-selected={on} className={cx('lg-ask-row')} onPointerMove={() => { if (!on) onEnter(); }} onClick={onPick}><span className="lg-icon">{icon}</span><span>{title}</span>{note && <small>{note}</small>}</div>
+);

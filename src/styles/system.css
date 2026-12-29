@@ -37,15 +37,42 @@
 .lg-phone, .lg-desktop { isolation: isolate; }
 
 .lg-overlay > .lg-siri { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: inherit; }
-.lg-siri-light { z-index: 2; } .lg-siri-light canvas { display: block; width: 100%; height: 100%; }
-.lg-no-gpu .lg-siri-light { background: none; border-radius: inherit; box-shadow: inset 0 0 14px 3px var(--lg-purple); }
-.lg-siri-panel { position: absolute; z-index: 3; inset: auto 0 calc(26px + env(safe-area-inset-bottom)); width: min(402px, 100%); margin: 0 auto; padding: 0 16px; display: grid; gap: 10px; transition: opacity .25s, transform .5s var(--lg-ease); }
-.lg-siri[data-state='open'] .lg-siri-panel { transition-delay: .3s; }
-.lg-siri:not([data-state='open']) .lg-siri-panel { opacity: 0; transform: translateY(24px) scale(.96); }
-.lg-siri-panel > * > .lg-siri-answer, .lg-siri-field { pointer-events: auto; } .lg-siri-answer { padding: 16px 20px; animation: lg-siri-in .45s var(--lg-ease) both; }
-@keyframes lg-siri-in { from { opacity: 0; transform: translateY(12px) scale(.97); } }
-.lg-siri-field { height: 50px; } .lg-siri-field form { display: flex; align-items: center; gap: 10px; height: 100%; padding: 0 7px 0 13px; } .lg-siri-field input { flex: 1; min-width: 0; height: 100%; user-select: text; -webkit-user-select: text; }
-.lg-siri-field button { width: 36px; height: 36px; display: grid; place-items: center; font-size: 20px; border-radius: 50%; } .lg-siri-field button[type='submit'] { background: var(--lg-accent); color: #fff; }
-.lg-siri-orb { width: 24px; height: 24px; border-radius: 50%; flex: none; background: radial-gradient(circle at 50% 50%, #fff 0 12%, transparent 62%), conic-gradient(#2b8bff, #a56bf0, #f0609f, #ff8a34, #4fd3ea, #2b8bff); animation: lg-siri-orb 5s linear infinite; }
-@keyframes lg-siri-orb { to { transform: rotate(1turn); } }
+.lg-siri-orb { position: absolute; isolation: isolate; top: 0; left: 50%; width: 300px; height: 210px; margin-left: -150px; }
+.lg-no-gpu .lg-siri-orb > .lg-material { inset: 32px 98px auto; height: 104px; border-radius: 50%; background: linear-gradient(#0a0a0a 45%, #fff 50%, rgb(20 20 24 / .5) 56%); }
+
+/* Search or Ask. Always light on dark, whatever the page is. */
+.lg-ask { --lg-label: #fff; position: absolute; top: min(124px, 14%); left: 50%; width: min(540px, calc(100% - 32px)); translate: -50%; display: grid; justify-items: center; gap: 10px; color: #fff; outline: none; opacity: 0; transform: scale(.92); transition: opacity .2s, transform .24s; }
+.lg-ask[data-state='open'] { opacity: 1; transform: none; transition: opacity .18s, transform .5s var(--lg-ease-bouncy); }
+.lg-ask-body { position: relative; isolation: isolate; width: 100%; height: 88px; transition: width .5s var(--lg-ease), height .5s var(--lg-ease); }
+.lg-ask[data-chat] .lg-ask-body { width: min(380px, 100%); height: min(547px, calc(var(--lg-ask-room, 86cqh) - 40px)); }
+.lg-no-gpu :is(.lg-ask-body, .lg-ask-list, .lg-ask-more, .lg-ask-chat button) > .lg-material { background: rgb(18 18 20 / .92); }
+.lg-ask-field { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 33px 0 37px; font-size: 22px; line-height: 27px; letter-spacing: -.26px; }
+.lg-ask-text { position: relative; flex: 1; min-width: 0; max-height: 163px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; margin: -14px -12px -14px -20px; padding: 14px 12px 14px 20px; }
+.lg-ask-text > div, .lg-ask-text textarea { white-space: pre-wrap; overflow-wrap: break-word; }
+.lg-ask-text > div > span { color: rgb(255 255 255 / .56); }
+.lg-ask-text textarea { position: absolute; inset: 14px 12px 14px 20px; width: calc(100% - 32px); height: calc(100% - 28px); padding: 0; margin: 0; border: 0; resize: none; overflow: hidden; background: none; outline: none; font: inherit; letter-spacing: inherit; color: transparent; caret-color: transparent; user-select: text; -webkit-user-select: text; }
+.lg-ask-text textarea::selection { background: rgb(120 170 255 / .38); }
+.lg-ask-text i { position: relative; } .lg-ask-text i::before, .lg-ask-text i::after { content: ''; position: absolute; top: -1px; left: -1px; width: 2.4px; height: 26px; border-radius: 2px; }
+.lg-ask-text i::after { background: #fff; box-shadow: 0 0 3px rgb(255 255 255 / .7); animation: lg-ask-blink 1.15s ease-in-out infinite; }
+.lg-ask-text i::before { box-shadow: 0 -5px 9px 1px rgb(90 175 255 / .75), 0 6px 9px 1px rgb(255 160 80 / .75), 0 0 12px 2px rgb(255 255 255 / .35); animation: lg-ask-blink 1.15s ease-in-out infinite; }
+@keyframes lg-ask-blink { 0%, 48% { opacity: 1; } 62%, 86% { opacity: .12; } }
+.lg-ask-field > button { flex: none; width: 34px; height: 34px; display: grid; place-items: center; font-size: 27px; color: rgb(255 255 255 / .62); }
+.lg-ask-more { height: 44px; padding: 0 17px; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: #fff; animation: lg-ask-in .45s var(--lg-ease) both; }
+.lg-ask-more > span:not(.lg-material) { display: flex; } .lg-ask-more .lg-icon { width: 18px; height: 18px; } .lg-ask-more .lg-icon + .lg-icon { margin-left: -7px; } .lg-ask-more .lg-icon:first-child { z-index: 1; }
+.lg-ask-list { position: relative; isolation: isolate; width: 100%; padding: 10px; animation: lg-ask-in .45s var(--lg-ease) both; }
+.lg-ask-row { display: flex; align-items: center; gap: 11px; height: 42px; padding: 0 12px; border-radius: 20px; font-size: 15px; } .lg-ask-row[aria-selected='true'] { background: rgb(255 255 255 / .17); }
+.lg-ask-row .lg-icon { width: 26px; height: 26px; font-size: 22px; } .lg-ask-row > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lg-ask-row small { font-size: 13px; color: rgb(255 255 255 / .55); }
+@keyframes lg-ask-in { from { opacity: 0; transform: translateY(-14px) scale(.92); } }
+.lg-ask-chat { position: absolute; inset: 0; animation: lg-fade .35s .12s both; font-size: 13px; line-height: 16.5px; }
+.lg-ask-chat header { position: absolute; z-index: 2; inset: 14px 14px auto; display: flex; justify-content: space-between; }
+.lg-ask-chat button { width: 32px; height: 32px; flex: none; display: grid; place-items: center; font-size: 15px; color: #fff; }
+.lg-ask-log { position: absolute; inset: 0 0 58px; overflow-y: auto; overscroll-behavior: contain; padding: 74px 27px 16px; display: flex; flex-direction: column; gap: 22px; outline: none; scrollbar-width: none; user-select: text; -webkit-user-select: text; -webkit-mask: linear-gradient(transparent 30px, #000 66px); mask: linear-gradient(transparent 30px, #000 66px); }
+.lg-ask-log > * { animation: lg-ask-in .45s var(--lg-ease) both; } .lg-ask-log p + p { margin-top: 16px; }
+.lg-ask-log [data-from='user'] { align-self: flex-end; max-width: 84%; padding: 6px 11px; border-radius: 15px 15px 4px 15px; background: rgb(255 255 255 / .2); }
+.lg-ask-chat form { position: absolute; inset: auto 14px 14px; display: flex; gap: 10px; }
+.lg-ask-reply { flex: 1; min-width: 0; height: 32px; } .lg-ask-reply input { width: 100%; height: 100%; padding: 0 13px; color: #fff; font-size: 13px; user-select: text; -webkit-user-select: text; } .lg-ask-reply input::placeholder { color: rgb(255 255 255 / .5); }
+.lg-ask-busy { position: relative; display: block; width: 22px; height: 22px; animation: lg-ask-turn 1.6s linear infinite; } .lg-ask-busy i { position: absolute; inset: 0; margin: auto; width: 4.5px; height: 4.5px; border-radius: 50%; background: #fff; }
+.lg-ask-busy i:nth-child(1) { transform: rotate(0deg) translateY(-8px) scale(1.00); opacity: 1.00; } .lg-ask-busy i:nth-child(2) { transform: rotate(60deg) translateY(-8px) scale(0.87); opacity: 0.86; } .lg-ask-busy i:nth-child(3) { transform: rotate(120deg) translateY(-8px) scale(0.74); opacity: 0.72; } .lg-ask-busy i:nth-child(4) { transform: rotate(180deg) translateY(-8px) scale(0.61); opacity: 0.58; } .lg-ask-busy i:nth-child(5) { transform: rotate(240deg) translateY(-8px) scale(0.48); opacity: 0.44; } .lg-ask-busy i:nth-child(6) { transform: rotate(300deg) translateY(-8px) scale(0.35); opacity: 0.30; } 
+@keyframes lg-ask-turn { to { transform: rotate(1turn); } }
 .lg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (pointer: coarse) { .lg-ask-reply input { font-size: 16px; } } /* iOS zooms into smaller fields. */

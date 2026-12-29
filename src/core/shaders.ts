@@ -57,6 +57,9 @@ uniform vec2 uRim;          // rim light of its own, and share taken from the ba
 uniform float uShadow, uDark, uLens;
 uniform vec2 uDepth;        // how much this is a bar, how much a panel
 uniform vec3 uGlow;         // position xy, strength
+uniform vec2 uShade;        // where the black starts to clear, light let through at the bottom (negative: none)
+uniform vec4 uOrb;          // Siri's orb: centre xy, radius, voice level
+uniform float uTime;
 in vec2 vPos; out vec4 o;
 
 float shape(vec2 p, vec4 s, vec2 c) {
@@ -80,6 +83,58 @@ vec3 behind(vec2 p) {
   return c;
 }
 
+/**
+ * Siri's wave across the middle of the orb, in units of its radius: three curves with veils of light between them.
+ * In silence they lie on top of each other and glow as one. Each colour rides a little higher or lower, which makes
+ * the orange and blue edges.
+ */
+float veil(float a, float b, float y, float soft) {
+  float lo = min(a, b), hi = max(a, b), w = max(hi - lo, .001), at = clamp((y - lo) / w, 0., 1.);
+  float in_ = smoothstep(lo - soft, lo + soft, y) * (1. - smoothstep(hi - soft, hi + soft, y));
+  // Brightest along the curve it hangs from.
+  return in_ * smoothstep(0., .07, w) * (.09 + .5 * pow(a < b ? at : 1. - at, 2.));
+}
+vec3 wave(vec2 q) {
+  float x = q.x / sqrt(max(.05, 1. - q.y * q.y)), loud = uOrb.w, t = uTime, open = smoothstep(.03, .3, loud);
+  float env = pow(max(0., 1. - x * x), 1.7), peak = exp(-pow((x - .12 * sin(t * .9)) / .46, 2.));
+  float hum = env * (.075 * sin(x * 1.5 + t * 1.9) + .035 * sin(x * 3.3 - t * 1.3));
+  float a = hum + env * loud * (.27 * sin(x * 1.7 + t * 3.1) + .05 * sin(x * 3.9 - t * 2.6));
+  float b = hum + env * loud * (.27 * sin(x * 2. - t * 2.6 + 2.1) + .05 * sin(x * 3.4 + t * 3.3));
+  float c = hum + env * loud * (.23 * sin(x * 2.5 + t * 2.1 + 4.2) + .04 * sin(x * 4.4 - t * 3.7));
+  float split = env * (.026 + .012 * open) * (sin(t * 1.1 + x * 1.5) + .3 * sin(t * 2.7)), mid = (a + b + c) / 3.;
+  vec3 sum;
+  for (int i = 0; i < 3; i++) {
+    float k = float(i) - 1., y = q.y - .03 - k * split, core = .016 + .03 * peak;
+    float still = exp(-pow((y - mid) / core, 2.)) * (.1 + 1.25 * peak) * smoothstep(1.03, .7, abs(x));
+    float open3 = veil(a, b + k * .02 * env, y, .012) + veil(b + k * .02 * env, c - k * .03 * env, y, .012) + veil(c - k * .03 * env, a, y, .012);
+    sum[i] = still * (1. - .75 * open) + open3 * open * smoothstep(0., .75, env) + .45 * open * peak * exp(-pow((y - a) / .035, 2.));
+    sum[i] += (.42 * exp(-abs(y - mid) / .09) + .13 * exp(-abs(y - mid) / .3)) * peak;
+  }
+  return mix(vec3(dot(sum, vec3(1. / 3.))), sum, .68);
+}
+vec4 orb(float d, vec2 n, float cover) {
+  float R = uOrb.z, inside = max(0., -d);
+  vec2 q = (vPos - uOrb.xy) / R;
+  // A ball of glass: true to life in the middle, folding over near the rim.
+  float t = clamp(1. - inside / (.3 * R), 0., 1.), fold = 1.2 * R * (1. - sqrt(max(0., 1. - t * t)));
+  vec3 col;
+  for (int i = 0; i < 3; i++) col[i] = behind(vPos - n * fold * (1. + (float(i) - 1.) * .05))[i];
+  // Still hanging from the edge of the screen it is all black.
+  float clear = smoothstep(-.04, .5, q.y) * smoothstep(-.1, .75, uOrb.y / R - .5);
+  col = col * clear + .036 * (1. - clear);
+  col += (1. - col) * vec3(.3, .27, .33) * smoothstep(.3, 1., q.y) * smoothstep(.3, 1.05, length(q));
+  vec3 light = wave(q);
+  // The wave also lights the glass below it.
+  col += vec3(.1, .11, .14) * smoothstep(.75, .05, abs(q.y - .2)) * smoothstep(0., .2, q.y) * smoothstep(1., .2, abs(q.x));
+  col = 1. - (1. - clamp(col, 0., 1.)) * (1. - clamp(light, 0., 1.));
+  float rim = max(0., 1. - inside / 1.5), side = exp(-pow((q.y - .08) / .2, 2.));
+  col += rim * (.1 + .8 * smoothstep(.25, .95, n.y) + .55 * side) + (.1 + .12 * side) * exp(-inside / 5.) * (.35 + side + smoothstep(.3, 1., n.y));
+  float under = length(vPos - uOrb.xy - vec2(0., 13.)) - R;
+  float shadow = .34 * (1. - smoothstep(-20., 19., under)) * uAlpha;
+  float a = cover * uAlpha;
+  return vec4(clamp(col, 0., 1.) * a, a + shadow * (1. - cover));
+}
+
 void main() {
   float d = field(vPos), cover = clamp(.5 - d * uPx, 0., 1.);
   vec2 n = vec2(field(vPos + vec2(.5, 0.)) - field(vPos - vec2(.5, 0.)), field(vPos + vec2(0., .5)) - field(vPos - vec2(0., .5)));
@@ -87,6 +142,7 @@ void main() {
   float whole = smoothstep(0., .9, length(n));
   n /= max(1e-4, length(n));
   float upright = abs(n.y);
+  if (uOrb.z > 0.) { o = orb(d, n, cover); return; }
 
   // A dark hairline hugs the outside, strongest where the rim light is weakest.
   float beyond = max(d, 0.), line = min(1., mix(uEdge.z * exp(-beyond / .27), uEdge.y * exp(-beyond / .57), upright * upright));
@@ -159,9 +215,16 @@ void main() {
   col -= uDepth.x * (1. - uDark) * .025 * smoothstep(2., 6., top) * (1. - smoothstep(13., 24., top));
   col += uDepth.y * upright * (n.y < 0. ? .075 * exp(-inside / 4.5) : -.04 * exp(-inside / 7.));
 
+  float lets = 1.;
+  if (uShade.y >= 0.) {
+    float down = clamp((top / (2. * uShape[0].w) - uShade.x) / (1. - uShade.x), 0., 1.);
+    col *= uShade.y * down;
+    lets = .3 + .9 * down;
+  }
+
   // Light falls straight down and is caught again on the way out, so top and bottom shine and the sides do not.
   float lit = whole * uEdge.x * mix(pow(upright, 1.5), 1., uEdge.w * .5);
-  col += lit * ((uRim.x + uRim.y * raw) * max(0., 1. - inside / 1.25) + .035 * exp(-inside / 2.5));
+  col += lets * lit * ((uRim.x + uRim.y * raw) * max(0., 1. - inside / 1.25) + .035 * exp(-inside / 2.5));
   if (uGlow.z > 0.) col = mix(col, vec3(1.), uGlow.z * (.12 + .4 * exp(-dot(vPos - uGlow.xy, vPos - uGlow.xy) / 2600.)));
 
   float a = cover * uAlpha;

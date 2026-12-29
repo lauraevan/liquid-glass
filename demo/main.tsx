@@ -4,10 +4,10 @@ import * as L from 'lucide-react';
 import {
   ActionSheet, ActivityView, Alert, AppIcon, Avatar, Badge, Banner, Button, ButtonGroup, Calendar, Checkbox, CircularProgress, CloseButton, ColorPicker, ColorWell, ComboBox,
   ContextMenu, ControlCenter, ControlModule, ControlSlider, ControlTile, DatePicker, Desktop, DisclosureGroup, Dock, DynamicIsland, EditMenu, EmptyState, FaceID, Gauge, Glass,
-  GlassContainer, GroupBox, HUD, Inspector, Keyboard, LargeTitle, LevelIndicator, LiquidGlassProvider, List, ListRow, ListSection, LiveActivity, LockClock, Menu, MenuBar, NavigationBar,
+  GlassContainer, GroupBox, HUD, Icons, Inspector, Keyboard, LargeTitle, LevelIndicator, LiquidGlassProvider, List, ListRow, ListSection, LiveActivity, LockClock, Menu, MenuBar, NavigationBar,
   Notification, OutlineView, PageView, PasskeySheet, PathControl, PermissionAlert, PhoneFrame, Popover, PopUpButton, ProgressBar, RadioGroup, RatingIndicator, ReviewPrompt, ScrollView,
-  SearchField, SecureField, SegmentedControl, Sheet, Sidebar, Siri, Slider, Spinner, Spotlight, Stepper, TabBar, Table, Text, TextArea, TextField, TimePicker, Toggle, TokenField, Toolbar,
-  ToolbarButton, Tooltip, Widget, Window, type MenuEntry, type PhoneFrameProps, type Scheme,
+  SearchField, SearchOrAsk, SecureField, SegmentedControl, Sheet, Sidebar, Siri, Slider, Spinner, Stepper, TabBar, Table, Text, TextArea, TextField, TimePicker, Toggle, TokenField, Toolbar,
+  ToolbarButton, Tooltip, Widget, Window, type MenuEntry, type PhoneFrameProps, type Scheme, type SearchResult, type SiriMessage,
 } from '../src';
 import {supportsRefraction} from '../src/core';
 import {ALBUMS, walls} from './art';
@@ -81,7 +81,7 @@ function LockPhone({scheme}: {scheme: Scheme}) {
 
 const FILES = [{name: 'Field notes', kind: 'Document', size: 24, date: '12 Sep'}, {name: 'Harbour', kind: 'Image', size: 4100, date: '9 Sep'}, {name: 'Budget', kind: 'Spreadsheet', size: 310, date: '2 Sep'}, {name: 'Interview', kind: 'Audio', size: 18200, date: '28 Aug'}, {name: 'Roadmap', kind: 'Slides', size: 960, date: '20 Aug'}];
 function Mac({scheme}: {scheme: Scheme}) {
-  const [sel, setSel] = useState('Harbour'), [insp, setInsp] = useState(false), [spot, setSpot] = useState(false), [side, setSide] = useState(true), [about, setAbout] = useState(false), [front, setFront] = useState(0), [hud, setHud] = useState(false), [view, setView] = useState('List');
+  const [sel, setSel] = useState('Harbour'), [insp, setInsp] = useState(false), [siri, setSiri] = useState<Asking>({}), [side, setSide] = useState(true), [about, setAbout] = useState(false), [front, setFront] = useState(0), [hud, setHud] = useState(false), [view, setView] = useState('List');
   const f = FILES.find((x) => x.name === sel)!;
   const volume = () => { setHud(true); setTimeout(() => setHud(false), 1600); };
   return (
@@ -90,7 +90,7 @@ function Mac({scheme}: {scheme: Scheme}) {
         {label: 'Files', bold: true, items: [{label: 'About Files'}, {label: 'Settings…', shortcut: '⌘,'}]},
         {label: 'File', items: [{label: 'New Window', icon: <L.SquarePlus />, shortcut: '⌘N'}, {label: 'New Folder', shortcut: '⇧⌘N'}, {label: 'Open With', items: [{label: 'Preview'}, {label: 'Photos'}, '-', {label: 'Other…'}]}, '-', {label: 'Print…', icon: <L.Printer />, shortcut: '⌘P', disabled: true}]},
         {label: 'View', items: [{label: 'as Icons', checked: false, shortcut: '⌘1'}, {label: 'as List', checked: true, shortcut: '⌘2'}, '-', {label: 'Show Inspector', checked: insp, onSelect: () => setInsp(!insp)}]}]}
-        status={<><button aria-label="Volume" onClick={volume}><L.Volume2 /></button><L.Wifi /><L.BatteryFull /><button aria-label="Spotlight" onClick={() => setSpot(true)}><L.Search /></button><span>Mon 14 Sep 9:41</span></>} />}
+        status={<><button aria-label="Volume" onClick={volume}><L.Volume2 /></button><L.Wifi /><L.BatteryFull /><button aria-label="Siri" onClick={() => setSiri({ask: true})}><Icons.siri /></button><span>Mon 14 Sep 9:41</span></>} />}
       dock={<Dock items={[...TILES.slice(0, 6).map(([n], i) => ({name: n, icon: icon(n), running: i < 2})), '-', {name: 'Settings', icon: icon('Settings')}]} />}>
       <Window title="Settings" active={front === 1} onPointerDown={() => setFront(1)} width={430} height={400} style={{position: 'absolute', right: 40, top: 70, zIndex: front === 1 ? 2 : 1}}>
         <div className="d-form"><GroupBox title="Appearance"><div className="d-line"><span>Accent colour</span><ColorWell /></div><div className="d-line"><span>Show scroll bars</span><PopUpButton options={[{value: 'a', label: 'Automatically'}, {value: 'b', label: 'When scrolling'}, {value: 'c', label: 'Always'}]} /></div><div className="d-line"><span>Tint windows</span><Toggle defaultChecked aria-label="Tint windows" /></div></GroupBox>
@@ -107,7 +107,8 @@ function Mac({scheme}: {scheme: Scheme}) {
           {view === 'Icons' && <div className="d-icons">{FILES.map((x) => <span key={x.name}><L.FileText size={44} strokeWidth={1} />{x.name}</span>)}</div>}
           <PathControl items={[{label: 'Macintosh HD', icon: <L.HardDrive />}, {label: 'Users', icon: <L.Folder />}, {label: 'Documents', icon: <L.Folder />}]} /></div>
       </Window>
-      <Spotlight open={spot} onOpenChange={setSpot} search={(q) => TILES.filter((t) => t[0].toLowerCase().includes(q.toLowerCase())).map((t) => ({id: t[0], title: t[0], subtitle: 'Application', icon: <span className="d-mini" style={{background: t[1]}}>{t[2]}</span>}))} />
+      <Siri open={!!siri.orb} onOpenChange={(o) => setSiri({orb: o})} level={siri.speak ? voice : 0} />
+      <Ask open={!!siri.ask} onOpenChange={(o) => setSiri({ask: o})} onDictate={() => setSiri({orb: true, speak: true})} search={(q) => TILES.filter((t) => t[0].toLowerCase().includes(q.toLowerCase())).map((t) => ({id: t[0], title: t[0], subtitle: 'Application', icon: <span className="d-found" style={{background: t[1]}}>{t[2]}</span>}))} />
       <Alert open={about} onOpenChange={setAbout} icon={icon('Settings', 56)} title="Liquid Glass Demo" message="Every surface here is live DOM, refracted by the engine in this package." />
       <HUD open={hud} value={0.6} label="Sound" />
     </Desktop>
@@ -178,6 +179,19 @@ function Everything() {
   );
 }
 
+interface Asking {orb?: boolean; speak?: boolean; ask?: boolean}
+/** Stands in for a microphone: syllables of uneven loudness, then a pause. */
+const voice = () => { const t = performance.now() / 1000, said = Math.max(0, 0.45 + Math.sin(t * 1.3)) ** 0.4; return said * (0.55 + 0.3 * Math.sin(t * 9.1) + 0.2 * Math.sin(t * 14.7)); };
+/** The field and a pretend conversation. */
+function Ask({open, onOpenChange, onDictate, search}: {open: boolean; onOpenChange: (o: boolean) => void; onDictate: () => void; search: (q: string) => SearchResult[]}) {
+  const [messages, setMessages] = useState<SiriMessage[]>([]), [busy, setBusy] = useState(false), timer = useRef(0);
+  const close = (o: boolean) => { onOpenChange(o); if (!o) { clearTimeout(timer.current); setTimeout(() => { setMessages([]); setBusy(false); }, 280); } };
+  const ask = (q: string) => {
+    setMessages((m) => [...m, {from: 'user', content: q}]); setBusy(true);
+    timer.current = window.setTimeout(() => { setBusy(false); setMessages((m) => [...m, {from: 'siri', content: <><p>This is where the answer to “{q}” would go.</p><p>The component brings the look and the motion. The assistant behind it is yours to connect.</p></>}]); }, 1500);
+  };
+  return <SearchOrAsk open={open} onOpenChange={close} onAsk={ask} search={search} messages={messages} busy={busy} onDictate={onDictate} onAttach={() => {}} onExpand={() => {}} />;
+}
 interface Entry {id: string; title: string; icon: ReactNode; colour: string; card?: string; wall?: string; album?: [index: number, colour: string]}
 /** An album page to scroll behind the glass: crisp type, strong colour and hard edges are what bring refraction out. */
 function Album({index, colour}: {index: number; colour: string}) {
@@ -215,14 +229,15 @@ const GALLERY: {title: string; items: Entry[]}[] = [
 ];
 const ENTRIES = GALLERY.flatMap((g) => g.items);
 
-function Page({entry, scheme, onBack, siri, setSiri}: {entry: Entry; scheme: Scheme; onBack?: () => void; siri: boolean; setSiri: (on: boolean) => void}) {
+function Page({entry, scheme, onBack, siri, setSiri}: {entry: Entry; scheme: Scheme; onBack?: () => void; siri: Asking; setSiri: (s: Asking) => void}) {
   const back = onBack && <Button size="large" className="d-back" aria-label="Back" icon={<L.ChevronLeft />} onClick={onBack} />;
   const behind = entry.album && <><Album index={entry.album[0] % ALBUMS.length} colour={entry.album[1]} /><div className="d-fade" style={{background: `linear-gradient(${entry.album[1]} 45%, ${entry.album[1]}00)`}} /></>;
   if (entry.id === 'siri') return (
     <div className="d-screen" data-wall="" data-album="">
       {behind}<div className="d-stage"><Glass radius={26} className="d-siri">
-        <p>Plays Siri’s arrival over the whole app. The glow stays while you browse the other screens.</p>
-        <div><Button size="large" variant="prominent" onClick={() => { setSiri(false); requestAnimationFrame(() => setSiri(true)); }}>Activate Siri</Button><Button size="large" variant="bordered" disabled={!siri} onClick={() => setSiri(false)}>Dismiss</Button></div>
+        <p>Siri drops in from the top edge. “Speak” plays a made-up voice.</p>
+        <div><Button size="large" variant="prominent" onClick={() => setSiri(!siri.orb ? {orb: true} : {})}>{siri.orb ? 'Send Away' : 'Siri'}</Button><Button size="large" variant="bordered" onClick={() => setSiri({orb: true, speak: true})}>Speak</Button></div>
+        <div><Button size="large" variant="bordered" onClick={() => setSiri({ask: true})}>Search or Ask</Button></div>
       </Glass></div>
       <header className="d-bar">{back}<h2>Siri</h2></header>
     </div>
@@ -241,7 +256,7 @@ function App() {
   const read = () => ENTRIES.find((e) => e.id === location.hash.slice(1));
   const [entry, setEntry] = useState(read), [scheme, setScheme] = useState<Scheme>('light'), [level, setLevel] = useState(0.5);
   const [wide, setWide] = useState(innerWidth >= 860);
-  const [siri, setSiri] = useState(false), [answer, setAnswer] = useState('');
+  const [siri, setSiri] = useState<Asking>({});
   const list = useRef<HTMLDivElement>(null), at = useRef(0);
   useEffect(() => {
     const hash = () => setEntry(read()), size = () => setWide(innerWidth >= 860);
@@ -271,7 +286,8 @@ function App() {
         </div>
       )}
       {(shown ?? leaving) && <main key={(shown ?? leaving)!.id} className="d-detail" data-push={!wide && moving ? (shown ? 'in' : 'out') : undefined}><Page entry={(shown ?? leaving)!} scheme={scheme} siri={siri} setSiri={setSiri} onBack={wide ? undefined : () => go()} /></main>}
-      <Siri open={siri} onOpenChange={(on) => { setSiri(on); if (!on) setAnswer(''); }} onAsk={(q) => setAnswer(q)}>{answer && <><b>{answer}</b><p>This demo has no assistant behind it, so this is where your answer would go.</p></>}</Siri>
+      <Siri open={!!siri.orb} onOpenChange={(o) => setSiri({orb: o})} level={siri.speak ? voice : 0} />
+      <Ask open={!!siri.ask} onOpenChange={(o) => setSiri({ask: o})} onDictate={() => setSiri({orb: true, speak: true})} search={(q) => ENTRIES.filter((e) => q.toLowerCase().split(/\W+/).some((w) => w.length > 1 && e.title.toLowerCase().split(' ').some((t) => t.startsWith(w)))).sort((x, y) => Number(y.title.toLowerCase().startsWith(q.toLowerCase())) - Number(x.title.toLowerCase().startsWith(q.toLowerCase()))).map((e) => ({id: e.id, title: e.title, subtitle: 'Screen', icon: <span className="d-found" style={{background: e.colour}}>{e.icon}</span>, onSelect: () => go(e)}))} />
     </LiquidGlassProvider>
   );
 }
