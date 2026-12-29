@@ -89,6 +89,9 @@ export interface TabBarProps<T extends string = string> extends Omit<HTMLAttribu
   accessory?: ReactNode;
 }
 /** The selected tab is a lens that can be picked up and slid between tabs. */
+const TabFace = ({item: t, on}: {item: TabItem; on: boolean}) => (
+  <><span className="lg-icon">{on ? t.selectedIcon ?? t.icon : t.icon}{t.badge !== undefined && <span className="lg-badge">{t.badge}</span>}</span><span>{t.label}</span></>
+);
 export function TabBar<T extends string = string>({items, value, defaultValue, onChange, minimized, onExpand, accessory, className, ...rest}: TabBarProps<T>) {
   const main = items.filter((i) => !i.prominent), extra = items.find((i) => i.prominent);
   const [v, set] = useControlled(value, defaultValue ?? items[0]?.value, onChange);
@@ -110,10 +113,11 @@ export function TabBar<T extends string = string>({items, value, defaultValue, o
             return (
               <button key={t.value} type="button" role="tab" data-lens-item data-lg-layer aria-selected={found === i} tabIndex={i === index ? 0 : -1} data-active={on || undefined}
                 onClick={lens.click(i)}>
-                <span className="lg-icon">{on ? t.selectedIcon ?? t.icon : t.icon}{t.badge !== undefined && <span className="lg-badge">{t.badge}</span>}</span><span>{t.label}</span>
+                <TabFace item={t} on={on} />
               </button>
             );
           })}
+          <span className="lg-tint" data-lg-layer aria-hidden><span>{main.map((t) => <span key={t.value} className="lg-tab-copy"><TabFace item={t} on /></span>)}</span></span>
           <span className="lg-lens"><Material variant="track-lens" /></span>
         </div>
         <button type="button" className="lg-tab-mini" aria-label={`Show tabs, ${current?.label}`} inert={!minimized} onClick={onExpand}><span className="lg-icon">{current?.selectedIcon ?? current?.icon}</span></button>

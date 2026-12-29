@@ -117,7 +117,8 @@ class Renderer {
         for (const n of r.removedNodes) if (n instanceof Element && !n.isConnected) for (const l of this.layers) if (n.contains(l)) { this.layers.delete(l); this.source.setHost(l, false); }
       }
       this.mirror?.mutate(seen);
-      this.painter?.invalidate();
+      if (seen.every((r) => r.attributeName === 'style')) new Set(seen.map((r) => r.target as Element)).forEach((e) => this.painter?.forget(e));
+      else this.painter?.invalidate();
       this.wake();
     });
     observer.observe(document.body, {subtree: true, childList: true, characterData: true, attributes: true});
@@ -238,9 +239,9 @@ class Renderer {
   }
   private tick = (now: number) => {
     this.raf = 0;
-    const moving = document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity);
+    const animations = document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity), moving = animations.length > 0;
     const busy = now < this.until || this.source.hasMedia || moving;
-    if (moving) this.painter?.invalidate();
+    if (moving && this.painter) new Set(animations.map((a) => (a.effect as KeyframeEffect).target)).forEach((e) => e && this.painter!.forget(e));
     this.source.measure();
     this.collect();
     if (this.live) this.stage.requestPaint(); else this.paint();

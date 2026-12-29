@@ -34,8 +34,12 @@ html, body, #root { height: 100%; }
 .d-glyph { display: grid; place-items: center; width: 28px; height: 28px; } .d-glyph svg { width: 23px; height: 23px; }
 .d-setting { padding: 12px 16px; } .d-setting .lg-slider-label { font-size: 15px; } .d-credit { margin: 22px 32px 0; font-size: 13px; line-height: 18px; color: var(--lg-label2); }
 .d-list [data-current] { background: var(--lg-fill2) !important; }
-.d-detail { flex: 1 1 100%; min-width: 0; position: relative; height: 100%; } .d-detail[data-push] { animation: d-push .42s cubic-bezier(.2, .9, .25, 1); }
-@keyframes d-push { from { transform: translateX(100%); } }
+.d-detail { flex: 1 1 100%; min-width: 0; position: relative; height: 100%; }
+.d-list[data-moving] { position: absolute; inset: 0; } .d-detail[data-push] { position: absolute; inset: 0; box-shadow: 0 0 40px rgb(0 0 0 / .18); }
+.d-detail[data-push='in'] { animation: d-push .5s var(--lg-ease) both; } .d-detail[data-push='out'] { animation: d-push-out .5s var(--lg-ease) both; pointer-events: none; }
+.d-list[data-moving='out'] { animation: d-under-out .5s var(--lg-ease) both; } .d-list[data-moving='in'] { animation: d-under .5s var(--lg-ease) both; }
+@keyframes d-push { from { transform: translateX(100%); } } @keyframes d-push-out { to { transform: translateX(100%); } }
+@keyframes d-under { from { transform: translateX(-30%); filter: brightness(.9); } } @keyframes d-under-out { to { transform: translateX(-30%); filter: brightness(.9); } }
 @media (min-width: 860px) { .d-list { flex: 0 0 340px; border-right: .5px solid var(--lg-separator); } }
 .d-screen, .d-full { position: absolute !important; inset: 0; overflow: hidden; background-size: cover; background-color: var(--lg-bg-grouped); }
 .d-stage { position: absolute; inset: 0; overflow: auto; padding: calc(84px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom)); display: flex; }

@@ -128,6 +128,19 @@ await test('slider: arrow keys and dragging', async () => {
   await page.mouse.move(b.x + 19, b.y + 14); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2, b.y + 14, {steps: 5}); await page.mouse.up();
   assert.ok(Math.abs((await now()) - 50) <= 1, String(await now()));
 });
+await test('TabBar lens stays up until it arrives, and colours only what it covers', async () => {
+  const t = card('TabBar'), track = t.locator('.lg-tabs-track');
+  await t.locator('[role=tab]').nth(0).click(); await page.waitForTimeout(900);
+  assert.equal(await track.getAttribute('data-lifted'), null);
+  await t.locator('[role=tab]').nth(2).click();
+  assert.equal(await track.getAttribute('data-lifted'), '', 'still glass right after the tap');
+  await page.waitForTimeout(1100);
+  assert.equal(await track.getAttribute('data-lifted'), null);
+  const [pill, tab] = [await t.locator('.lg-pill').boundingBox(), await t.locator('[role=tab]').nth(2).boundingBox()];
+  assert.ok(Math.abs(pill.x - tab.x) < 1 && Math.abs(pill.width - tab.width) < 1, 'the mark lands on the tab');
+  assert.equal(await t.locator('.lg-tint').evaluate((e) => getComputedStyle(e).visibility), 'hidden');
+  await t.locator('[role=tab]').nth(0).click(); await page.waitForTimeout(900);
+});
 await test('tab bar: tap, drag, prominent tab and back', async () => {
   const t = card('TabBar'), tabs = t.locator('[role=tab]'), sel = (i) => tabs.nth(i).getAttribute('aria-selected');
   await t.scrollIntoViewIfNeeded();

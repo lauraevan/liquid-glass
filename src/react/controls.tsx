@@ -15,6 +15,8 @@ export interface ToggleProps extends Base {
 export function Toggle({checked, defaultChecked = false, onChange, disabled, name, tint, className, style, ...rest}: ToggleProps) {
   const [on, set] = useControlled(checked, defaultChecked, onChange);
   const [held, setHeld] = useState(false);
+  const landAfter = useRef(0);
+  const land = () => { if (!drag.current && spring.current && performance.now() > landAfter.current && Math.abs(spring.current.value - spring.current.target) < 0.06) setHeld(false); };
   const [preview, setPreview] = useState<boolean | null>(null);
   const root = useRef<HTMLButtonElement>(null), knob = useRef<HTMLSpanElement>(null);
   const spring = useRef<Spring | null>(null);
@@ -23,7 +25,8 @@ export function Toggle({checked, defaultChecked = false, onChange, disabled, nam
   useEffect(() => {
     spring.current = new Spring(on ? 1 : 0, (v) => {
       if (knob.current && root.current) knob.current.style.transform = `translateX(${(v * travel()).toFixed(2)}px)`;
-    }, 0.32, 0.82, 0.002);
+      land();
+    }, 0.36, 0.86, 0.002);
     spring.current.jump(on ? 1 : 0);
     return () => spring.current?.stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -33,10 +36,11 @@ export function Toggle({checked, defaultChecked = false, onChange, disabled, nam
     const d = drag.current;
     if (!d) return;
     drag.current = null;
-    setHeld(false);
     const next = !commit ? on : d.moved ? spring.current!.target > 0.5 : !on;
     setPreview(null);
     spring.current!.to(next ? 1 : 0);
+    // A quick tap still shows the glass on its way across.
+    setTimeout(land, Math.max(0, landAfter.current - performance.now()) + 20);
     if (next !== on) set(next);
     e.preventDefault();
   };
@@ -48,6 +52,7 @@ export function Toggle({checked, defaultChecked = false, onChange, disabled, nam
         if (e.button) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         drag.current = {x: e.clientX, from: on ? 1 : 0, moved: false};
+        landAfter.current = performance.now() + 240;
         setHeld(true);
       }}
       onPointerMove={(e) => {

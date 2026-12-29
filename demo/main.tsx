@@ -142,7 +142,7 @@ function Catalogue() {
       <Card name="SearchField, TokenField, ComboBox"><div className="d-col d-fill"><SearchField onDictate={() => {}} onCancel={() => {}} /><SearchField glass={false} /><TokenField defaultValue={['Ada', 'Noor']} label="To:" /><ComboBox aria-label="City" placeholder="City" options={['Lisbon', 'Kyoto', 'Oslo', 'Montréal']} /></div></Card>
       <Card name="Menu, PopUpButton, ContextMenu" wall={walls.trees}><div className="d-row"><Menu items={FILE_MENU}><Button size="large">Menu</Button></Menu><PopUpButton variant="glass" options={[{value: 'n', label: 'Newest'}, {value: 'o', label: 'Oldest'}]} /><ContextMenu items={FILE_MENU}><div className="d-photo">Right click<br />or hold</div></ContextMenu></div></Card>
       <Card name="Popover, Tooltip, EditMenu" wall={walls.cliff}><div className="d-col"><EditMenu actions={['Cut', 'Copy', 'Paste', 'Look Up', 'Translate', 'Share'].map((label) => ({label}))} /><div className="d-row"><Popover label="Info" trigger={<Button size="large">Popover</Button>}><div style={{width: 200}}><Text as="p" textStyle="headline">Popover</Text><Text as="p" textStyle="subheadline" color="secondary">Grows out of its trigger and flips to fit.</Text></div></Popover><Tooltip content="A short hint" delay={200}><Button size="large" aria-label="Hint" icon={<L.CircleQuestionMark />} /></Tooltip></div></div></Card>
-      <Card name="Alerts, sheets, banners"><div className="d-row">{['Alert', 'Login', 'Permission', 'Passkey', 'Review', 'Action sheet', 'Sheet', 'Banner'].map((n) => <Button key={n} variant="bordered" onClick={() => setOpen(n)}>{n}</Button>)}</div></Card>
+      <Card name="Alerts, sheets, banners"><div className="d-row">{['Alert', 'Login', 'Permission', 'Passkey', 'Review', 'Action sheet', 'Sheet', 'Banner'].map((n) => <Button key={n} onClick={() => setOpen(n)}>{n}</Button>)}</div></Card>
       <Card name="Calendar"><Calendar defaultValue={new Date(2026, 8, 14)} /></Card>
       <Card name="DatePicker, TimePicker"><div className="d-col"><DatePicker defaultValue={new Date(2026, 8, 14, 9, 41)} /><TimePicker /></div></Card>
       <Card name="ColorPicker, ColorWell"><div className="d-col"><ColorPicker value={colour} onChange={setColour} /><ColorWell value={colour} onChange={setColour} /></div></Card>
@@ -248,13 +248,17 @@ function App() {
     addEventListener('hashchange', hash); addEventListener('resize', size);
     return () => { removeEventListener('hashchange', hash); removeEventListener('resize', size); };
   }, []);
-  const go = (e?: Entry) => { at.current = list.current?.scrollTop ?? at.current; setEntry(e); try { history.replaceState(null, '', e ? `#${e.id}` : '#'); } catch { /* the address is only a convenience */ } };
+  // The page being left slides a third of the way out underneath, and comes back the same way.
+  const [leaving, setLeaving] = useState<Entry>();
+  const [moving, setMoving] = useState(false);
+  useEffect(() => { if (!moving) return; const t = setTimeout(() => { setMoving(false); setLeaving(undefined); }, 520); return () => clearTimeout(t); }, [moving, entry]);
+  const go = (e?: Entry) => { if (!wide) { setLeaving(e ? undefined : entry); setMoving(true); } at.current = list.current?.scrollTop ?? at.current; setEntry(e); try { history.replaceState(null, '', e ? `#${e.id}` : '#'); } catch { /* the address is only a convenience */ } };
   const shown = entry ?? (wide ? ENTRIES[3] : undefined);
-  useEffect(() => { if (!entry && list.current) list.current.scrollTop = at.current; }, [entry]);
+  useEffect(() => { if (list.current && !wide) list.current.scrollTop = at.current; }, [entry]);
   return (
     <LiquidGlassProvider scheme={scheme} level={level} contained className="d-app">
-      {(wide || !shown) && (
-        <div className="d-list" ref={list}>
+      {(wide || !shown || moving) && (
+        <div className="d-list" ref={list} data-moving={moving ? (entry ? 'out' : 'in') : undefined} inert={moving && !!entry}>
           <h1>Liquid Glass</h1>
           <List style={{background: 'none'}}>
             <ListSection header="Appearance" footer={supportsRefraction() ? undefined : 'WebGL 2 is off in this browser, so the glass is a plain tint.'}>
@@ -266,7 +270,7 @@ function App() {
           <p className="d-credit">Paintings from the Art Institute of Chicago, public domain</p>
         </div>
       )}
-      {shown && <main key={shown.id} className="d-detail" data-push={!wide || undefined}><Page entry={shown} scheme={scheme} siri={siri} setSiri={setSiri} onBack={wide ? undefined : () => go()} /></main>}
+      {(shown ?? leaving) && <main key={(shown ?? leaving)!.id} className="d-detail" data-push={!wide && moving ? (shown ? 'in' : 'out') : undefined}><Page entry={(shown ?? leaving)!} scheme={scheme} siri={siri} setSiri={setSiri} onBack={wide ? undefined : () => go()} /></main>}
       <Siri open={siri} onOpenChange={(on) => { setSiri(on); if (!on) setAnswer(''); }} onAsk={(q) => setAnswer(q)}>{answer && <><b>{answer}</b><p>This demo has no assistant behind it, so this is where your answer would go.</p></>}</Siri>
     </LiquidGlassProvider>
   );

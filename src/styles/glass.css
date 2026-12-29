@@ -16,15 +16,15 @@ liquid-glass.lg-glass { display: inline-block; }
 
 /* Knob that turns from a white pill into a lens. Shared by toggles and sliders. */
 .lg-knob { position: absolute; width: 38px; height: 24px; isolation: isolate; }
-.lg-knob-face { position: absolute; inset: 0; border-radius: 99px; background: #fff; box-shadow: 0 .5px 1px rgb(0 0 0 / .08), 0 3px 8px rgb(0 0 0 / .12); transition: transform .32s cubic-bezier(.25, 1.1, .4, 1), opacity .2s; }
-.lg-knob .lg-knob-lens { inset: -7px -10px; z-index: 1; opacity: 0; transform: scale(.655, .63); transition: transform .32s cubic-bezier(.25, 1.1, .4, 1), opacity .24s; }
+.lg-knob-face { position: absolute; inset: 0; border-radius: 99px; background: #fff; box-shadow: 0 .5px 1px rgb(0 0 0 / .08), 0 3px 8px rgb(0 0 0 / .12); transition: transform .32s cubic-bezier(.3, 1.4, .5, 1), opacity .16s; }
+.lg-knob .lg-knob-lens { inset: -7px -10px; z-index: 1; opacity: 0; transform: scale(.655, .63); transition: transform .32s cubic-bezier(.3, 1.4, .5, 1), opacity .1s; }
 [data-held] > .lg-knob > .lg-knob-face { opacity: 0; transform: scale(1.526, 1.583); }
 [data-held] > .lg-knob > .lg-knob-lens { opacity: 1; transform: none; }
 
 /* Selection that slides under labels, and the lens that replaces it while held. */
-.lg-pill, .lg-lens { position: absolute; left: 0; top: 0; bottom: 0; width: var(--lg-item-w); pointer-events: none; transform: translateX(var(--lg-x, 0)) scale(var(--lg-stretch, 1), var(--lg-squash, 1)); }
-.lg-pill { border-radius: 99px; background: var(--lg-pill); transition: opacity .2s; }
-.lg-lens { z-index: 2; isolation: isolate; }
-.lg-lens > .lg-material { inset: -8.5px -12.5px; opacity: 0; transform: scale(.82, .7); transition: transform .32s cubic-bezier(.25, 1.1, .4, 1), opacity .22s; }
-[data-held] .lg-pill, [data-held] .lg-pill > .lg-material { opacity: 0; }
-[data-held] .lg-lens > .lg-material { opacity: 1; transform: none; }
+.lg-pill, .lg-lens, .lg-tint { position: absolute; left: 0; top: 0; width: var(--lg-w, 0); height: var(--lg-h, 100%); pointer-events: none; transform: translate(var(--lg-x, 0), var(--lg-y, 0)); }
+.lg-pill { border-radius: 99px; background: var(--lg-pill); opacity: calc(1 - var(--lg-show, 0)); }
+.lg-lens { z-index: 2; isolation: isolate; opacity: var(--lg-show, 0); }
+.lg-tint { z-index: 1; overflow: hidden; border-radius: 99px; color: var(--lg-accent); visibility: hidden; }
+.lg-tint > span { position: absolute; left: 0; top: 0; width: var(--lg-track-w); display: flex; transform: translate(calc(-1 * var(--lg-x, 0px)), calc(-1 * var(--lg-y, 0px))); }
+[data-lifted] > .lg-tint { visibility: visible; }

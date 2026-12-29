@@ -4,13 +4,16 @@ import {useIsoLayoutEffect} from './context';
 
 /**
  * Selection that turns into a lens while held, shared by tab bars and segmented
- * controls. `empty` means nothing in this track is selected. Items inside the track carry `data-lens-item`; `.lg-lens` (above) and
- * `.lg-pill` (below the labels) are both driven along x.
+ * controls. `empty` means nothing in this track is selected. Items inside the track carry `data-lens-item`. The track gets the shape as
+ * custom properties, which place `.lg-pill` (below the labels), `.lg-tint` (labels in the accent colour, cut to the shape) and `.lg-lens` (on top).
  */
 export function useLensTrack(track: RefObject<HTMLElement | null>, index: number, onSelect: (i: number) => void, deps: unknown, empty = false) {
   const [held, setHeld] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
   const spring = useRef<Spring | null>(null);
+  const lift = useRef<Spring | null>(null);
+  const landAfter = useRef(0);
+  const size = useRef({item: 0, height: 0, width: 0, gx: 0, gy: 0, centres: [] as number[]});
   const drag = useRef<{id: number; at: number} | null>(null);
   const swallow = useRef(false);
 
@@ -23,34 +26,47 @@ export function useLensTrack(track: RefObject<HTMLElement | null>, index: number
     });
     return best;
   };
-  const place = (centre: number, velocity: number) => {
-    const s = Math.min(0.07, Math.abs(velocity) / 9000);
-    track.current?.querySelectorAll<HTMLElement>(':scope > .lg-lens, :scope > .lg-pill').forEach((el) => {
-      el.style.setProperty('--lg-x', `${centre - el.offsetWidth / 2}px`);
-      el.style.setProperty('--lg-stretch', String(1 + s));
-      el.style.setProperty('--lg-squash', String(1 - s * 1.3));
-    });
+  /** Everything is drawn from two numbers, where the selection is and how far it has lifted off, so the mark, the lens and the coloured labels are always one shape. */
+  const draw = () => {
+    const t = track.current, x = spring.current, up = lift.current;
+    if (!t || !x || !up) return;
+    // Lands once it has arrived, not when the finger leaves.
+    if (up.target && !drag.current && performance.now() > landAfter.current && Math.abs(x.value - x.target) < 5) up.to(0);
+    const l = up.value, s = Math.min(0.1, Math.abs(x.velocity) / 9500) * Math.min(1, Math.max(0, l)), {item, height, gx, gy, width} = size.current;
+    const w = (item + 2 * gx * l) * (1 + s * 0.6), h = (height + 2 * gy * l) * (1 - s), left = x.value - w / 2, top = (height - h) / 2;
+    const set = (k: string, v: string) => t.style.setProperty(k, v);
+    set('--lg-x', `${left}px`); set('--lg-y', `${top}px`); set('--lg-w', `${w}px`); set('--lg-h', `${h}px`); set('--lg-track-w', `${width}px`);
+    set('--lg-show', String(Math.min(1, Math.max(0, l * 3))));
+    const lifted = up.target > 0 || l > 0.01;
+    if (lifted !== t.hasAttribute('data-lifted')) t.toggleAttribute('data-lifted', lifted);
+    // Measured beforehand: reading layout here would force it again on every frame.
+    items().forEach((el, i) => { const lit = Math.abs(size.current.centres[i] - x.value) < w / 2 - 26; if (lit !== el.hasAttribute('data-lit')) el.toggleAttribute('data-lit', lit); });
   };
+  const raise = () => { landAfter.current = performance.now() + 220; lift.current!.to(1); };
   const centreOf = (i: number) => { const el = items()[i]; return el ? el.offsetLeft + el.offsetWidth / 2 : 0; };
 
   useIsoLayoutEffect(() => {
     const t = track.current!;
-    spring.current = new Spring(centreOf(index), place, 0.38, 0.78);
+    spring.current = new Spring(centreOf(index), draw, 0.4, 0.84);
+    lift.current = new Spring(0, draw, 0.3, 0.68, 0.003);
     const measure = () => {
       const el = items()[index] ?? items()[0];
-      if (el) t.style.setProperty('--lg-item-w', `${el.offsetWidth}px`);
+      const css = getComputedStyle(t), px = (k: string) => parseFloat(css.getPropertyValue(k)) || 0;
+      if (el) size.current = {item: el.offsetWidth, height: el.offsetHeight, width: t.offsetWidth, gx: px('--lg-grow-x'), gy: px('--lg-grow-y'), centres: items().map((e) => e.offsetLeft + e.offsetWidth / 2)};
       if (!drag.current) spring.current!.jump(centreOf(index));
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(t);
-    return () => { ro.disconnect(); spring.current!.stop(); };
+    return () => { ro.disconnect(); spring.current!.stop(); lift.current!.stop(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deps]);
   useIsoLayoutEffect(() => {
     const el = items()[index];
-    if (el) track.current!.style.setProperty('--lg-item-w', `${el.offsetWidth}px`);
-    if (!drag.current) spring.current?.to(centreOf(index));
+    if (!el || drag.current || !spring.current) return;
+    size.current.item = el.offsetWidth;
+    if (Math.abs(spring.current.target - centreOf(index)) > 1) raise();
+    spring.current.to(centreOf(index));
   }, [index]);
 
   const local = (e: PointerEvent) => {
@@ -67,6 +83,7 @@ export function useLensTrack(track: RefObject<HTMLElement | null>, index: number
     swallow.current = true;
     setTimeout(() => { swallow.current = false; }, 0);
     spring.current!.to(centreOf(commit ? i : index));
+    lift.current!.to(1);
     if (commit && (i !== index || empty)) onSelect(i);
   };
   return {
@@ -80,6 +97,7 @@ export function useLensTrack(track: RefObject<HTMLElement | null>, index: number
         drag.current = {id: e.pointerId, at};
         e.currentTarget.setPointerCapture(e.pointerId);
         setHeld(true); setHover(at);
+        raise();
         spring.current!.to(centreOf(at));
       },
       onPointerMove(e: PointerEvent<HTMLElement>) {

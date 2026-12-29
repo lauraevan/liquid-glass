@@ -44,13 +44,13 @@ Things to know:
 
 The glass is fitted to native 3x screenshots of iOS 27: body colour in light and dark, how sharp and how scattered the backdrop is at the slider positions, rim light, hairline, and the selected tab. The bend at the edge was solved from mirrored text in two bars, 48 and 62pt high. `npm test` checks the pixel values.
 
-The pressed lens, merging and Siri are matched to the rendered output of [uikit.even.how](https://uikit.even.how), a UIKit recreation and not a device. None of that site's code is used.
+The lens that slides along a tab bar, its size, its flared sides and the band along its top and bottom come from a device photo taken mid-drag in dark mode, as does how dark bars lighten over black. The timing of its movement, the lens on switches and sliders, merging and Siri are matched to the rendered output of [uikit.even.how](https://uikit.even.how), a UIKit recreation and not a device. None of that site's code is used.
 
 Not exact, or not verified:
 
 - San Francisco and SF Symbols cannot be redistributed. Apple devices use the system font. Elsewhere it falls back to Inter or the system sans. Bring your own icons.
 - macOS control sizes and the window radius are estimates.
-- The pressed lens and Siri's colours are matched by eye and by pixel samples.
+- The lens profile was fitted by eye to that one capture. Siri's colours are matched by eye and by pixel samples.
 - Dark menus at the default and tinted levels are not fitted to screenshots. Glass thickens from bar to panel as it grows, and both ends are measured, but the sizes in between are not. The dark tinted tone rests on one sample.
 
 ## Components

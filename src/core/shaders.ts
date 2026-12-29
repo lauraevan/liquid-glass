@@ -106,6 +106,13 @@ void main() {
   float rise = clamp(1. - inside / uBend.y, 0., 1.);
   float amount = uLens > 0. ? exp(-inside / uBend.y) : (1. - sqrt(1. - rise * rise)) * whole;
   vec2 bend = -n * uBend.x * amount + pull, base = vPos + (vPos - uCentre) * (1. / uMagnify - 1.);
+  if (uLens > 0. && uDispersion > 0.) {
+    // The lens over tabs and segments. Along its flat top and bottom it shows a band of what lies outside the bar.
+    // Around the ends the depth it looks at stops falling 12px in, so artwork there flares out to the rim.
+    float flat_ = smoothstep(.84, .95, upright), small = min(1., uShape[0].w / 34.), far = inside / small;
+    float outward = 6.8 * exp(-(far - 6.) * (far - 6.) / 22.), inward = 1.8 * log(1. + exp((11.5 - far) / 2.));
+    bend = n * small * (mix(-inward, outward, flat_) - 10. * exp(-far / .6));
+  }
   vec3 col = behind(base + bend);
   if (uDispersion > 0. && inside < (uLens > 0. ? 16. : uBend.y)) {
     if (uLens > 0.) {
@@ -125,8 +132,15 @@ void main() {
   }
   vec3 raw = col;
   float luma = dot(col, vec3(.2126, .7152, .0722));
-  float grey = uTone.x * luma + uTone.y;
-  vec3 hue = uTone.x * uTone.z * (col - luma);
+  float gain = uTone.x, lift = uTone.y;
+  // Dark bars over something close to black turn lighter and more even, so they stay visible.
+  if (uDark > 0. && uDiffusion > 0. && uDepth.x > 0.) {
+    float around = dot(texture(uWide, clamp(vPos * uWideMap.xy + uWideMap.zw, uWideBounds.xy, uWideBounds.zw)).rgb, vec3(.2126, .7152, .0722));
+    float night = uDark * uDepth.x * (1. - smoothstep(.17, .29, around));
+    gain = mix(gain, .2, night); lift = mix(lift, .285, night);
+  }
+  float grey = gain * luma + lift;
+  vec3 hue = gain * uTone.z * (col - luma);
   // Colours too strong to show give up some saturation, not only the channel that ran out.
   float most = max(hue.r, max(hue.g, hue.b)), least = min(hue.r, min(hue.g, hue.b));
   float fits = min(1., min(most > 1e-4 ? (1. - grey) / most : 1., least < -1e-4 ? grey / -least : 1.));

@@ -45,8 +45,14 @@ export class Painter {
 
   /** Forget computed styles. Positions are always read afresh. */
   invalidate() { this.looks = new WeakMap(); }
+  /** Forgets one element and what is inside it, for changes that cannot reach further. */
+  forget(el: Element) { this.looks.delete(el); for (const e of el.querySelectorAll('*')) this.looks.delete(e); }
   setHost(el: HTMLElement, on: boolean) {
-    if (on && !this.hosts.has(el)) this.hosts.set(el, {el, w: el.offsetWidth, h: el.offsetHeight});
+    if (on && !this.hosts.has(el)) {
+      this.hosts.set(el, {el, w: el.offsetWidth, h: el.offsetHeight});
+      // Icons that only show up in motion would otherwise start loading too late.
+      if (el.matches('.lg-tint')) requestAnimationFrame(() => el.querySelectorAll('svg').forEach((e) => e.isConnected && this.glyph(e, this.look(e))));
+    }
     else if (!on) this.hosts.delete(el);
   }
   setLayer(host: Host, on: boolean) { host.layer = on ? host.layer ?? document.createElement('canvas') : undefined; }
@@ -72,7 +78,13 @@ export class Painter {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
     g.setTransform(ratio, 0, 0, ratio, -r.left * ratio, -r.top * ratio);
     this.areas = [{x: r.left, y: r.top, r: r.right, b: r.bottom}];
+    // Labels under a sliding lens are drawn a second time in the accent colour, so the plain ones leave room for them.
+    const tint = host.el.matches('[data-lifted] > [data-lens-item]') && host.el.parentElement!.querySelector(':scope > .lg-tint');
+    if (!tint) return this.element(g, host.el, true);
+    const t = tint.getBoundingClientRect();
+    g.save(); g.beginPath(); g.rect(r.left, r.top, r.width, r.height); g.roundRect(t.left, t.top, t.width, t.height, Math.min(t.width, t.height) / 2); g.clip('evenodd');
     this.element(g, host.el, true);
+    g.restore();
   }
 
   private look(el: Element): Look {
@@ -208,13 +220,21 @@ export class Painter {
     }
     return i.complete && i.naturalWidth ? i : undefined;
   }
-  private icon(g: Ctx, el: SVGSVGElement, r: DOMRect, l: Look) {
-    const c = el.cloneNode(true) as SVGSVGElement;
+  /** The last picture of each icon that finished loading, shown until a recoloured one is ready. */
+  private glyphs = new WeakMap<Element, HTMLImageElement>();
+  private glyph(el: SVGSVGElement, l: Look) {
+    const c = el.cloneNode(true) as SVGSVGElement, w = el.clientWidth || 24, h = el.clientHeight || 24;
     c.removeAttribute('class');
     c.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-    c.setAttribute('width', String(Math.ceil(r.width * 3))); c.setAttribute('height', String(Math.ceil(r.height * 3)));
+    // The laid out size, not the one on screen: that changes on every frame of a zoom, and each would be a new image to load.
+    c.setAttribute('width', String(Math.ceil(w * 3))); c.setAttribute('height', String(Math.ceil(h * 3)));
     c.style.color = l.svgColor;
     const i = this.image(`data:image/svg+xml,${encodeURIComponent(c.outerHTML)}`);
+    if (i) this.glyphs.set(el, i);
+    return i ?? this.glyphs.get(el);
+  }
+  private icon(g: Ctx, el: SVGSVGElement, r: DOMRect, l: Look) {
+    const i = this.glyph(el, l);
     if (i) this.raster(g, i, r, false);
   }
   private raster(g: Ctx, image: HTMLImageElement, r: DOMRect, cover: boolean, place = [0.5, 0.5]) {
