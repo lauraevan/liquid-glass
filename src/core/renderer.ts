@@ -44,12 +44,23 @@ interface Program {p: WebGLProgram; u: (n: string) => WebGLUniformLocation | nul
 interface Surface {
   el: HTMLElement; host: HTMLElement; options: GlassOptions; canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D;
   glow: number; glowAt: [number, number]; at: [number, number];
+  /** Where and how it was last drawn, and whether its options changed since. */
+  mark: string; fresh: boolean;
+  /** The painted page is still right around it. */
+  clean: boolean;
+  /** Something behind it changed, and the new picture of the page may still be on its way. */
+  wait: boolean;
+}
+/** An element that is changing without affecting others, and where it was last seen. */
+interface Hot {/** Frames to go. */ left: number; rect?: Box; w: number; h: number;
 }
 interface Box {x: number; y: number; r: number; b: number}
 /** A surface as it stands this frame. */
 interface Frame {
   s?: Surface; host: Host; rect: Box; clip: Box; w: number; h: number; scale: number; alpha: number; order: number;
   shapes: GlassShape[]; dark: number; tint: RGB; colour?: RGB; covered: boolean;
+  /** Needs drawing. */
+  go: boolean;
 }
 
 /** Room around a surface for its shadow. */
@@ -123,15 +134,16 @@ class Renderer {
         for (const n of r.removedNodes) if (n instanceof Element && !n.isConnected) for (const l of this.layers) if (n.contains(l)) { this.layers.delete(l); this.source.setHost(l, false); }
       }
       this.mirror?.mutate(seen);
-      if (seen.every((r) => r.attributeName === 'style')) new Set(seen.map((r) => r.target as Element)).forEach((e) => this.painter?.forget(e));
-      else this.painter?.invalidate();
-      this.wake();
+      if (seen.every((r) => r.attributeName === 'style')) for (const e of new Set(seen.map((r) => r.target as Element))) { this.painter?.forget(e); this.touch(e); }
+      else { this.painter?.invalidate(); this.wake(); }
     });
     observer.observe(document.body, {subtree: true, childList: true, characterData: true, attributes: true});
-    addEventListener('scroll', (e) => { if (e.target instanceof Element) this.mirror?.scrolled(e.target); this.wake(); }, {capture: true, passive: true});
+    addEventListener('scroll', (e) => { if (e.target instanceof Element) { this.mirror?.scrolled(e.target); this.touch(e.target); } else this.wake(); }, {capture: true, passive: true});
     addEventListener('resize', () => { this.resize(); this.wake(); });
     for (const t of ['input', 'change']) addEventListener(t, (e) => { if (e.target instanceof Element) this.mirror?.value(e.target); this.wake(); }, true);
-    for (const t of ['transitionrun', 'animationstart', 'load']) addEventListener(t, wake, true);
+    addEventListener('load', wake, true);
+    // What moves is looked up in every frame, see `tick`.
+    for (const t of ['transitionrun', 'animationstart']) addEventListener(t, () => this.nudge(), true);
     document.fonts?.addEventListener('loadingdone', wake);
     document.addEventListener('visibilitychange', wake);
     stage.addEventListener('webglcontextlost', (e) => e.preventDefault());
@@ -187,13 +199,13 @@ class Renderer {
     const canvas = document.createElement('canvas');
     canvas.style.cssText = `position:absolute;left:${-PAD}px;top:${-PAD}px;width:calc(100% + ${PAD * 2}px);height:calc(100% + ${PAD * 2}px);max-width:none;pointer-events:none`;
     el.append(canvas);
-    const s: Surface = {el, host: el.parentElement!, options, canvas, ctx: canvas.getContext('2d')!, glow: 0, glowAt: [0, 0], at: [-PAD, -PAD]};
+    const s: Surface = {el, host: el.parentElement!, options, canvas, ctx: canvas.getContext('2d')!, glow: 0, glowAt: [0, 0], at: [-PAD, -PAD], mark: '', fresh: true, clean: false, wait: true};
     this.surfaces.set(el, s);
     this.source.setHost(s.host, true);
     this.stale = true;
     this.wake();
     return {
-      update: (o) => { s.options = o; this.wake(); },
+      update: (o) => { s.options = o; s.fresh = true; this.nudge(); },
       destroy: () => {
         this.surfaces.delete(el);
         canvas.remove();
@@ -204,21 +216,74 @@ class Renderer {
     };
   }
 
-  /** Renders until the page has been still for a moment. */
-  wake() {
+  /** Everything may have changed. Draws all glass for a few frames, and once more when the page has come to rest. */
+  wake() { this.all = 3; this.owed = true; this.nudge(); }
+  /** Only this element changed. Glass it does not come near keeps what it shows. */
+  private touch(el: Element) {
+    const h = this.hot.get(el);
+    if (h) h.left = 3; else this.hot.set(el, {left: 3, w: -1, h: -1});
+    this.owed = true;
+    this.nudge();
+  }
+  private nudge() {
     this.until = performance.now() + 250;
     if (!this.raf) this.raf = requestAnimationFrame(this.tick);
   }
+  private all = 0;
+  private hot = new Map<Element, Hot>();
+  /** Something moved since everything was last drawn. */
+  private owed = false;
+  private known = '';
   private tick = (now: number) => {
     this.raf = 0;
-    const animations = document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity), moving = animations.length > 0;
-    const busy = now < this.until || this.source.hasMedia || moving;
-    if (moving && this.painter) new Set(animations.map((a) => (a.effect as KeyframeEffect).target)).forEach((e) => e && this.painter!.forget(e));
+    const targets = new Set<Element>();
+    for (const a of document.getAnimations()) if (a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity) { const e = (a.effect as KeyframeEffect).target; if (e) targets.add(e); }
+    for (const e of targets) { this.painter?.forget(e); this.touch(e); }
+    const busy = now < this.until || this.source.hasMedia || targets.size > 0;
     this.source.measure();
+    // Whenever a movement ends, one full round makes up for anything it did elsewhere.
+    let full = this.all-- > 0 || this.source.hasMedia || (!busy && this.owed);
+    if (!busy) this.owed = false;
+    const damage: Box[] = [];
+    for (const [e, h] of this.hot) {
+      if (!e.isConnected || h.left-- <= 0) { this.hot.delete(e); continue; }
+      const b = box(e.getBoundingClientRect()), w = (e as HTMLElement).offsetWidth ?? 0, k = (e as HTMLElement).offsetHeight ?? 0;
+      // A new size moves whatever comes after it, and something without one can only be judged by its contents.
+      if (h.w >= 0 && (h.w !== w || h.h !== k) || !w || !k) full = true;
+      damage.push(b); if (h.rect) damage.push(h.rect);
+      h.rect = b; h.w = w; h.h = k;
+    }
     this.collect();
-    if (this.live) this.stage.requestPaint(); else this.paint();
-    if (busy && !document.hidden) this.raf = requestAnimationFrame(this.tick);
+    this.pick(full, damage);
+    // The browser reports changes to the copy only when asked in the same frame.
+    if (this.live) this.stage.requestPaint(); else if (this.frames.some((f) => f.go)) this.paint();
+    if (!busy) for (const s of this.surfaces.values()) s.wait = false;
+    // Looking around above may have asked for another frame already.
+    if (busy && !document.hidden && !this.raf) this.raf = requestAnimationFrame(this.tick);
   };
+  /** Decides which glass to draw: what changed itself, what something changed behind, and all that overlaps those. */
+  private pick(full: boolean, damage: Box[]) {
+    const {frames} = this, known = frames.map((f) => f.order).join();
+    if (known !== this.known) { this.known = known; full = true; }
+    for (const f of frames) {
+      const {s} = f;
+      f.go = full;
+      if (!s) continue;
+      const mark = JSON.stringify([f.rect, f.clip, f.w, f.h, f.alpha, f.dark, f.tint, f.colour, f.shapes]), reach = (s.options.optics?.diffusion ? 100 : 48);
+      const near = {x: f.rect.x - reach, y: f.rect.y - reach, r: f.rect.r + reach, b: f.rect.b + reach}, touched = full || damage.some((b) => hit(b, near));
+      if (touched || mark !== s.mark) { s.clean = false; s.wait = true; }
+      f.go = touched || s.fresh || s.glow > 0 || s.host.dataset.pressed !== undefined || mark !== s.mark;
+      s.mark = mark;
+    }
+    if (!full) this.spread();
+  }
+  private spread() {
+    const {frames} = this;
+    for (let more = true; more;) {
+      more = false;
+      for (const a of frames) if (a.go) for (const b of frames) if (!b.go && hit(a.rect, b.rect)) b.go = more = true;
+    }
+  }
 
   /** Paint order: z-index of every ancestor first, document order second. */
   private sort() {
@@ -274,11 +339,11 @@ class Renderer {
       const shapes = s.options.shapes?.().slice(0, MAX_SHAPES) ?? [{x: 0, y: 0, w, h, radius: r === 'capsule' ? 1e4 : r}];
       const tint = c.getPropertyValue('--lg-tint-rgb').trim().split(/[\s,]+/).map((n) => Number(n) / 255) as RGB;
       out.push({s, host: hosts.get(s.host) ?? {el: s.host, w, h}, ...v, w, h, scale: (v.rect.r - v.rect.x) / w, alpha, order: this.order.get(s.host) ?? 0, shapes,
-        dark: Number(c.getPropertyValue('--lg-dark')) || 0, tint: tint.length === 3 ? tint : [0.98, 0.98, 0.988], colour: s.el.hasAttribute('data-tinted') ? colour(c.color) : undefined, covered: false});
+        dark: Number(c.getPropertyValue('--lg-dark')) || 0, tint: tint.length === 3 ? tint : [0.98, 0.98, 0.988], colour: s.el.hasAttribute('data-tinted') ? colour(c.color) : undefined, covered: false, go: true});
     }
     for (const el of this.layers) {
       const v = visible(el, el), alpha = v ? Number(getComputedStyle(el).opacity) : 0, host = hosts.get(el);
-      if (v && host && alpha > 0.01) out.push({host, ...v, w: host.w, h: host.h, scale: 1, alpha, order: this.order.get(el) ?? 0, shapes: [], dark: 0, tint: [0, 0, 0], covered: false});
+      if (v && host && alpha > 0.01) out.push({host, ...v, w: host.w, h: host.h, scale: 1, alpha, order: this.order.get(el) ?? 0, shapes: [], dark: 0, tint: [0, 0, 0], covered: false, go: true});
     }
     out.sort((a, b) => a.order - b.order);
     for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length && !out[i].covered; j++) if (out[j].s && hit(out[i].rect, out[j].rect)) out[i].covered = true;
@@ -326,22 +391,35 @@ class Renderer {
     const {gl} = this;
     if (gl.isContextLost()) return;
     if (this.painter) {
-      const ratio = Math.min(2, devicePixelRatio), glass = this.frames.filter((f) => f.s);
-      if (glass.length) this.painter.page(ratio, glass.map((f) => meet(f.rect, f.clip)));
-      this.send(this.painter.base);
-      for (const f of this.frames) if (f.covered && f.host.layer) { this.painter.layer(f.host, ratio); this.send(f.host.layer as HTMLCanvasElement); }
-    } else for (const el of changed ?? []) if (el.isConnected) this.upload(el);
-    const page = this.textures.get(this.source.base);
-    if (!page?.ready) return;
+      const ratio = Math.min(2, devicePixelRatio), glass = this.frames.filter((f) => f.s && f.go);
+      // Glass that only changed itself, like Siri's wave, has the page it needs already.
+      if (glass.some((f) => !f.s!.clean)) {
+        for (const s of this.surfaces.values()) s.clean = false;
+        this.painter.page(ratio, glass.map((f) => meet(f.rect, f.clip)));
+        this.send(this.painter.base);
+        for (const f of glass) f.s!.clean = true;
+      }
+      for (const f of this.frames) if (f.go && f.covered && f.host.layer) { this.painter.layer(f.host, ratio); this.send(f.host.layer as HTMLCanvasElement); }
+    } else {
+      for (const el of changed ?? []) if (el.isConnected) this.upload(el);
+      if (changed?.length) { for (const f of this.frames) if (f.s?.wait || !f.s) f.go = true; this.spread(); }
+    }
+    const page = this.textures.get(this.source.base), draw = this.frames.filter((f) => f.go);
+    if (!page?.ready || !draw.length) return;
     const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000), {W, H} = this, dpr = W / innerWidth;
     this.last = now;
     gl.disable(gl.SCISSOR_TEST);
     this.target(0, W, H);
     gl.disable(gl.BLEND);
+    // Only the part some glass can see.
+    const M = 130, seen = draw.reduce((a, f) => ({x: Math.min(a.x, f.rect.x), y: Math.min(a.y, f.rect.y), r: Math.max(a.r, f.rect.r), b: Math.max(a.b, f.rect.b)}), {x: 1e5, y: 1e5, r: 0, b: 0});
+    this.scissor({x: seen.x - M, y: seen.y - M, r: seen.r + M, b: seen.b + M}, dpr, H);
     this.layerQuad(page.tex, {x: 0, y: 0, r: innerWidth, b: innerHeight}, 1);
+    gl.disable(gl.SCISSOR_TEST);
     gl.enable(gl.BLEND);
-    for (const f of this.frames) {
-      if (f.s && f.s.el.isConnected) this.surface(f, f.s, dpr, dt);
+    for (const f of draw) {
+      f.go = false;
+      if (f.s && f.s.el.isConnected) { this.surface(f, f.s, dpr, dt); f.s.fresh = false; }
       const t = f.covered && f.host.layer && this.textures.get(f.host.layer);
       if (!t || !t.ready) continue;
       this.target(0, W, H);
@@ -414,7 +492,7 @@ class Renderer {
       src = dst; sx = sy = 0; w = dw; h = dh;
     };
     // Halve until the kernel is small.
-    while (sigma / k > 5 && w > 8 && h > 8) { pass(Math.ceil(w / 2), Math.ceil(h / 2), 0, 0, 0); k *= 2; }
+    while (sigma / k > 3 && w > 8 && h > 8) { pass(Math.ceil(w / 2), Math.ceil(h / 2), 0, 0, 0); k *= 2; }
     pass(w, h, 1, 0, sigma / k);
     pass(w, h, 0, 1, sigma / k);
     gl.enable(gl.BLEND);
@@ -433,7 +511,7 @@ class Renderer {
     const pressed = s.host.dataset.pressed !== undefined;
     if (pressed) s.glowAt = [parseFloat(s.host.style.getPropertyValue('--lg-px')) || f.w / 2, parseFloat(s.host.style.getPropertyValue('--lg-py')) || f.h / 2];
     s.glow += ((pressed ? 1 : 0) - s.glow) * (1 - Math.exp(-dt * (pressed ? 18 : 7)));
-    if (s.glow > 0.004 && !pressed) this.wake(); else if (!pressed) s.glow = 0;
+    if (s.glow > 0.004 && !pressed) this.nudge(); else if (!pressed) s.glow = 0;
 
     const u = this.use('glass');
     const shapes = f.shapes.length ? f.shapes : [{x: -999, y: -999, w: 1, h: 1, radius: 0}];
@@ -542,8 +620,6 @@ export const supportsRefraction = () => !!shared();
 export function attachGlass(el: HTMLElement, options: GlassOptions = {}): GlassHandle {
   return shared()?.attach(el, options) ?? {update() {}, destroy() {}};
 }
-
-/** A picture of what is in the viewport, or nothing without WebGL2. Parts the page copy leaves out are missing here too. */
 
 /** Call after a change the page cannot announce by itself, such as drawing into a canvas behind the glass. */
 export const refreshGlass = () => shared()?.wake();

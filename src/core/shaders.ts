@@ -135,7 +135,10 @@ vec4 orb(float d, vec2 n, float cover) {
 
 void main() {
   float d = field(vPos), cover = clamp(.5 - d * uPx, 0., 1.);
-  vec2 n = vec2(field(vPos + vec2(.5, 0.)) - field(vPos - vec2(.5, 0.)), field(vPos + vec2(0., .5)) - field(vPos - vec2(0., .5)));
+  // No shadow reaches this far.
+  if (d > (uOrb.z > 0. ? 47. : 31.)) { o = vec4(0.); return; }
+  // Nor does the edge matter this far in, which spares large panels four more looks at their shape.
+  vec2 n = d < -40. && uLens == 0. && uOrb.z == 0. ? vec2(0., .001) : vec2(field(vPos + vec2(.5, 0.)) - field(vPos - vec2(.5, 0.)), field(vPos + vec2(0., .5)) - field(vPos - vec2(0., .5)));
   // Where two pieces flow together the slope fades out instead of flipping over.
   float whole = smoothstep(0., .9, length(n));
   n /= max(1e-4, length(n));
