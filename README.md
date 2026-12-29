@@ -42,10 +42,9 @@ Things to know:
 
 ## Accuracy
 
-Two references are used:
+The glass is fitted to native 3x screenshots of iOS 27: body colour in light and dark, how sharp and how scattered the backdrop is at the slider positions, rim light, hairline, and the selected tab. The bend at the edge was solved from mirrored text in two bars, 48 and 62pt high. `npm test` checks the pixel values.
 
-- **Native 3x screenshots of iOS 27** set the clear and tinted ends of the transparency slider, menus and alerts. `npm test` checks body colour, rim light and hairline against pixel values read from them.
-- **The rendered output of [uikit.even.how](https://uikit.even.how)**, a UIKit recreation and not a device, sets the default material, `variant="clear"`, the bend at the edge, merging, the pressed lens and Siri. It was measured from screenshots over the same backdrop. In the samples compared, the median difference was 1 to 8 levels out of 255. None of that site's code is used.
+The pressed lens, merging and Siri are matched to the rendered output of [uikit.even.how](https://uikit.even.how), a UIKit recreation and not a device. None of that site's code is used.
 
 Not exact, or not verified:
 

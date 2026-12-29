@@ -1,5 +1,5 @@
 import {createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ElementType, type HTMLAttributes, type PointerEvent, type ReactNode, type Ref} from 'react';
-import {attachGlass, CLEAR_OPTICS, LENS_OPTICS, opticsAt, PILL_OPTICS, refreshGlass, TRACK_LENS_OPTICS, type GlassHandle, type GlassOptics, type GlassShape} from '../core';
+import {attachGlass, CLEAR_OPTICS, CLEAR_PANEL, LENS_OPTICS, opticsAt, PILL_OPTICS, refreshGlass, TRACK_LENS_OPTICS, type GlassHandle, type GlassOptics, type GlassShape} from '../core';
 import {cx, useGlass, useIsoLayoutEffect} from './context';
 
 export type GlassVariant = 'regular' | 'clear' | 'tinted' | 'lens' | 'track-lens' | 'pill' | 'identity';
@@ -19,7 +19,7 @@ export interface MaterialProps {
 }
 
 export function resolveOptics(variant: GlassVariant, level: number, extra?: Partial<GlassOptics>, kind?: 'bar' | 'panel' | 'menu'): GlassOptics {
-  const base = variant === 'lens' ? LENS_OPTICS : variant === 'track-lens' ? TRACK_LENS_OPTICS : variant === 'pill' ? PILL_OPTICS : variant === 'clear' ? CLEAR_OPTICS : opticsAt(variant === 'tinted' ? 1 : level, kind);
+  const base = variant === 'lens' ? LENS_OPTICS : variant === 'track-lens' ? TRACK_LENS_OPTICS : variant === 'pill' ? PILL_OPTICS : variant === 'clear' ? (kind === 'panel' ? CLEAR_PANEL : CLEAR_OPTICS) : opticsAt(variant === 'tinted' ? 1 : level, kind);
   return extra ? {...base, ...extra} : base;
 }
 
@@ -29,7 +29,7 @@ export function Material({variant = 'regular', radius = 'capsule', tint, optics,
   const handle = useRef<GlassHandle | null>(null);
   const {level} = useGlass();
   const resolved = resolveOptics(variant, level, optics, thick ? 'menu' : 'bar');
-  const grown = thick || flat || optics || tint || variant.endsWith('lens') || variant === 'pill' || variant === 'clear' ? undefined : resolveOptics(variant, level, undefined, 'panel');
+  const grown = thick || flat || optics || tint || variant.endsWith('lens') || variant === 'pill' ? undefined : resolveOptics(variant, level, undefined, 'panel');
   const options = {radius, optics: resolved, grown, flat: flat || variant === 'pill', raised: thick};
   const key = JSON.stringify(options);
   useIsoLayoutEffect(() => {

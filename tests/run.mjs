@@ -63,14 +63,14 @@ await test('phone chrome: 402 x 874 screen, 201 x 37 compact island', async () =
 // The rest of the material is checked against pixels read off native 3x iOS 27 screenshots.
 const glass = await context({viewport: {width: 402, height: 140}, deviceScaleFactor: 3});
 await glass.goto(`${url}tests/blank.html`);
-/** Puts a 360 x 48 capsule at 21, 40 over `html` and returns a reader for device pixels. */
-const scene = async ({background, dark = 0, level = 0, html = ''}) => {
+/** Puts a 360 wide capsule at 21, 40 over `html` and returns a reader for device pixels. */
+const scene = async ({background, dark = 0, level = 0, html = '', height = 48}) => {
   await glass.evaluate(async (o) => {
     const {attachGlass, opticsAt} = await import('/src/core/index.ts');
     document.body.style.background = o.background;
-    document.body.innerHTML = `${o.html}<div style="position:absolute;left:21px;top:40px;width:360px;height:48px;isolation:isolate;--lg-dark:${o.dark}"><span class="lg-material" style="position:absolute;inset:0;z-index:-1"></span></div>`;
+    document.body.innerHTML = `${o.html}<div style="position:absolute;left:21px;top:40px;width:360px;height:${o.height}px;isolation:isolate;--lg-dark:${o.dark}"><span class="lg-material" style="position:absolute;inset:0;z-index:-1"></span></div>`;
     attachGlass(document.querySelector('body .lg-material'), {optics: opticsAt(o.level)});
-  }, {background, dark, level, html});
+  }, {background, dark, level, html, height});
   await glass.waitForTimeout(500);
   const shot = (await glass.screenshot()).toString('base64');
   await glass.evaluate(async (d) => {
@@ -98,14 +98,15 @@ await test('dark clear glass: body and rim match iOS 27 on purple, with no hairl
 await test('slider levels: grey backdrop gives the three iOS 27 tones', async () => {
   for (const [level, want] of [[0, [125, 121, 136]], [0.5, [151, 147, 159]], [1, [189, 187, 195]]]) near(await (await scene({background: '#22202d', level}))([[705, 192]]), [want], 4, `level ${level}`);
 });
-await test('refraction: straight through in the middle, mirrored at the rim', async () => {
-  // A line 13px (39 to 45 device px) below the top edge is seen in place, and again at about 10 device px, upside down.
-  const at = await scene({background: '#000', dark: 1, html: '<i style="position:absolute;left:0;right:0;top:53px;height:2px;background:#fff"></i>'});
+// A line 14px below the top edge is seen in place, and again closer to the edge, upside down. The taller the bar, the further in:
+// mirrored text on iOS puts it at about 4 device px in a bar 48 high and 12 in one 62 high.
+for (const [height, want, slack] of [[48, 4, 2], [62, 12, 3]]) await test(`refraction in a bar ${height} high: straight through in the middle, mirrored at the rim`, async () => {
+  const at = await scene({height, background: '#000', dark: 1, html: '<i style="position:absolute;left:0;right:0;top:53px;height:2px;background:#fff"></i>'});
   const lum = (await at(column(120, 72))).map((c) => c[1]);
   const peak = (from, to) => { let m = from; for (let i = from; i < to; i++) if (lum[i] > lum[m]) m = i; return m; };
-  const direct = peak(28, 72), twin = peak(6, 22);
-  assert.ok(Math.abs(direct - 40) <= 4, `direct image at ${direct}`);
-  assert.ok(Math.abs(twin - 10) <= 3 && lum[twin] > lum[22] + 60, `mirror image at ${twin}: ${lum.slice(0, 46)}`);
+  const direct = peak(28, 72), twin = peak(3, 20), dip = Math.min(...lum.slice(twin, direct));
+  assert.ok(Math.abs(direct - 41) <= 4, `direct image at ${direct}`);
+  assert.ok(Math.abs(twin - want) <= slack && lum[twin] > dip + 60, `mirror image at ${twin}: ${lum.slice(0, 46)}`);
 });
 await glass.close();
 

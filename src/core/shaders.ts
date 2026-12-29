@@ -49,7 +49,7 @@ uniform vec4 uWideMap, uWideBounds; // the same for the scattered one
 uniform vec2 uCentre;
 uniform vec2 uBend;         // displacement at the rim, falloff
 uniform float uDiffusion, uDispersion, uMagnify, uPx, uAlpha;
-uniform vec4 uTone;         // gain, lift, saturation, cut
+uniform vec3 uTone;         // gain, lift, saturation
 uniform vec4 uTint;         // surface colour, coverage in a
 uniform vec4 uColour;       // prominent colour, coverage in a
 uniform vec4 uEdge;         // rim light, hairline on top and bottom, hairline on the sides, lens
@@ -131,7 +131,7 @@ void main() {
   float most = max(hue.r, max(hue.g, hue.b)), least = min(hue.r, min(hue.g, hue.b));
   float fits = min(1., min(most > 1e-4 ? (1. - grey) / most : 1., least < -1e-4 ? grey / -least : 1.));
   col = clamp(grey + hue * mix(1., max(fits, 0.), .5), 0., 1.);
-  col = mix(max(col - uTone.w, 0.), uTint.rgb, uTint.a);
+  col = mix(col, uTint.rgb, uTint.a);
   if (uColour.a > 0.) col = mix(col, uColour.rgb, uColour.a);
 
   if (uLens > 0.) {

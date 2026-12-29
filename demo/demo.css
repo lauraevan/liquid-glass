@@ -48,5 +48,11 @@ html, body, #root { height: 100%; }
 .d-full .d-head { padding-top: calc(12px + env(safe-area-inset-top)); } .d-full .d-lockbar { bottom: calc(28px + env(safe-area-inset-bottom)); max-width: 360px; margin: 0 auto; } .d-full .d-stack .lg-live { width: min(386px, 100%); } .d-full .d-stack { padding-bottom: 110px; }
 .d-full .lg-tabbar { max-width: 402px; margin-inline: auto; }
 @media (min-width: 860px) { .d-full .d-albums { grid-template-columns: repeat(4, 1fr); } }
-.d-solo[data-only='TabBar'] { position: absolute; inset: auto 0 calc(21px + env(safe-area-inset-bottom)); padding: 0 16px; }
+.d-solo:is([data-only='TabBar'], [data-only='ButtonGroup and Toolbar']) { position: absolute; inset: auto 0 calc(21px + env(safe-area-inset-bottom)); padding: 0 16px; }
 .d-siri { margin: auto; padding: 20px 16px 16px; width: 100%; max-width: 370px; text-align: center; font-size: 15px; line-height: 20px; } .d-siri > div { display: flex; gap: 12px; margin-top: 16px; } .d-siri > div > * { flex: 1; }
+.d-album { position: absolute; inset: 0; overflow-y: auto; color: #fff; text-align: center; padding: calc(96px + env(safe-area-inset-top)) 0 140px; } .d-album h3 { font-size: 22px; line-height: 28px; font-weight: 700; } .d-album p { font-size: 17px; line-height: 22px; opacity: .8; }
+.d-cover { width: 230px; height: 230px; margin: 0 auto 18px; border-radius: 14px; } .d-tracks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); column-gap: 28px; text-align: left; padding: 22px 20px 0; }
+.d-tracks > div { display: flex; align-items: center; gap: 12px; height: 56px; border-top: .5px solid rgb(255 255 255 / .22); } .d-tracks span { width: 46px; height: 46px; border-radius: 6px; flex: none; } .d-tracks > div > div { flex: 1; display: grid; font-size: 16px; line-height: 20px; } .d-tracks b { font-weight: 400; } .d-tracks small { font-size: 13px; line-height: 17px; opacity: .65; } .d-tracks i { font-style: normal; font-size: 10px; letter-spacing: 1px; }
+.d-screen[data-album] > .d-stage { pointer-events: none; } .d-screen[data-album] .d-solo > *, .d-siri { pointer-events: auto; }
+.d-screen[data-album] .d-solo[data-plain] { background: none; }
+.d-fade { position: absolute; inset: 0 0 auto; height: calc(100px + env(safe-area-inset-top)); pointer-events: none; }

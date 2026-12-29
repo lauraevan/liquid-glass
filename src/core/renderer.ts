@@ -29,8 +29,10 @@ interface Stage extends HTMLCanvasElement {
   getElementImageDefaultSize(el: Element): {width: number; height: number};
   onpaint: ((e: Event & {changedElements?: Element[]}) => void) | null;
 }
+/** How far the rim of glass this high looks inwards, in px: 22 at 48 and 34 at 62 and above. */
+const bevel = (height: number) => Math.min(34, Math.max(0.42 * height, 0.857 * height - 19));
 /** Reach of the fully scattered light. The screenshots only show that it is at least this wide. */
-const SCATTER = 18;
+const SCATTER = 32;
 type RGB = [number, number, number];
 interface Program {p: WebGLProgram; u: (n: string) => WebGLUniformLocation | null}
 interface Surface {
@@ -505,11 +507,11 @@ class Renderer {
     gl.uniform1f(u('uMerge'), (s.options.spacing ?? 0) * 1.25);
     gl.uniform2f(u('uCentre'), f.w / 2, f.h / 2);
     if (lens) gl.uniform2f(u('uBend'), o.refraction * small, Math.max(0.01, o.falloff * small));
-    else gl.uniform2f(u('uBend'), flat ? 0 : o.refraction * Math.min(half * 2, 120), Math.max(0.01, Math.min(20, o.falloff * half * 2)));
+    else gl.uniform2f(u('uBend'), flat ? 0 : o.refraction * bevel(half * 2), Math.max(0.01, Math.min(half * 0.7, o.falloff)));
     gl.uniform1f(u('uDiffusion'), wide ? o.diffusion : 0);
     gl.uniform1f(u('uDispersion'), o.dispersion);
     gl.uniform1f(u('uMagnify'), o.magnify);
-    gl.uniform4f(u('uTone'), tone('gain'), tone('lift') / 255, tone('saturation'), o.cut);
+    gl.uniform3f(u('uTone'), tone('gain'), tone('lift') / 255, tone('saturation'));
     gl.uniform4f(u('uTint'), ...f.tint, o.wash);
     gl.uniform4f(u('uColour'), ...(f.colour ?? ([0, 0, 0] as RGB)), f.colour ? 0.92 : 0);
     if (flat) gl.uniform4f(u('uEdge'), 0, 0, 0, 0);

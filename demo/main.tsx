@@ -11,6 +11,7 @@ import {
 } from '../src';
 import {supportsRefraction} from '../src/core';
 import {ALBUMS, walls} from './art';
+import {S} from './symbols';
 import '../src/styles/index.css';
 import './demo.css';
 
@@ -44,7 +45,7 @@ function MusicPhone({scheme}: {scheme: Scheme}) {
         header={<div className="d-head"><NavigationBar display="large" title="Listen Now" trailing={<ButtonGroup><ToolbarButton aria-label="Share" icon={<L.Share />} onClick={() => setShare(true)} /><Menu items={FILE_MENU} align="end"><ToolbarButton aria-label="More" icon={<L.Ellipsis />} /></Menu></ButtonGroup>} /></div>}
         footer={<TabBar value={tab} onChange={setTab} minimized={small} onExpand={() => setSmall(false)}
           accessory={<div className="d-now"><Art i={4} size={30} /><b onClick={() => setSheet(true)}>{ALBUMS[4].title}<small>{ALBUMS[4].artist}</small></b><ToolbarButton aria-label={play ? 'Pause' : 'Play'} icon={play ? <L.Pause fill="currentColor" /> : <L.Play fill="currentColor" />} onClick={() => setPlay(!play)} /></div>}
-          items={[{value: 'home', label: 'Home', icon: <L.House />, selectedIcon: <L.House fill="currentColor" />}, {value: 'new', label: 'New', icon: <L.LayoutGrid />, selectedIcon: <L.LayoutGrid fill="currentColor" />, badge: 2}, {value: 'radio', label: 'Radio', icon: <L.Radio />}, {value: 'library', label: 'Library', icon: <L.LibraryBig />}, {value: 'search', label: 'Search', icon: <L.Search />, badge: undefined}]} />}>
+          items={[{value: 'home', label: 'Home', icon: S.home}, {value: 'new', label: 'New', icon: S.grid}, {value: 'radio', label: 'Radio', icon: S.radio}, {value: 'library', label: 'Library', icon: S.library}, {value: 'search', label: 'Search', icon: S.search, badge: undefined}]} />}>
         <LargeTitle>Listen Now</LargeTitle>
         <div className="d-albums">{ALBUMS.map((a) => <button key={a.title} onClick={() => setSheet(true)}><span style={{background: a.art}} /><b>{a.title}</b><small>{a.artist}</small></button>)}</div>
         <List style={{background: 'none'}}><ListSection header="Recent">{ALBUMS.slice(0, 5).map((a, i) => <ListRow key={a.title} icon={<Art i={i} size={30} />} title={a.title} subtitle={a.artist} onSelect={() => setSheet(true)}
@@ -62,7 +63,7 @@ function MusicPhone({scheme}: {scheme: Scheme}) {
 function LockPhone({scheme}: {scheme: Scheme}) {
   const [cc, setCc] = useState(false);
   return (
-    <Screen scheme={scheme} statusColor="#fff" style={{background: walls.boat.replace('center', '4% 50%')}}>
+    <Screen scheme={scheme} statusColor="#fff" style={{background: ALBUMS[4].art.replace('center', '22% 50%')}}>
       {cc ? (
         <div className="d-cc"><ControlCenter>
           <ControlModule className="d-conn"><ControlTile label="Aeroplane Mode" icon={<L.Plane />} color="var(--lg-orange)" /><ControlTile label="Wi-Fi" icon={<L.Wifi />} defaultOn /><ControlTile label="Bluetooth" icon={<L.Bluetooth />} defaultOn /><ControlTile label="Cellular" icon={<L.Signal />} defaultOn color="var(--lg-green)" /></ControlModule>
@@ -135,7 +136,7 @@ function Catalogue() {
       <Card name="Toggle"><div className="d-row"><Toggle defaultChecked aria-label="On" /><Toggle aria-label="Off" /><Toggle defaultChecked tint="var(--lg-orange)" aria-label="Tinted" /><Toggle disabled aria-label="Disabled" /></div></Card>
       <Card name="Slider"><div className="d-col d-fill"><Slider defaultValue={60} aria-label="Value" /><Slider defaultValue={50} step={25} ticks={5} aria-label="Stepped" /><Slider defaultValue={20} min={-50} max={50} origin={0} aria-label="Balance" minLabel="L" maxLabel="R" /></div></Card>
       <Card name="SegmentedControl"><div className="d-col d-fill"><SegmentedControl options={['Day', 'Week', 'Month']} defaultValue="Week" /><SegmentedControl size="large" options={[{value: 'g', icon: <L.LayoutGrid size={18} />, label: 'Grid'}, {value: 'l', icon: <L.List size={18} />, label: 'List'}]} /></div></Card>
-      <Card name="TabBar" wall={walls.boat} wide><TabBar style={{width: 402, padding: 0}} items={[{value: 'a', label: 'Home', icon: <L.House fill="currentColor" />}, {value: 'b', label: 'Browse', icon: <L.Compass />}, {value: 'c', label: 'Inbox', icon: <L.Inbox />, badge: 4}, {value: 'd', label: 'Profile', icon: <L.CircleUser />}, {value: 's', label: 'Search', icon: <L.Search />, prominent: true}]} /></Card>
+      <Card name="TabBar" wall={walls.boat} wide><TabBar style={{width: 402, padding: 0}} items={[{value: 'a', label: 'Home', icon: S.home}, {value: 'b', label: 'Browse', icon: S.compass}, {value: 'c', label: 'Inbox', icon: S.tray, badge: 4}, {value: 'd', label: 'Profile', icon: S.person}, {value: 's', label: 'Search', icon: S.search, prominent: true}]} /></Card>
       <Card name="Stepper, Checkbox, RadioGroup"><div className="d-row"><Stepper aria-label="Quantity" min={0} /><Checkbox defaultChecked>Remember</Checkbox><Checkbox indeterminate>Some</Checkbox><RadioGroup options={[{value: 'a', label: 'Standard'}, {value: 'b', label: 'Express'}]} /></div></Card>
       <Card name="TextField, SecureField, TextArea"><div className="d-col d-fill"><TextField label="Email" placeholder="name@example.com" clearable /><SecureField label="Password" defaultValue="hunter22" /><TextField defaultValue="12a" error="Enter a number" aria-label="Amount" /><TextArea aria-label="Notes" placeholder="Notes" rows={2} /></div></Card>
       <Card name="SearchField, TokenField, ComboBox"><div className="d-col d-fill"><SearchField onDictate={() => {}} onCancel={() => {}} /><SearchField glass={false} /><TokenField defaultValue={['Ada', 'Noor']} label="To:" /><ComboBox aria-label="City" placeholder="City" options={['Lisbon', 'Kyoto', 'Oslo', 'Montréal']} /></div></Card>
@@ -177,23 +178,34 @@ function Everything() {
   );
 }
 
-interface Entry {id: string; title: string; icon: ReactNode; colour: string; card?: string; wall?: string}
+interface Entry {id: string; title: string; icon: ReactNode; colour: string; card?: string; wall?: string; album?: [index: number, colour: string]}
+/** An album page to scroll behind the glass: crisp type, strong colour and hard edges are what bring refraction out. */
+function Album({index, colour}: {index: number; colour: string}) {
+  const a = ALBUMS[index], tracks = [...ALBUMS.slice(index + 1), ...ALBUMS.slice(0, index + 1)];
+  return (
+    <div className="d-album" style={{background: colour}}>
+      <div className="d-cover" style={{background: a.art}} />
+      <h3>{a.title}</h3><p>{a.artist}</p>
+      <div className="d-tracks">{[...tracks, ...tracks, ...tracks].map((t, i) => <div key={i}><span style={{background: t.art}} /><div><b>{t.title}</b><small>{t.artist}</small></div><i>•••</i></div>)}</div>
+    </div>
+  );
+}
 const GALLERY: {title: string; items: Entry[]}[] = [
   {title: 'In use', items: [
     {id: 'music', title: 'Music', icon: <L.Music />, colour: 'var(--lg-pink)'}, {id: 'lock-screen', title: 'Lock Screen', icon: <L.LockKeyhole />, colour: 'var(--lg-indigo)'}, {id: 'mac', title: 'Mac Desktop', icon: <L.Laptop />, colour: 'var(--lg-blue)'}]},
   {title: 'Glass', items: [
-    {id: 'siri', title: 'Siri', icon: <L.Sparkles />, colour: 'var(--lg-purple)', wall: walls.water},
-    {id: 'glass', title: 'Glass', icon: <L.Droplet />, colour: 'var(--lg-blue)', card: 'Glass', wall: walls.water}, {id: 'merging', title: 'Glass Container', icon: <L.Droplets />, colour: 'var(--lg-blue)', card: 'GlassContainer', wall: walls.cliff}]},
+    {id: 'siri', title: 'Siri', icon: <L.Sparkles />, colour: 'var(--lg-purple)', album: [6, '#1d6f8f']},
+    {id: 'glass', title: 'Glass', icon: <L.Droplet />, colour: 'var(--lg-blue)', card: 'Glass', album: [3, '#b53416']}, {id: 'merging', title: 'Glass Container', icon: <L.Droplets />, colour: 'var(--lg-blue)', card: 'GlassContainer', album: [5, '#6b37c4']}]},
   {title: 'Controls', items: [
-    {id: 'button', title: 'Button', icon: <L.RectangleHorizontal />, colour: 'var(--lg-blue)', card: 'Button', wall: walls.trees}, {id: 'plain-button', title: 'Standard Button', icon: <L.SquareMousePointer />, colour: 'var(--lg-blue)', card: 'Standard buttons'},
+    {id: 'button', title: 'Button', icon: <L.RectangleHorizontal />, colour: 'var(--lg-blue)', card: 'Button', album: [1, '#b53416']}, {id: 'plain-button', title: 'Standard Button', icon: <L.SquareMousePointer />, colour: 'var(--lg-blue)', card: 'Standard buttons'},
     {id: 'switch', title: 'Switch', icon: <L.ToggleRight />, colour: 'var(--lg-green)', card: 'Toggle'}, {id: 'slider', title: 'Slider', icon: <L.SlidersHorizontal />, colour: 'var(--lg-blue)', card: 'Slider'},
     {id: 'segmented', title: 'Segmented Control', icon: <L.Columns3 />, colour: 'var(--lg-blue)', card: 'SegmentedControl'}, {id: 'stepper', title: 'Stepper & Checkbox', icon: <L.Diff />, colour: 'var(--lg-blue)', card: 'Stepper, Checkbox, RadioGroup'},
     {id: 'fields', title: 'Text Field', icon: <L.TextCursorInput />, colour: 'var(--lg-orange)', card: 'TextField, SecureField, TextArea'}, {id: 'search', title: 'Search & Tokens', icon: <L.Search />, colour: 'var(--lg-orange)', card: 'SearchField, TokenField, ComboBox'},
     {id: 'keyboard', title: 'Keyboard', icon: <L.Keyboard />, colour: 'var(--lg-orange)', card: 'Keyboard', wall: walls.cliff}]},
   {title: 'Bars & menus', items: [
-    {id: 'tab-bar', title: 'Tab Bar', icon: <L.PanelBottom />, colour: 'var(--lg-indigo)', card: 'TabBar', wall: walls.cliff}, {id: 'toolbar', title: 'Toolbar', icon: <L.PanelTop />, colour: 'var(--lg-indigo)', card: 'ButtonGroup and Toolbar', wall: walls.water},
-    {id: 'menu', title: 'Menu', icon: <L.Ellipsis />, colour: 'var(--lg-indigo)', card: 'Menu, PopUpButton, ContextMenu', wall: walls.trees}, {id: 'popover', title: 'Popover & Tooltip', icon: <L.MessageSquare />, colour: 'var(--lg-indigo)', card: 'Popover, Tooltip, EditMenu', wall: walls.cliff},
-    {id: 'alert', title: 'Alert & Sheet', icon: <L.TriangleAlert />, colour: 'var(--lg-red)', card: 'Alerts, sheets, banners', wall: walls.water}]},
+    {id: 'tab-bar', title: 'Tab Bar', icon: <L.PanelBottom />, colour: 'var(--lg-indigo)', card: 'TabBar', album: [2, '#b53416']}, {id: 'toolbar', title: 'Toolbar', icon: <L.PanelTop />, colour: 'var(--lg-indigo)', card: 'ButtonGroup and Toolbar', album: [7, '#6b37c4']},
+    {id: 'menu', title: 'Menu', icon: <L.Ellipsis />, colour: 'var(--lg-indigo)', card: 'Menu, PopUpButton, ContextMenu', album: [4, '#24517f']}, {id: 'popover', title: 'Popover & Tooltip', icon: <L.MessageSquare />, colour: 'var(--lg-indigo)', card: 'Popover, Tooltip, EditMenu', album: [0, '#1f7a5c']},
+    {id: 'alert', title: 'Alert & Sheet', icon: <L.TriangleAlert />, colour: 'var(--lg-red)', card: 'Alerts, sheets, banners', album: [5, '#b53416']}]},
   {title: 'Pickers', items: [
     {id: 'calendar', title: 'Calendar', icon: <L.Calendar />, colour: 'var(--lg-red)', card: 'Calendar'}, {id: 'date', title: 'Date & Time', icon: <L.Clock />, colour: 'var(--lg-red)', card: 'DatePicker, TimePicker'}, {id: 'colour', title: 'Colour', icon: <L.Palette />, colour: 'var(--lg-pink)', card: 'ColorPicker, ColorWell'}]},
   {title: 'Content', items: [
@@ -205,9 +217,10 @@ const ENTRIES = GALLERY.flatMap((g) => g.items);
 
 function Page({entry, scheme, onBack, siri, setSiri}: {entry: Entry; scheme: Scheme; onBack?: () => void; siri: boolean; setSiri: (on: boolean) => void}) {
   const back = onBack && <Button size="large" className="d-back" aria-label="Back" icon={<L.ChevronLeft />} onClick={onBack} />;
+  const behind = entry.album && <><Album index={entry.album[0] % ALBUMS.length} colour={entry.album[1]} /><div className="d-fade" style={{background: `linear-gradient(${entry.album[1]} 45%, ${entry.album[1]}00)`}} /></>;
   if (entry.id === 'siri') return (
-    <div className="d-screen" data-wall="" style={{background: entry.wall}}>
-      <div className="d-stage"><Glass radius={26} className="d-siri">
+    <div className="d-screen" data-wall="" data-album="">
+      {behind}<div className="d-stage"><Glass radius={26} className="d-siri">
         <p>Plays Siri’s arrival over the whole app. The glow stays while you browse the other screens.</p>
         <div><Button size="large" variant="prominent" onClick={() => { setSiri(false); requestAnimationFrame(() => setSiri(true)); }}>Activate Siri</Button><Button size="large" variant="bordered" disabled={!siri} onClick={() => setSiri(false)}>Dismiss</Button></div>
       </Glass></div>
@@ -217,8 +230,8 @@ function Page({entry, scheme, onBack, siri, setSiri}: {entry: Entry; scheme: Sch
   if (entry.id === 'music') return <Full.Provider value><MusicPhone scheme={scheme} />{back}</Full.Provider>;
   if (entry.id === 'lock-screen') return <Full.Provider value><LockPhone scheme="dark" />{back}</Full.Provider>;
   return (
-    <div className="d-screen" data-wall={entry.wall ? '' : undefined} style={{background: entry.wall}}>
-      <div className="d-stage" data-mac={entry.id === 'mac' || undefined}>{entry.id === 'mac' ? <Mac scheme={scheme} /> : <Only.Provider value={entry.card!}><Catalogue /></Only.Provider>}</div>
+    <div className="d-screen" data-wall={entry.wall || behind ? '' : undefined} data-album={behind ? '' : undefined} style={{background: entry.wall}}>
+      {behind}<div className="d-stage" data-mac={entry.id === 'mac' || undefined}>{entry.id === 'mac' ? <Mac scheme={scheme} /> : <Only.Provider value={entry.card!}><Catalogue /></Only.Provider>}</div>
       <header className="d-bar">{back}<h2>{entry.title}</h2></header>
     </div>
   );
