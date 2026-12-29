@@ -26,7 +26,7 @@ attachGlass(layer, {radius: 'capsule', optics: opticsAt(0)}); // an empty, absol
 
 ## How it renders
 
-There is no `backdrop-filter` and no SVG filter. A picture of the page is handed to the GPU, and for every piece of glass, in paint order, a shader refracts what is behind it, scatters it, remaps its tone and adds the rim. Glass on top of glass sees the glass below it. An idle page does no GPU work.
+There is no `backdrop-filter` and no SVG filter. A picture of the page is handed to the GPU, and for every piece of glass, in paint order, a shader refracts what is behind it, scatters it, remaps its tone and adds the rim. Glass on top of glass sees the glass below it. While things move, only glass that changed or has something changing near it is drawn again. An idle page does no GPU work.
 
 | Browser | How the page reaches the shader |
 | --- | --- |
@@ -57,7 +57,7 @@ Not exact, or not verified:
 
 ## Components
 
-**Glass** Glass, GlassContainer, Material · **Buttons** Button, ButtonGroup, Toolbar · **Controls** Toggle, Slider, SegmentedControl, Stepper, Checkbox, RadioGroup · **Fields** TextField, SecureField, TextArea, SearchField, TokenField, ComboBox · **Menus** Menu, ContextMenu, PopUpButton, EditMenu, Popover, Tooltip · **Dialogs** alerts, action sheets, Sheet, banners · **Navigation** ScrollView, TabBar, Sidebar, PageView, PageControl · **Lists** List, ListRow, DisclosureGroup, Table · **Pickers** Calendar, DatePicker, TimePicker, ColorPicker · **Status** progress, gauges, rating, badges · **System** Keyboard, Notification, LiveActivity, Dynamic Island, Control Centre, widgets, app icons · **Siri** Siri, SearchOrAsk · **macOS** Window, MenuBar, Dock, Spotlight
+**Glass** Glass, GlassContainer, Material · **Buttons** Button, ButtonGroup, Toolbar · **Controls** Toggle, Slider, SegmentedControl, Stepper, Checkbox, RadioGroup · **Fields** TextField, SecureField, TextArea, SearchField, TokenField, ComboBox · **Menus** Menu, ContextMenu, PopUpButton, EditMenu, Popover, Tooltip · **Dialogs** alerts, action sheets, Sheet, banners · **Navigation** ScrollView, TabBar, Sidebar, PageView, PageControl · **Lists** List, ListRow, DisclosureGroup, Table · **Pickers** Calendar, DatePicker, TimePicker, ColorPicker · **Status** progress, gauges, rating, badges · **System** Keyboard, Notification, LiveActivity, Dynamic Island, Control Centre, widgets, app icons · **Siri** Siri, SearchOrAsk · **macOS** Window, MenuBar, Dock, Spotlight, MacControlCenter
 
 `npm run dev` opens a gallery app with a screen for each. Add `?everything` to see them all on one page.
 
@@ -69,6 +69,24 @@ Not exact, or not verified:
 ```
 
 `Siri` is the orb: it drips out of the top edge as liquid, black above and clear glass below, with a wave of light that follows `level` (0 to 1). `SearchOrAsk` is what Command Space opens on the Mac. It completes and lists what `search` returns, and offers everything else to Siri. Once there are `messages` it becomes a conversation. Browsers never see Command Space on a Mac, so open it with a shortcut of your own. Both bring the look only: hearing and answering are yours to supply.
+
+### Tab bars
+
+```tsx
+<TabBar items={tabs} search={{placeholder: 'Artists, songs, lyrics'}} />   // the prominent tab opens into a field
+<TabBar items={tabs} accessory={<NowPlaying />} minimized={scrolled} />
+<TabBar items={tabs} layout="top" onSidebar={showSidebar} />                // iPad
+```
+
+`layout` is `bottom`, `compact` (landscape) or `top` (iPad), `show` is `both`, `icons` or `labels`. `fill`, `clear`, `tint` and `prominentTint` change the rest. The iPad and compact sizes come from the guidelines and by eye, not from measurements.
+
+### Mac Control Center
+
+```tsx
+<MacControlCenter open={open} onOpenChange={setOpen} values={values} onValuesChange={setValues} playing={{title, artist, artwork}} />
+```
+
+Works without any setup, or with your own `controls`, `layout` and `values`. Positions, sizes and the tone of the glass were measured in the picture of the macOS 27 panel in Apple's user guide. Edit Controls follows screenshots of macOS 26. What the detail views look like, how the slider knob appears under the pointer, and the motion are assumptions, as no picture of them on macOS 27 was available.
 
 ## Development
 

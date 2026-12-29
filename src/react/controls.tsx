@@ -10,9 +10,11 @@ type Base = Omit<HTMLAttributes<HTMLElement>, 'onChange' | 'defaultValue' | 'def
 export interface ToggleProps extends Base {
   checked?: boolean; defaultChecked?: boolean; onChange?: (checked: boolean) => void;
   disabled?: boolean; name?: string; tint?: string;
+  /** The two smaller ones are for dense Mac forms. */
+  size?: 'mini' | 'small' | 'regular';
 }
 /** The switch. Its knob becomes a lens while held and can be dragged across. */
-export function Toggle({checked, defaultChecked = false, onChange, disabled, name, tint, className, style, ...rest}: ToggleProps) {
+export function Toggle({checked, defaultChecked = false, onChange, disabled, name, tint, size, className, style, ...rest}: ToggleProps) {
   const [on, set] = useControlled(checked, defaultChecked, onChange);
   const [held, setHeld] = useState(false);
   const landAfter = useRef(0);
@@ -45,7 +47,7 @@ export function Toggle({checked, defaultChecked = false, onChange, disabled, nam
     e.preventDefault();
   };
   return (
-    <button {...rest} ref={root} type="button" role="switch" aria-checked={on} disabled={disabled} data-on={preview ?? on} data-held={held || undefined}
+    <button {...rest} ref={root} type="button" role="switch" aria-checked={on} disabled={disabled} data-on={preview ?? on} data-held={held || undefined} data-size={size}
       className={cx('lg-toggle', className)} style={{...style, ...(tint && ({'--lg-toggle-tint': tint} as object))}}
       onClick={(e) => { if (e.detail === 0) set(!on); }}
       onPointerDown={(e) => {
@@ -75,12 +77,14 @@ export interface SliderProps extends Base {
   min?: number; max?: number; step?: number;
   /** Tick marks: a count, evenly spread. */
   ticks?: number;
+  /** `auto` shows the knob only while the pointer is on the slider, on a thinner track, as macOS 27 does in Control Center. */
+  knob?: 'always' | 'auto';
   /** Value the fill grows from. Defaults to `min`. */
   origin?: number;
   minLabel?: ReactNode; maxLabel?: ReactNode;
   tint?: string; track?: string; disabled?: boolean; name?: string;
 }
-export function Slider({value, defaultValue, onChange, onCommit, min = 0, max = 100, step = 1, ticks, origin, minLabel, maxLabel, tint, track, disabled, name, className, style, ...rest}: SliderProps) {
+export function Slider({value, defaultValue, onChange, onCommit, min = 0, max = 100, step = 1, ticks, origin, knob, minLabel, maxLabel, tint, track, disabled, name, className, style, ...rest}: SliderProps) {
   const [v, set] = useControlled(value, defaultValue ?? min, onChange);
   const [held, setHeld] = useState(false);
   const rail = useRef<HTMLDivElement>(null);
@@ -92,7 +96,7 @@ export function Slider({value, defaultValue, onChange, onCommit, min = 0, max = 
   };
   const put = (n: number) => { const s = snap(n); if (s !== latest.current) { latest.current = s; set(s); } };
   latest.current = v;
-  const span = () => { const r = rail.current!; return (r.getBoundingClientRect().width || 1) * (1 - 38 / r.offsetWidth); };
+  const span = () => { const r = rail.current!; return (r.getBoundingClientRect().width || 1) * (1 - (knob === 'auto' ? 0 : 38) / r.offsetWidth); };
   const from = pos(origin ?? min), to = pos(v);
   const done = () => { if (drag.current) { drag.current = null; setHeld(false); onCommit?.(latest.current); } };
   const onKeyDown = (e: KeyboardEvent) => {
@@ -103,7 +107,7 @@ export function Slider({value, defaultValue, onChange, onCommit, min = 0, max = 
     e.preventDefault(); put(n); onCommit?.(latest.current);
   };
   return (
-    <div className={cx('lg-slider', className)} data-disabled={disabled || undefined}
+    <div className={cx('lg-slider', className)} data-knob={knob} data-disabled={disabled || undefined}
       style={{...style, '--lg-p': to, '--lg-from': Math.min(from, to), '--lg-to': Math.max(from, to), ...(tint && {'--lg-control-tint': tint}), ...(track && {'--lg-track': track})} as React.CSSProperties}>
       {minLabel && <span className="lg-slider-label">{minLabel}</span>}
       <div {...rest} ref={rail} className="lg-slider-rail" role="slider" tabIndex={disabled ? -1 : 0} aria-valuemin={min} aria-valuemax={max} aria-valuenow={v}
@@ -136,11 +140,13 @@ export interface SegmentedOption<T extends string = string> {value: T; label?: R
 export interface SegmentedControlProps<T extends string = string> extends Base {
   options: (SegmentedOption<T> | T)[];
   value?: T; defaultValue?: T; onChange?: (value: T) => void;
-  size?: 'small' | 'large';
+  size?: 'mini' | 'small' | 'large';
+  /** Fills the selected segment with this colour. */
+  tint?: string;
   /** Draw the track as glass, for use over content. */
   glass?: boolean;
 }
-export function SegmentedControl<T extends string = string>({options, value, defaultValue, onChange, size = 'small', glass, className, ...rest}: SegmentedControlProps<T>) {
+export function SegmentedControl<T extends string = string>({options, value, defaultValue, onChange, size = 'small', glass, tint, className, style, ...rest}: SegmentedControlProps<T>) {
   const opts = options.map((o) => (typeof o === 'string' ? {value: o, label: o} : o) as SegmentedOption<T>);
   const [v, set] = useControlled(value, defaultValue ?? opts[0]?.value, onChange);
   const index = Math.max(0, opts.findIndex((o) => o.value === v));
@@ -158,13 +164,13 @@ export function SegmentedControl<T extends string = string>({options, value, def
       <span className="lg-lens"><Material variant="track-lens" /></span>
     </div>
   );
-  const props = {...rest, role: 'radiogroup', 'data-size': size, 'data-held': lens.held || undefined, className: cx('lg-segmented', glass && 'lg-segmented-glass', className)};
+  const props = {...rest, role: 'radiogroup', 'data-size': size, 'data-held': lens.held || undefined, 'data-tint': tint ? '' : undefined, style: {...style, ...(tint && {'--lg-pill': tint})} as React.CSSProperties, className: cx('lg-segmented', glass && 'lg-segmented-glass', className)};
   return glass ? <Glass {...props}>{body}</Glass> : <div {...props}>{body}</div>;
 }
 
-export interface StepperProps extends Base {value?: number; defaultValue?: number; onChange?: (v: number) => void; min?: number; max?: number; step?: number; disabled?: boolean}
+export interface StepperProps extends Base {value?: number; defaultValue?: number; onChange?: (v: number) => void; min?: number; max?: number; step?: number; disabled?: boolean; /** Glass, with the value between the two sides. */ glass?: boolean}
 /** Holding a side repeats, speeding up as it goes. */
-export function Stepper({value, defaultValue = 0, onChange, min = -Infinity, max = Infinity, step = 1, disabled, className, ...rest}: StepperProps) {
+export function Stepper({value, defaultValue = 0, onChange, min = -Infinity, max = Infinity, step = 1, disabled, glass, className, ...rest}: StepperProps) {
   const [v, set] = useControlled(value, defaultValue, onChange);
   const now = useRef(v), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   now.current = v;
@@ -185,11 +191,12 @@ export function Stepper({value, defaultValue = 0, onChange, min = -Infinity, max
     onPointerUp: stop, onPointerLeave: stop, onPointerCancel: stop,
     onClick: (e: React.MouseEvent) => { if (e.detail === 0) bump(d); },
   });
+  const Box = glass ? Glass : 'div';
   return (
-    <div {...rest} role="group" className={cx('lg-stepper', className)}>
-      <button type="button" aria-label="Decrement" disabled={disabled || v <= min} {...hold(-step)}><Icons.minus /></button><i />
+    <Box {...rest} role="group" className={cx('lg-stepper', glass && 'lg-stepper-glass', className)}>
+      <button type="button" aria-label="Decrement" disabled={disabled || v <= min} {...hold(-step)}><Icons.minus /></button>{glass ? <output>{v}</output> : <i />}
       <button type="button" aria-label="Increment" disabled={disabled || v >= max} {...hold(step)}><Icons.plus /></button>
-    </div>
+    </Box>
   );
 }
 

@@ -1,5 +1,6 @@
 import {useId, useRef, useState, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref, type TextareaHTMLAttributes} from 'react';
 import {cx, rectOf, useControlled, usePlacement, Overlay, type Anchor} from './context';
+import {SegmentedControl} from './controls';
 import {Glass, Material} from './glass';
 import {Icons} from './icons';
 
@@ -46,8 +47,10 @@ export interface SearchFieldProps extends InputBase {
   onCancel?: () => void;
   /** `false` puts the field on a plain fill, for use inside content. */
   glass?: boolean;
+  /** Narrows the search. Shown under the field while it is in use. */
+  scopes?: string[]; scope?: string; onScopeChange?: (scope: string) => void;
 }
-export function SearchField({value, defaultValue = '', onChange, onSearch, onDictate, onCancel, glass = true, placeholder = 'Search', className, ...rest}: SearchFieldProps) {
+export function SearchField({value, defaultValue = '', onChange, onSearch, onDictate, onCancel, glass = true, scopes, scope, onScopeChange, placeholder = 'Search', className, ...rest}: SearchFieldProps) {
   const [v, set] = useControlled(value, defaultValue, onChange);
   const [focus, setFocus] = useState(false);
   const body = (
@@ -60,7 +63,7 @@ export function SearchField({value, defaultValue = '', onChange, onSearch, onDic
         : onDictate && <button type="button" className="lg-field-button" aria-label="Dictate" onClick={onDictate}><Icons.mic /></button>}
     </>
   );
-  return (
+  const row = (
     <div className={cx('lg-search-row', className)}>
       {glass ? <Glass className="lg-search">{body}</Glass> : <div className="lg-search lg-search-plain">{body}</div>}
       {onCancel && (focus || v) && (
@@ -69,6 +72,7 @@ export function SearchField({value, defaultValue = '', onChange, onSearch, onDic
       )}
     </div>
   );
+  return scopes ? <div className="lg-search-scoped" onPointerDown={(e) => { if (!(e.target as Element).closest('input')) e.preventDefault(); }}>{row}{(focus || v) && <SegmentedControl options={scopes} value={scope} onChange={onScopeChange} aria-label="Scope" />}</div> : row;
 }
 
 export interface TokenFieldProps {value?: string[]; defaultValue?: string[]; onChange?: (v: string[]) => void; placeholder?: string; label?: ReactNode; className?: string}

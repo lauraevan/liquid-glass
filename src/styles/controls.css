@@ -163,3 +163,12 @@
 [data-platform='macos'] .lg-combo { padding-right: 3px; } [data-platform='macos'] .lg-combo-arrow { width: 18px; height: 18px; font-size: 10px; background: var(--lg-accent); color: #fff; border-radius: 5px; }
 [data-platform='macos'] .lg-popup { height: 24px; padding: 0 9px 0 12px; color: inherit; } [data-platform='macos'] .lg-popup[data-variant='inline'] { padding: 0; height: auto; } [data-platform='macos'] .lg-popup svg { font-size: 11px; }
 [data-platform='macos'] .lg-badge { font-size: 10px; min-width: 15px; height: 15px; line-height: 15px; padding: 0 4px; }
+
+/* Variants */
+.lg-toggle[data-size='small'] { width: 44px; height: 20px; } .lg-toggle[data-size='mini'] { width: 34px; height: 16px; } .lg-root .lg-toggle[data-size='small'] .lg-knob { width: 25px; height: 16px; } .lg-root .lg-toggle[data-size='mini'] .lg-knob { width: 19px; height: 12px; } .lg-toggle[data-size] .lg-knob .lg-knob-lens { inset: -5px -7px; }
+.lg-slider[data-knob='auto'] .lg-slider-track { inset: 12px 0; } .lg-slider[data-knob='auto'] .lg-slider-track i { left: calc(var(--lg-from) * 100%); right: calc((1 - var(--lg-to)) * 100%); } .lg-slider[data-knob='auto'] .lg-knob { left: clamp(0px, calc(var(--lg-p) * 100% - 19px), calc(100% - 38px)); } .lg-slider[data-knob='auto'] .lg-knob-face { transition: transform .2s, opacity .15s; }
+.lg-slider[data-knob='auto'] .lg-slider-rail:not([data-held], :hover, :focus-visible) .lg-knob-face { opacity: 0; transform: scale(.4); }
+.lg-segmented[data-size='mini'] { font-size: 12px; } .lg-segmented[data-size='mini'] button { height: 22px; } .lg-segmented[data-tint] :is(button[aria-checked='true'], button[data-active]) { color: #fff; }
+.lg-stepper.lg-stepper-glass { overflow: visible; width: auto; height: 44px; background: none; display: inline-flex; align-items: center; } .lg-stepper-glass button { width: 44px; height: 44px; } .lg-stepper-glass output { min-width: 26px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lg-button[data-shape='rounded'] { border-radius: 12px; } .lg-button[data-shape='rounded'][data-size='large'] { border-radius: 16px; } .lg-button[data-loading] .lg-button-label { opacity: 0; } .lg-button[data-loading] > .lg-spinner { position: absolute; inset: 0; margin: auto; } .lg-button[data-loading] { position: relative; }
+.lg-search-scoped { display: grid; gap: 10px; width: 100%; } .lg-search-scoped > .lg-segmented { animation: lg-pop .3s var(--lg-ease); }

@@ -6,8 +6,8 @@ import {
   ContextMenu, ControlCenter, ControlModule, ControlSlider, ControlTile, DatePicker, Desktop, DisclosureGroup, Dock, DynamicIsland, EditMenu, EmptyState, FaceID, Gauge, Glass,
   GlassContainer, GroupBox, HUD, Icons, Inspector, Keyboard, LargeTitle, LevelIndicator, LiquidGlassProvider, List, ListRow, ListSection, LiveActivity, LockClock, Menu, MenuBar, NavigationBar,
   Notification, OutlineView, PageView, PasskeySheet, PathControl, PermissionAlert, PhoneFrame, Popover, PopUpButton, ProgressBar, RadioGroup, RatingIndicator, ReviewPrompt, ScrollView,
-  SearchField, SearchOrAsk, SecureField, SegmentedControl, Sheet, Sidebar, Siri, Slider, Spinner, Stepper, TabBar, Table, Text, TextArea, TextField, TimePicker, Toggle, TokenField, Toolbar,
-  ToolbarButton, Tooltip, Widget, Window, type MenuEntry, type PhoneFrameProps, type Scheme, type SearchResult, type SiriMessage,
+  MacControlCenter, MAC_CONTROL_VALUES, MAC_CONTROLS, SearchField, SearchOrAsk, SecureField, SegmentedControl, Sheet, Sidebar, Siri, Slider, Spinner, Stepper, TabBar, Table, Text, TextArea, TextField, TimePicker, Toggle, TokenField, Toolbar,
+  ToolbarButton, Tooltip, Widget, Window, type MacControlValues, type MenuEntry, type PhoneFrameProps, type Scheme, type SearchResult, type SiriMessage,
 } from '../src';
 import {supportsRefraction} from '../src/core';
 import {ALBUMS, walls} from './art';
@@ -80,7 +80,11 @@ function LockPhone({scheme}: {scheme: Scheme}) {
 }
 
 const FILES = [{name: 'Field notes', kind: 'Document', size: 24, date: '12 Sep'}, {name: 'Harbour', kind: 'Image', size: 4100, date: '9 Sep'}, {name: 'Budget', kind: 'Spreadsheet', size: 310, date: '2 Sep'}, {name: 'Interview', kind: 'Audio', size: 18200, date: '28 Aug'}, {name: 'Roadmap', kind: 'Slides', size: 960, date: '20 Aug'}];
-function Mac({scheme}: {scheme: Scheme}) {
+function Mac({scheme: given, controls = false}: {scheme: Scheme; controls?: boolean}) {
+  const [cc, setCc] = useState(false), [vals, setVals] = useState<MacControlValues>({...MAC_CONTROL_VALUES, dark: given === 'dark'}), [pins, setPins] = useState<string[]>([]), [track, setTrack] = useState(4), [play, setPlay] = useState(false);
+  const scheme: Scheme = vals.dark ? 'dark' : 'light';
+  useEffect(() => setVals((v) => ({...v, dark: given === 'dark'})), [given]);
+  useEffect(() => { if (controls) { const stage = document.body.querySelector('.d-stage[data-mac]'); if (stage) stage.scrollLeft = 1e4; const t = setTimeout(() => setCc(true), 500); return () => clearTimeout(t); } }, [controls]);
   const [sel, setSel] = useState('Harbour'), [insp, setInsp] = useState(false), [siri, setSiri] = useState<Asking>({}), [side, setSide] = useState(true), [about, setAbout] = useState(false), [front, setFront] = useState(0), [hud, setHud] = useState(false), [view, setView] = useState('List');
   const f = FILES.find((x) => x.name === sel)!;
   const volume = () => { setHud(true); setTimeout(() => setHud(false), 1600); };
@@ -90,9 +94,9 @@ function Mac({scheme}: {scheme: Scheme}) {
         {label: 'Files', bold: true, items: [{label: 'About Files'}, {label: 'Settings…', shortcut: '⌘,'}]},
         {label: 'File', items: [{label: 'New Window', icon: <L.SquarePlus />, shortcut: '⌘N'}, {label: 'New Folder', shortcut: '⇧⌘N'}, {label: 'Open With', items: [{label: 'Preview'}, {label: 'Photos'}, '-', {label: 'Other…'}]}, '-', {label: 'Print…', icon: <L.Printer />, shortcut: '⌘P', disabled: true}]},
         {label: 'View', items: [{label: 'as Icons', checked: false, shortcut: '⌘1'}, {label: 'as List', checked: true, shortcut: '⌘2'}, '-', {label: 'Show Inspector', checked: insp, onSelect: () => setInsp(!insp)}]}]}
-        status={<><button aria-label="Volume" onClick={volume}><L.Volume2 /></button><L.Wifi /><L.BatteryFull /><button aria-label="Siri" onClick={() => setSiri({ask: true})}><Icons.siri /></button><span>Mon 14 Sep 9:41</span></>} />}
+        status={<>{pins.map((id) => { const c = MAC_CONTROLS.find((x) => x.id === id)!; return <button key={id} aria-label={c.label} title={c.label} onClick={() => setPins(pins.filter((p) => p !== id))}>{c.icon}</button>; })}<button aria-label="Volume" onClick={volume}><L.Volume2 /></button><Icons.wifi /><L.BatteryFull /><button className="d-ccbutton" aria-label="Control Center" aria-expanded={cc} onClick={() => setCc(!cc)}><Icons.controls /></button><button aria-label="Siri" onClick={() => setSiri({ask: true})}><Icons.siri /></button><span>Mon 14 Sep 9:41</span></>} />}
       dock={<Dock items={[...TILES.slice(0, 6).map(([n], i) => ({name: n, icon: icon(n), running: i < 2})), '-', {name: 'Settings', icon: icon('Settings')}]} />}>
-      <Window title="Settings" active={front === 1} onPointerDown={() => setFront(1)} width={430} height={400} style={{position: 'absolute', right: 40, top: 70, zIndex: front === 1 ? 2 : 1}}>
+      {!controls && <><Window title="Settings" active={front === 1} onPointerDown={() => setFront(1)} width={430} height={400} style={{position: 'absolute', right: 40, top: 70, zIndex: front === 1 ? 2 : 1}}>
         <div className="d-form"><GroupBox title="Appearance"><div className="d-line"><span>Accent colour</span><ColorWell /></div><div className="d-line"><span>Show scroll bars</span><PopUpButton options={[{value: 'a', label: 'Automatically'}, {value: 'b', label: 'When scrolling'}, {value: 'c', label: 'Always'}]} /></div><div className="d-line"><span>Tint windows</span><Toggle defaultChecked aria-label="Tint windows" /></div></GroupBox>
           <GroupBox title="Click in the scroll bar to"><RadioGroup options={[{value: 'a', label: 'Jump to the next page'}, {value: 'b', label: 'Jump to the spot that’s clicked'}]} /></GroupBox><Checkbox defaultChecked>Close windows when quitting an app</Checkbox><div className="d-line"><Button>Cancel</Button><Button variant="prominent">Apply</Button></div></div>
       </Window>
@@ -106,11 +110,13 @@ function Mac({scheme}: {scheme: Scheme}) {
           {view === 'Outline' && <OutlineView aria-label="Files" defaultExpanded={['p']} nodes={[{id: 'p', label: 'Projects', icon: <L.Folder fill="currentColor" />, children: [{id: 'a', label: 'Atlas', icon: <L.Folder fill="currentColor" />, children: [{id: 'x', label: 'Plan', icon: <L.FileText />}]}, {id: 'b', label: 'Beacon', icon: <L.FileText />}]}, {id: 'q', label: 'Archive', icon: <L.Folder fill="currentColor" />, children: [{id: 'z', label: '2025', icon: <L.FileText />}]}]} />}
           {view === 'Icons' && <div className="d-icons">{FILES.map((x) => <span key={x.name}><L.FileText size={44} strokeWidth={1} />{x.name}</span>)}</div>}
           <PathControl items={[{label: 'Macintosh HD', icon: <L.HardDrive />}, {label: 'Users', icon: <L.Folder />}, {label: 'Documents', icon: <L.Folder />}]} /></div>
-      </Window>
+      </Window></>}
       <Siri open={!!siri.orb} onOpenChange={(o) => setSiri({orb: o})} level={siri.speak ? voice : 0} />
       <Ask open={!!siri.ask} onOpenChange={(o) => setSiri({ask: o})} onDictate={() => setSiri({orb: true, speak: true})} search={(q) => TILES.filter((t) => t[0].toLowerCase().includes(q.toLowerCase())).map((t) => ({id: t[0], title: t[0], subtitle: 'Application', icon: <span className="d-found" style={{background: t[1]}}>{t[2]}</span>}))} />
       <Alert open={about} onOpenChange={setAbout} icon={icon('Settings', 56)} title="Liquid Glass Demo" message="Every surface here is live DOM, refracted by the engine in this package." />
-      <HUD open={hud} value={0.6} label="Sound" />
+      <HUD open={hud} value={Number(vals.sound)} label="Sound" />
+      <MacControlCenter open={cc} onOpenChange={setCc} values={vals} onValuesChange={(v) => setVals(v)} onPin={(id) => setPins((p) => (p.includes(id) ? p : [...p, id]))}
+        playing={{title: ALBUMS[track].title, artist: ALBUMS[track].artist, artwork: <Art i={track} size={40} />, playing: play, onPlay: () => setPlay(!play), onPrevious: () => setTrack((track + ALBUMS.length - 1) % ALBUMS.length), onNext: () => setTrack((track + 1) % ALBUMS.length)}} />
     </Desktop>
   );
 }
@@ -123,6 +129,27 @@ const Card = ({name, wall, wide, children}: {name: string; wall?: string; wide?:
   return <figure className="d-card" data-wide={wide || undefined} data-card={name}><div style={{background: wall}} data-wall={wall ? '' : undefined}>{children}</div><figcaption>{name}</figcaption></figure>;
 };
 
+const TABS = [{value: 'a', label: 'Home', icon: S.home}, {value: 'b', label: 'Browse', icon: S.compass}, {value: 'c', label: 'Inbox', icon: S.tray, badge: 4}, {value: 'd', label: 'Profile', icon: S.person}];
+const FIND = {value: 's', label: 'Search', icon: S.search, prominent: true};
+/** Every shape a tab bar comes in. */
+function Bars() {
+  const [small, setSmall] = useState(true), [side, setSide] = useState(false);
+  const row = (name: string, bar: ReactNode) => <div className="d-bar-row"><span>{name}</span>{bar}</div>;
+  const now = <div className="d-now"><Art i={4} size={30} /><b>{ALBUMS[4].title}<small>{ALBUMS[4].artist}</small></b><ToolbarButton aria-label="Play" icon={<L.Play fill="currentColor" />} /></div>;
+  return (
+    <div className="d-bars">
+      {row('Search expands into a field', <TabBar items={[...TABS.slice(0, 3), FIND]} search={{placeholder: 'Artists, songs, lyrics'}} />)}
+      {row('Search among the other tabs', <TabBar fill items={[...TABS.slice(0, 3), {...FIND, prominent: false}]} defaultValue="s" />)}
+      {row('With an accessory', <TabBar items={[...TABS.slice(0, 3), FIND]} accessory={now} />)}
+      {row('Minimised, tap to expand', <TabBar items={[...TABS.slice(0, 3), FIND]} accessory={now} minimized={small} onExpand={() => { setSmall(false); setTimeout(() => setSmall(true), 2500); }} />)}
+      {row('One main action', <TabBar items={[...TABS.slice(0, 3), {value: 'n', label: 'New', icon: <Icons.plus />, prominent: true}]} prominentTint="var(--lg-blue)" />)}
+      {row('Icons only, own tint', <TabBar show="icons" tint="var(--lg-pink)" items={TABS} />)}
+      {row('Labels only, clear glass', <TabBar show="labels" clear tint="#fff" style={{color: '#fff'}} items={TABS.map((t) => ({...t, badge: undefined}))} />)}
+      {row('Compact, for landscape', <TabBar layout="compact" items={[...TABS.slice(0, 3), FIND]} />)}
+      {row(side ? 'iPad, as a sidebar' : 'iPad, at the top', side ? <Glass radius={26} className="d-ipadside"><button className="d-ipadtoggle" aria-label="Show tab bar" onClick={() => setSide(false)}><Icons.sidebar /></button>{TABS.map((t, i) => <button key={t.value} data-on={!i || undefined}>{t.icon}{t.label}</button>)}</Glass> : <TabBar layout="top" onSidebar={() => setSide(true)} items={[...TABS.slice(0, 3).map((t) => ({...t, badge: undefined})), FIND]} />)}
+    </div>
+  );
+}
 function Catalogue() {
   const [open, setOpen] = useState<string | null>(null);
   const dlg = (n: string) => ({open: open === n, onOpenChange: (o: boolean) => setOpen(o ? n : null)});
@@ -131,16 +158,17 @@ function Catalogue() {
     <div className="d-grid">
       <Card name="Glass" wall={walls.boat} wide><Glass className="d-shape" radius={34}>Regular</Glass><Glass className="d-shape d-round" variant="clear" interactive style={{color: '#fff'}}>Clear</Glass><Glass className="d-shape" radius={34} variant="tinted">Tinted</Glass></Card>
       <Card name="GlassContainer" wall={walls.water}><div className="d-col"><GlassContainer spacing={20} style={{display: 'flex', gap}}><Glass className="d-dot"><L.Pencil /></Glass><Glass className="d-dot"><L.Eraser /></Glass><Glass className="d-dot"><L.Highlighter /></Glass></GlassContainer><Slider aria-label="Gap" min={-20} max={48} value={gap} onChange={setGap} style={{width: 200}} /></div></Card>
-      <Card name="Button" wall={walls.trees} wide><div className="d-col"><div className="d-row"><Button size="small">Small</Button><Button>Medium</Button><Button size="large">Large</Button><Button size="large" variant="prominent">Prominent</Button><Button size="large" aria-label="Like" icon={<L.Heart />} /></div><div className="d-row"><Button variant="clear" size="large">Clear</Button><Button variant="prominent" tint="var(--lg-orange)" size="large">Tinted</Button><Button size="large" role="destructive">Delete</Button><Button size="large" disabled>Disabled</Button></div></div></Card>
+      <Card name="Button" wall={walls.trees} wide><div className="d-col"><div className="d-row"><Button size="small">Small</Button><Button>Medium</Button><Button size="large">Large</Button><Button size="large" variant="prominent">Prominent</Button><Button size="large" aria-label="Like" icon={<L.Heart />} /></div><div className="d-row"><Button variant="clear" size="large">Clear</Button><Button variant="prominent" tint="var(--lg-orange)" size="large">Tinted</Button><Button size="large" role="destructive">Delete</Button><Button size="large" disabled>Disabled</Button></div><div className="d-row"><Button size="large" shape="rounded">Rounded</Button><Button size="large" shape="rounded" variant="prominent" icon={<L.Download />}>Install</Button><Button size="large" loading>Loading</Button></div></div></Card>
       <Card name="Standard buttons"><div className="d-row"><Button variant="filled">Filled</Button><Button variant="tinted">Tinted</Button><Button variant="bordered">Bordered</Button><Button variant="borderless">Plain</Button><CloseButton variant="bordered" /></div></Card>
       <Card name="ButtonGroup and Toolbar" wall={walls.cliff}><Toolbar style={{padding: 0, width: '100%'}}><ButtonGroup><ToolbarButton aria-label="Back" icon={<L.ChevronLeft />} /></ButtonGroup><Toolbar.Spacer /><ButtonGroup><ToolbarButton aria-label="Share" icon={<L.Share />} /><ToolbarButton aria-label="Inbox" icon={<L.Inbox />} badge={3} /><ToolbarButton aria-label="Delete" icon={<L.Trash2 />} /></ButtonGroup><Button size="large" variant="prominent" aria-label="Compose" icon={<L.SquarePen />} style={{'--lg-h': '48px'} as object} /></Toolbar></Card>
-      <Card name="Toggle"><div className="d-row"><Toggle defaultChecked aria-label="On" /><Toggle aria-label="Off" /><Toggle defaultChecked tint="var(--lg-orange)" aria-label="Tinted" /><Toggle disabled aria-label="Disabled" /></div></Card>
-      <Card name="Slider"><div className="d-col d-fill"><Slider defaultValue={60} aria-label="Value" /><Slider defaultValue={50} step={25} ticks={5} aria-label="Stepped" /><Slider defaultValue={20} min={-50} max={50} origin={0} aria-label="Balance" minLabel="L" maxLabel="R" /></div></Card>
-      <Card name="SegmentedControl"><div className="d-col d-fill"><SegmentedControl options={['Day', 'Week', 'Month']} defaultValue="Week" /><SegmentedControl size="large" options={[{value: 'g', icon: <L.LayoutGrid size={18} />, label: 'Grid'}, {value: 'l', icon: <L.List size={18} />, label: 'List'}]} /></div></Card>
+      <Card name="Toggle"><div className="d-row"><Toggle defaultChecked aria-label="On" /><Toggle aria-label="Off" /><Toggle defaultChecked tint="var(--lg-orange)" aria-label="Tinted" /><Toggle disabled aria-label="Disabled" /><Toggle size="small" defaultChecked aria-label="Small" /><Toggle size="mini" defaultChecked aria-label="Mini" /></div></Card>
+      <Card name="Slider"><div className="d-col d-fill"><Slider defaultValue={60} aria-label="Value" /><Slider defaultValue={50} step={25} ticks={5} aria-label="Stepped" /><Slider defaultValue={20} min={-50} max={50} origin={0} aria-label="Balance" minLabel="L" maxLabel="R" /><Slider knob="auto" defaultValue={40} aria-label="Hidden knob" minLabel={<Icons.sunDim size={18} />} maxLabel={<Icons.sun size={18} />} /></div></Card>
+      <Card name="SegmentedControl"><div className="d-col d-fill"><SegmentedControl options={['Day', 'Week', 'Month']} defaultValue="Week" /><SegmentedControl size="large" options={[{value: 'g', icon: <L.LayoutGrid size={18} />, label: 'Grid'}, {value: 'l', icon: <L.List size={18} />, label: 'List'}]} /><SegmentedControl size="mini" options={['All', 'Unread', 'Flagged']} /><SegmentedControl glass options={['Map', 'Transit', 'Satellite']} /><SegmentedControl tint="var(--lg-orange)" options={['1×', '1.5×', '2×']} /></div></Card>
       <Card name="TabBar" wall={walls.boat} wide><TabBar style={{width: 402, padding: 0}} items={[{value: 'a', label: 'Home', icon: S.home}, {value: 'b', label: 'Browse', icon: S.compass}, {value: 'c', label: 'Inbox', icon: S.tray, badge: 4}, {value: 'd', label: 'Profile', icon: S.person}, {value: 's', label: 'Search', icon: S.search, prominent: true}]} /></Card>
-      <Card name="Stepper, Checkbox, RadioGroup"><div className="d-row"><Stepper aria-label="Quantity" min={0} /><Checkbox defaultChecked>Remember</Checkbox><Checkbox indeterminate>Some</Checkbox><RadioGroup options={[{value: 'a', label: 'Standard'}, {value: 'b', label: 'Express'}]} /></div></Card>
+      <Card name="TabBar layouts" wall={walls.boat} wide><Bars /></Card>
+      <Card name="Stepper, Checkbox, RadioGroup"><div className="d-row"><Stepper aria-label="Quantity" min={0} /><Stepper glass aria-label="Guests" min={1} defaultValue={2} /><Checkbox defaultChecked>Remember</Checkbox><Checkbox indeterminate>Some</Checkbox><RadioGroup options={[{value: 'a', label: 'Standard'}, {value: 'b', label: 'Express'}]} /></div></Card>
       <Card name="TextField, SecureField, TextArea"><div className="d-col d-fill"><TextField label="Email" placeholder="name@example.com" clearable /><SecureField label="Password" defaultValue="hunter22" /><TextField defaultValue="12a" error="Enter a number" aria-label="Amount" /><TextArea aria-label="Notes" placeholder="Notes" rows={2} /></div></Card>
-      <Card name="SearchField, TokenField, ComboBox"><div className="d-col d-fill"><SearchField onDictate={() => {}} onCancel={() => {}} /><SearchField glass={false} /><TokenField defaultValue={['Ada', 'Noor']} label="To:" /><ComboBox aria-label="City" placeholder="City" options={['Lisbon', 'Kyoto', 'Oslo', 'Montréal']} /></div></Card>
+      <Card name="SearchField, TokenField, ComboBox"><div className="d-col d-fill"><SearchField onDictate={() => {}} onCancel={() => {}} /><SearchField placeholder="Search Mail" scopes={['All Mailboxes', 'Current']} /><SearchField glass={false} /><TokenField defaultValue={['Ada', 'Noor']} label="To:" /><ComboBox aria-label="City" placeholder="City" options={['Lisbon', 'Kyoto', 'Oslo', 'Montréal']} /></div></Card>
       <Card name="Menu, PopUpButton, ContextMenu" wall={walls.trees}><div className="d-row"><Menu items={FILE_MENU}><Button size="large">Menu</Button></Menu><PopUpButton variant="glass" options={[{value: 'n', label: 'Newest'}, {value: 'o', label: 'Oldest'}]} /><ContextMenu items={FILE_MENU}><div className="d-photo">Right click<br />or hold</div></ContextMenu></div></Card>
       <Card name="Popover, Tooltip, EditMenu" wall={walls.cliff}><div className="d-col"><EditMenu actions={['Cut', 'Copy', 'Paste', 'Look Up', 'Translate', 'Share'].map((label) => ({label}))} /><div className="d-row"><Popover label="Info" trigger={<Button size="large">Popover</Button>}><div style={{width: 200}}><Text as="p" textStyle="headline">Popover</Text><Text as="p" textStyle="subheadline" color="secondary">Grows out of its trigger and flips to fit.</Text></div></Popover><Tooltip content="A short hint" delay={200}><Button size="large" aria-label="Hint" icon={<L.CircleQuestionMark />} /></Tooltip></div></div></Card>
       <Card name="Alerts, sheets, banners"><div className="d-row">{['Alert', 'Login', 'Permission', 'Passkey', 'Review', 'Action sheet', 'Sheet', 'Banner'].map((n) => <Button key={n} onClick={() => setOpen(n)}>{n}</Button>)}</div></Card>
@@ -206,7 +234,7 @@ function Album({index, colour}: {index: number; colour: string}) {
 }
 const GALLERY: {title: string; items: Entry[]}[] = [
   {title: 'In use', items: [
-    {id: 'music', title: 'Music', icon: <L.Music />, colour: 'var(--lg-pink)'}, {id: 'lock-screen', title: 'Lock Screen', icon: <L.LockKeyhole />, colour: 'var(--lg-indigo)'}, {id: 'mac', title: 'Mac Desktop', icon: <L.Laptop />, colour: 'var(--lg-blue)'}]},
+    {id: 'music', title: 'Music', icon: <L.Music />, colour: 'var(--lg-pink)'}, {id: 'lock-screen', title: 'Lock Screen', icon: <L.LockKeyhole />, colour: 'var(--lg-indigo)'}, {id: 'mac', title: 'Mac Desktop', icon: <L.Laptop />, colour: 'var(--lg-blue)'}, {id: 'control-center', title: 'Mac Control Center', icon: <L.SlidersHorizontal />, colour: 'var(--lg-gray)'}]},
   {title: 'Glass', items: [
     {id: 'siri', title: 'Siri', icon: <L.Sparkles />, colour: 'var(--lg-purple)', album: [6, '#1d6f8f']},
     {id: 'glass', title: 'Glass', icon: <L.Droplet />, colour: 'var(--lg-blue)', card: 'Glass', album: [3, '#b53416']}, {id: 'merging', title: 'Glass Container', icon: <L.Droplets />, colour: 'var(--lg-blue)', card: 'GlassContainer', album: [5, '#6b37c4']}]},
@@ -217,7 +245,7 @@ const GALLERY: {title: string; items: Entry[]}[] = [
     {id: 'fields', title: 'Text Field', icon: <L.TextCursorInput />, colour: 'var(--lg-orange)', card: 'TextField, SecureField, TextArea'}, {id: 'search', title: 'Search & Tokens', icon: <L.Search />, colour: 'var(--lg-orange)', card: 'SearchField, TokenField, ComboBox'},
     {id: 'keyboard', title: 'Keyboard', icon: <L.Keyboard />, colour: 'var(--lg-orange)', card: 'Keyboard', wall: walls.cliff}]},
   {title: 'Bars & menus', items: [
-    {id: 'tab-bar', title: 'Tab Bar', icon: <L.PanelBottom />, colour: 'var(--lg-indigo)', card: 'TabBar', album: [2, '#b53416']}, {id: 'toolbar', title: 'Toolbar', icon: <L.PanelTop />, colour: 'var(--lg-indigo)', card: 'ButtonGroup and Toolbar', album: [7, '#6b37c4']},
+    {id: 'tab-bar', title: 'Tab Bar', icon: <L.PanelBottom />, colour: 'var(--lg-indigo)', card: 'TabBar', album: [2, '#b53416']}, {id: 'tab-layouts', title: 'Bar Layouts', icon: <L.PanelsTopLeft />, colour: 'var(--lg-indigo)', card: 'TabBar layouts', wall: walls.boat}, {id: 'toolbar', title: 'Toolbar', icon: <L.PanelTop />, colour: 'var(--lg-indigo)', card: 'ButtonGroup and Toolbar', album: [7, '#6b37c4']},
     {id: 'menu', title: 'Menu', icon: <L.Ellipsis />, colour: 'var(--lg-indigo)', card: 'Menu, PopUpButton, ContextMenu', album: [4, '#24517f']}, {id: 'popover', title: 'Popover & Tooltip', icon: <L.MessageSquare />, colour: 'var(--lg-indigo)', card: 'Popover, Tooltip, EditMenu', album: [0, '#1f7a5c']},
     {id: 'alert', title: 'Alert & Sheet', icon: <L.TriangleAlert />, colour: 'var(--lg-red)', card: 'Alerts, sheets, banners', album: [5, '#b53416']}]},
   {title: 'Pickers', items: [
@@ -246,7 +274,7 @@ function Page({entry, scheme, onBack, siri, setSiri}: {entry: Entry; scheme: Sch
   if (entry.id === 'lock-screen') return <Full.Provider value><LockPhone scheme="dark" />{back}</Full.Provider>;
   return (
     <div className="d-screen" data-wall={entry.wall || behind ? '' : undefined} data-album={behind ? '' : undefined} style={{background: entry.wall}}>
-      {behind}<div className="d-stage" data-mac={entry.id === 'mac' || undefined}>{entry.id === 'mac' ? <Mac scheme={scheme} /> : <Only.Provider value={entry.card!}><Catalogue /></Only.Provider>}</div>
+      {behind}<div className="d-stage" data-mac={entry.id === 'mac' || entry.id === 'control-center' || undefined}>{entry.id === 'mac' || entry.id === 'control-center' ? <Mac key={entry.id} scheme={scheme} controls={entry.id !== 'mac'} /> : <Only.Provider value={entry.card!}><Catalogue /></Only.Provider>}</div>
       <header className="d-bar">{back}<h2>{entry.title}</h2></header>
     </div>
   );

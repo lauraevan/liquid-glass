@@ -1,6 +1,7 @@
 import {NEUTRAL} from '../core';
 import {Children, useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode} from 'react';
 import {cx, useControlled, useIsoLayoutEffect} from './context';
+import {SearchField, type SearchFieldProps} from './fields';
 import {Glass, Material} from './glass';
 import {ButtonGroup, ToolbarButton} from './buttons';
 import {Icons} from './icons';
@@ -83,48 +84,70 @@ export interface TabItem<T extends string = string> {
 }
 export interface TabBarProps<T extends string = string> extends Omit<HTMLAttributes<HTMLElement>, 'onChange' | 'defaultValue'> {
   items: TabItem<T>[]; value?: T; defaultValue?: T; onChange?: (v: T) => void;
+  /** `bottom` is the iPhone's. `compact` is the lower one of landscape, with labels beside the icons. `top` is the iPad's, with labels only. */
+  layout?: 'bottom' | 'compact' | 'top';
+  /** What a tab shows. */
+  show?: 'both' | 'icons' | 'labels';
+  /** Spread the tabs over the whole width. */
+  fill?: boolean;
+  /** Clear glass, for bars over photos and video. */
+  clear?: boolean;
+  /** Colour of the selected tab. The accent colour by default. */
+  tint?: string;
+  /** Colour behind the prominent tab, for the one action that matters most. */
+  prominentTint?: string;
   /** Collapse to the current tab, as when scrolling down. */
   minimized?: boolean; onExpand?: () => void;
   /** Sits above the bar, or inline with it once minimised (now playing, for example). */
   accessory?: ReactNode;
+  /** Turns the prominent tab into a search field while it is selected. The other tabs shrink to the last one used, which leads back. */
+  search?: Pick<SearchFieldProps, 'value' | 'defaultValue' | 'onChange' | 'onSearch' | 'onDictate' | 'placeholder'>;
+  /** Shows a button in front of the tabs that swaps the bar for a sidebar. */
+  onSidebar?: () => void;
 }
+const TabFace = ({item: t, on, show = 'both'}: {item: TabItem; on: boolean; show?: TabBarProps['show']}) => {
+  const badge = t.badge !== undefined && <span className="lg-badge">{t.badge}</span>;
+  return <>{show !== 'labels' && <span className="lg-icon">{on ? t.selectedIcon ?? t.icon : t.icon}{badge}</span>}{show !== 'icons' && <span>{t.label}</span>}{show === 'labels' && badge}</>;
+};
 /** The selected tab is a lens that can be picked up and slid between tabs. */
-const TabFace = ({item: t, on}: {item: TabItem; on: boolean}) => (
-  <><span className="lg-icon">{on ? t.selectedIcon ?? t.icon : t.icon}{t.badge !== undefined && <span className="lg-badge">{t.badge}</span>}</span><span>{t.label}</span></>
-);
-export function TabBar<T extends string = string>({items, value, defaultValue, onChange, minimized, onExpand, accessory, className, ...rest}: TabBarProps<T>) {
+export function TabBar<T extends string = string>({items, value, defaultValue, onChange, layout = 'bottom', show = layout === 'top' ? 'labels' : 'both', fill, clear, tint, prominentTint, minimized, onExpand, accessory, search, onSidebar, className, style, ...rest}: TabBarProps<T>) {
   const main = items.filter((i) => !i.prominent), extra = items.find((i) => i.prominent);
   const [v, set] = useControlled(value, defaultValue ?? items[0]?.value, onChange);
   const found = main.findIndex((i) => i.value === v);
   const [kept, setKept] = useState(Math.max(0, found));
   useEffect(() => { if (found >= 0) setKept(found); }, [found]);
   const index = found >= 0 ? found : kept;
-  const track = useRef<HTMLDivElement>(null);
-  const lens = useLensTrack(track, index, (i) => set(main[i].value), main.length, found < 0);
+  const track = useRef<HTMLDivElement>(null), bar = useRef<HTMLElement>(null);
+  const lens = useLensTrack(track, index, (i) => set(main[i].value), `${main.length}${layout}${show}${fill}`, found < 0);
   const current = main[index];
+  const searching = !!search && !!extra && v === extra.value, small = minimized || searching;
+  const glass = clear ? 'clear' : 'regular';
+  useEffect(() => { if (searching) bar.current?.querySelector('input')?.focus({preventScroll: true}); }, [searching]);
   return (
-    <nav {...rest} className={cx('lg-tabbar', className)} data-minimized={minimized || undefined}>
-      {accessory && <Glass className="lg-tab-accessory">{accessory}</Glass>}
-      <Glass className="lg-tabs" data-held={lens.held || undefined}>
-        <div ref={track} role="tablist" className="lg-tabs-track" inert={minimized} data-none={found < 0 || undefined} {...lens.handlers}>
+    <nav {...rest} ref={bar} className={cx('lg-tabbar', className)} data-layout={layout} data-show={show} data-fill={fill || undefined} data-minimized={(minimized && !searching) || undefined} data-searching={searching || undefined}
+      style={{...style, ...(tint && {'--lg-accent': tint})} as CSSProperties}>
+      {accessory && <Glass variant={glass} className="lg-tab-accessory">{accessory}</Glass>}
+      {onSidebar && <Glass as="button" interactive variant={glass} className="lg-tab-side" aria-label="Show sidebar" onClick={onSidebar}><span className="lg-icon"><Icons.sidebar /></span></Glass>}
+      <Glass variant={glass} className="lg-tabs" data-held={lens.held || undefined}>
+        <div ref={track} role="tablist" className="lg-tabs-track" inert={small} data-none={found < 0 || undefined} {...lens.handlers}>
           <span className="lg-pill"><Material variant="pill" /></span>
           {main.map((t, i) => {
             const on = lens.active === i && (found >= 0 || lens.held);
             return (
-              <button key={t.value} type="button" role="tab" data-lens-item data-lg-layer aria-selected={found === i} tabIndex={i === index ? 0 : -1} data-active={on || undefined}
+              <button key={t.value} type="button" role="tab" data-lens-item data-lg-layer aria-label={show === 'icons' ? t.label : undefined} aria-selected={found === i} tabIndex={i === index ? 0 : -1} data-active={on || undefined}
                 onClick={lens.click(i)}>
-                <TabFace item={t} on={on} />
+                <TabFace item={t} on={on} show={show} />
               </button>
             );
           })}
-          <span className="lg-tint" data-lg-layer aria-hidden><span>{main.map((t) => <span key={t.value} className="lg-tab-copy"><TabFace item={t} on /></span>)}</span></span>
+          <span className="lg-tint" data-lg-layer aria-hidden><span>{main.map((t) => <span key={t.value} className="lg-tab-copy"><TabFace item={t} on show={show} /></span>)}</span></span>
           <span className="lg-lens"><Material variant="track-lens" /></span>
         </div>
-        <button type="button" className="lg-tab-mini" aria-label={`Show tabs, ${current?.label}`} inert={!minimized} onClick={onExpand}><span className="lg-icon">{current?.selectedIcon ?? current?.icon}</span></button>
+        <button type="button" className="lg-tab-mini" aria-label={searching ? `Back to ${current?.label}` : `Show tabs, ${current?.label}`} inert={!small} onClick={searching ? () => set(current.value) : onExpand}><span className="lg-icon">{current?.selectedIcon ?? current?.icon}</span></button>
       </Glass>
-      {extra && (
-        <Glass as="button" interactive className="lg-tab-prominent" aria-label={extra.label} aria-pressed={v === extra.value} onClick={() => set(extra.value)}><span className="lg-icon">{extra.icon}</span></Glass>
-      )}
+      {extra && (searching
+        ? <SearchField {...search} className="lg-tab-search" onKeyDown={(e) => { if (e.key === 'Escape' && !e.currentTarget.value) set(current.value); }} />
+        : <Glass as="button" interactive variant={glass} tint={prominentTint} className="lg-tab-prominent" aria-label={extra.label} aria-pressed={v === extra.value} onClick={() => set(extra.value)}><span className="lg-icon">{extra.icon}{extra.badge !== undefined && <span className="lg-badge">{extra.badge}</span>}</span></Glass>)}
     </nav>
   );
 }

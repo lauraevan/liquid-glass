@@ -199,6 +199,37 @@ await test('Mac: menu bar submenu and Search or Ask', async () => {
   await m.getByText('Preview', {exact: true}).waitFor(); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   await m.getByLabel('Siri', {exact: true}).click(); await page.keyboard.type('mus'); await m.getByRole('option', {name: 'Music'}).waitFor(); await page.keyboard.press('Escape');
 });
+await test('Mac Control Center: toggles, details, sliders, editing and dragging', async () => {
+  const m = page.locator('body .d-mac'); await m.scrollIntoViewIfNeeded();
+  await m.getByLabel('Control Center', {exact: true}).first().click();
+  const cc = m.getByRole('dialog', {name: 'Control Center'}); await cc.waitFor(); await page.waitForTimeout(700);
+  const tile = (id) => cc.locator(`.lg-cc-tile[data-id="${id}"]`);
+  assert.deepEqual(await Promise.all(['wifi', 'playing', 'stage', 'sound'].map((id) => size(tile(id)))), [[140, 64], [140, 140], [64, 64], [292, 64]]);
+  const wifi = tile('wifi').getByRole('button', {name: 'Wi-Fi', exact: true}); await wifi.click(); assert.equal(await wifi.getAttribute('aria-pressed'), 'false');
+  await cc.getByLabel('Wi-Fi details').click(); await cc.getByRole('radio', {name: 'Studio'}).click(); await page.waitForTimeout(500); await cc.getByLabel('Back').click();
+  await page.waitForTimeout(500); assert.match(await tile('wifi').innerText(), /Studio/); assert.equal(await wifi.getAttribute('aria-pressed'), 'true');
+  const sound = cc.getByRole('slider', {name: 'Sound'}); await sound.scrollIntoViewIfNeeded(); const r = await sound.boundingBox(); await page.mouse.click(r.x + r.width * 0.25, r.y + r.height / 2);
+  await page.waitForTimeout(200); const at = Number(await sound.getAttribute('aria-valuenow')); assert.ok(Math.abs(at - 0.25) <= 0.02, `${at} in ${JSON.stringify(r)}`);
+  await cc.getByRole('button', {name: 'Edit Controls'}).click(); await page.waitForTimeout(500);
+  await cc.getByLabel('Remove Hide Dock').click(); await tile('dock').waitFor({state: 'detached', timeout: 5000});
+  await m.getByRole('button', {name: 'Add Timer'}).click(); assert.equal(await tile('timer').count(), 1);
+  await tile('mirroring').scrollIntoViewIfNeeded();
+  const order = () => cc.locator('.lg-cc-tile').evaluateAll((l) => l.map((e) => e.dataset.id)), a = await tile('stage').boundingBox(), b = await tile('mirroring').boundingBox();
+  await page.mouse.move(a.x + 32, a.y + 32); await page.mouse.down(); await page.mouse.move(b.x + 32, b.y + 32, {steps: 6}); await page.mouse.up(); await page.waitForTimeout(500);
+  const o = await order(); assert.ok(o.indexOf('stage') > o.indexOf('mirroring'));
+  const find = m.getByPlaceholder('Search Controls'); await find.fill('calc'); const s = await m.getByRole('button', {name: 'Add Calculator'}).boundingBox(), g = await tile('focus').boundingBox();
+  await page.mouse.move(s.x + 20, s.y + 20); await page.mouse.down(); await page.mouse.move(g.x + 60, g.y + 30, {steps: 8}); await page.mouse.up(); await page.waitForTimeout(500); assert.equal((await order()).filter((x) => x === 'calculator').length, 1);
+  await tile('timer').click({button: 'right'}); await page.getByRole('menuitemcheckbox', {name: 'Medium'}).click(); await page.waitForTimeout(500); assert.deepEqual(await size(tile('timer')), [140, 64]);
+  await m.getByRole('button', {name: 'Done'}).click(); await page.waitForTimeout(100); await page.keyboard.press('Escape'); await cc.waitFor({state: 'detached', timeout: 5000});
+});
+await test('tab bar layouts: search field, prominent tint, sidebar', async () => {
+  const c = card('TabBar layouts'); await c.scrollIntoViewIfNeeded(); const bar = c.locator('.lg-tabbar').first();
+  await bar.getByRole('button', {name: 'Search'}).click(); const f = bar.getByPlaceholder('Artists, songs, lyrics'); await f.waitFor(); await page.waitForTimeout(700);
+  assert.ok(await f.evaluate((e) => e === document.activeElement)); assert.deepEqual(await size(bar.locator('.lg-tabs')), [48, 48]);
+  await bar.getByRole('button', {name: 'Back to Home'}).click(); await page.waitForTimeout(700); assert.equal((await size(bar.locator('.lg-tabs')))[1], 62);
+  assert.deepEqual(await c.locator('.lg-tabbar .lg-tabs').evaluateAll((l) => [...new Set(l.map((e) => e.offsetHeight))].sort()), [44, 48, 62]);
+  await c.getByRole('button', {name: 'Show sidebar'}).click(); await c.getByRole('button', {name: 'Show tab bar'}).click(); await c.getByRole('button', {name: 'Show sidebar'}).waitFor();
+});
 await test('keyboard types', async () => {
   const k = card('Keyboard'); await k.scrollIntoViewIfNeeded();
   for (const n of ['h', 'i']) await k.locator('.lg-key', {hasText: new RegExp(`^${n}$`)}).click();
