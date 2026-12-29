@@ -7,6 +7,8 @@ export type GlassVariant = 'regular' | 'clear' | 'tinted' | 'lens' | 'track-lens
 export interface MaterialProps {
   variant?: GlassVariant;
   radius?: number | 'capsule';
+  /** How far the corners reach along the sides, in radii. 1.1 by default. */
+  smoothing?: number;
   /** Colours the glass, as prominent buttons do. Any CSS colour. */
   tint?: string;
   optics?: Partial<GlassOptics>;
@@ -26,13 +28,13 @@ export function resolveOptics(variant: GlassVariant, level: number, extra?: Part
 }
 
 /** The bare glass layer. Fills its nearest positioned ancestor; put content next to it, not inside. */
-export function Material({variant = 'regular', radius = 'capsule', tint, optics, thick, flat, shade, className, style}: MaterialProps) {
+export function Material({variant = 'regular', radius = 'capsule', smoothing, tint, optics, thick, flat, shade, className, style}: MaterialProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const handle = useRef<GlassHandle | null>(null);
   const {level} = useGlass();
   const resolved = resolveOptics(variant, level, optics, thick ? 'menu' : 'bar');
   const grown = thick || flat || optics || tint || variant.endsWith('lens') || variant === 'pill' ? undefined : resolveOptics(variant, level, undefined, 'panel');
-  const options = {radius, optics: resolved, grown, flat: flat || variant === 'pill', raised: thick, shade};
+  const options = {radius, smoothing, optics: resolved, grown, flat: flat || variant === 'pill', raised: thick, shade};
   const key = JSON.stringify(options);
   useIsoLayoutEffect(() => {
     handle.current = attachGlass(ref.current!, options);

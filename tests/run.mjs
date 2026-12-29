@@ -132,9 +132,17 @@ await test('TabBar lens stays up until it arrives, and colours only what it cove
   const t = card('TabBar'), track = t.locator('.lg-tabs-track');
   await t.locator('[role=tab]').nth(0).click(); await page.waitForTimeout(900);
   assert.equal(await track.getAttribute('data-lifted'), null);
+  // Recorded in the page, since on a slow machine the lens can land before a question about it arrives.
+  await track.evaluate((e) => {
+    const log = window.lifts = [];
+    window.liftsEnd = new MutationObserver(() => log.push([e.hasAttribute('data-lifted'), performance.now()]));
+    window.liftsEnd.observe(e, {attributeFilter: ['data-lifted']});
+  });
   await t.locator('[role=tab]').nth(2).click();
-  assert.equal(await track.getAttribute('data-lifted'), '', 'still glass right after the tap');
   await page.waitForTimeout(1100);
+  const lifts = await page.evaluate(() => { window.liftsEnd.disconnect(); return window.lifts; });
+  assert.deepEqual(lifts.map((l) => l[0]), [true, false], 'lifts once and lands once');
+  assert.ok(lifts[1][1] - lifts[0][1] > 150, `glass for only ${lifts[1][1] - lifts[0][1]}ms`);
   assert.equal(await track.getAttribute('data-lifted'), null);
   const [pill, tab] = [await t.locator('.lg-pill').boundingBox(), await t.locator('[role=tab]').nth(2).boundingBox()];
   assert.ok(Math.abs(pill.x - tab.x) < 1 && Math.abs(pill.width - tab.width) < 1, 'the mark lands on the tab');
@@ -236,7 +244,7 @@ await test('Search or Ask: completes, lists, grows, and turns into a conversatio
   await p.goto(`${url}#siri`); await p.waitForTimeout(600);
   const b = p.locator('body'), field = b.getByRole('textbox', {name: 'Search or Ask'}), height = () => p.locator('body .lg-ask-body').evaluate((e) => e.offsetHeight);
   await b.getByRole('button', {name: 'Search or Ask'}).click(); await field.waitFor(); await p.waitForTimeout(500);
-  assert.equal(await height(), 88);
+  assert.equal(await height(), 90);
   await p.keyboard.type('tab');
   await b.getByRole('option', {name: 'Tab Bar'}).waitFor();
   assert.match(await p.locator('body .lg-ask-text > div').textContent(), /^tab bar \u2014 Open$/i);

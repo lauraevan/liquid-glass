@@ -129,8 +129,8 @@ export function SearchOrAsk({open, onOpenChange, onAsk, search, messages = [], b
     <Overlay>
       {!chat && <div className="lg-scrim-clear" onPointerDown={() => onOpenChange(false)} />}
       <div ref={root} role="dialog" aria-label={chat ? 'Siri' : placeholder} tabIndex={-1} className="lg-ask" data-state={state} data-chat={chat || undefined}>
-        <div className="lg-ask-body" style={chat ? undefined : {height: height + 61}}>
-          <Material radius={chat ? 32 : 44} optics={chat ? PANEL : FIELD} shade={chat ? [0.04, 0.62] : [0.2, 0.88]} />
+        <div className="lg-ask-body" style={chat ? undefined : {height: height + 63}}>
+          <Material thick radius={chat ? 32 : 45} smoothing={chat ? undefined : 1.4} optics={chat ? PANEL : FIELD} shade={chat ? [0.04, 0.62] : [0.14, 0.92]} />
           {chat ? (
             <div className="lg-ask-chat">
               <header><Glass as="button" type="button" interactive optics={KNOB} aria-label="Close" onClick={() => onOpenChange(false)}><Icons.close /></Glass>
@@ -163,7 +163,7 @@ export function SearchOrAsk({open, onOpenChange, onAsk, search, messages = [], b
         )}
         {listed && (
           <div className="lg-ask-list" id={`${id}-list`} role="listbox" aria-label="Results">
-            <Material radius={30} optics={PANEL} shade={[-0.35, 0.5]} />
+            <Material thick radius={30} optics={PANEL} shade={[-0.35, 0.5]} />
             {hits.slice(0, 7).map((h, i) => <Row key={h.id} id={`${id}-${i}`} on={i === chosen} onEnter={() => setAt(i)} onPick={() => run(h)} icon={h.icon} title={h.title} note={h.subtitle} />)}
             {onAsk && <Row id={`${id}-ask`} on={chosen < 0} onEnter={() => setAt(hits.length)} onPick={ask} icon={<Icons.siri />} title={query} note="Ask Siri" />}
           </div>

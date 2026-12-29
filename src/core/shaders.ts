@@ -95,20 +95,20 @@ float veil(float a, float b, float y, float soft) {
   return in_ * smoothstep(0., .07, w) * (.09 + .5 * pow(a < b ? at : 1. - at, 2.));
 }
 vec3 wave(vec2 q) {
-  float x = q.x / sqrt(max(.05, 1. - q.y * q.y)), loud = uOrb.w, t = uTime, open = smoothstep(.03, .3, loud);
-  float env = pow(max(0., 1. - x * x), 1.7), peak = exp(-pow((x - .12 * sin(t * .9)) / .46, 2.));
+  float x = q.x / sqrt(max(.05, 1. - q.y * q.y)), loud = uOrb.w, t = uTime, open = smoothstep(.02, .2, loud);
+  float env = pow(max(0., 1. - x * x), 1.7), peak = exp(-pow((x - .12 * sin(t * .9)) / .44, 2.));
   float hum = env * (.075 * sin(x * 1.5 + t * 1.9) + .035 * sin(x * 3.3 - t * 1.3));
-  float a = hum + env * loud * (.27 * sin(x * 1.7 + t * 3.1) + .05 * sin(x * 3.9 - t * 2.6));
-  float b = hum + env * loud * (.27 * sin(x * 2. - t * 2.6 + 2.1) + .05 * sin(x * 3.4 + t * 3.3));
-  float c = hum + env * loud * (.23 * sin(x * 2.5 + t * 2.1 + 4.2) + .04 * sin(x * 4.4 - t * 3.7));
-  float split = env * (.026 + .012 * open) * (sin(t * 1.1 + x * 1.5) + .3 * sin(t * 2.7)), mid = (a + b + c) / 3.;
+  float a = hum + env * loud * (.33 * sin(x * 1.7 + t * 3.1) + .05 * sin(x * 3.9 - t * 2.6));
+  float b = hum + env * loud * (.33 * sin(x * 2. - t * 2.6 + 2.1) + .05 * sin(x * 3.4 + t * 3.3));
+  float c = hum + env * loud * (.28 * sin(x * 2.5 + t * 2.1 + 4.2) + .04 * sin(x * 4.4 - t * 3.7));
+  float split = env * (.034 + .008 * open) * (sin(t * 1.1 + x * 1.5) + .3 * sin(t * 2.7)), mid = (a + b + c) / 3.;
   vec3 sum;
   for (int i = 0; i < 3; i++) {
     float k = float(i) - 1., y = q.y - .03 - k * split, core = .016 + .03 * peak;
-    float still = exp(-pow((y - mid) / core, 2.)) * (.1 + 1.25 * peak) * smoothstep(1.03, .7, abs(x));
+    float still = exp(-pow((y - mid) / core, 2.)) * (.1 + .9 * peak) * smoothstep(1.03, .7, abs(x));
     float open3 = veil(a, b + k * .02 * env, y, .012) + veil(b + k * .02 * env, c - k * .03 * env, y, .012) + veil(c - k * .03 * env, a, y, .012);
     sum[i] = still * (1. - .75 * open) + open3 * open * smoothstep(0., .75, env) + .45 * open * peak * exp(-pow((y - a) / .035, 2.));
-    sum[i] += (.42 * exp(-abs(y - mid) / .09) + .13 * exp(-abs(y - mid) / .3)) * peak;
+    sum[i] += (.5 * exp(-abs(y - mid) / .09) + .42 * exp(-abs(y - mid) / .25)) * peak;
   }
   return mix(vec3(dot(sum, vec3(1. / 3.))), sum, .68);
 }
@@ -120,17 +120,15 @@ vec4 orb(float d, vec2 n, float cover) {
   vec3 col;
   for (int i = 0; i < 3; i++) col[i] = behind(vPos - n * fold * (1. + (float(i) - 1.) * .05))[i];
   // Still hanging from the edge of the screen it is all black.
-  float clear = smoothstep(-.04, .5, q.y) * smoothstep(-.1, .75, uOrb.y / R - .5);
+  float clear = clamp(.14 + 1.13 * q.y, 0., 1.) * smoothstep(-.14, .1, q.y) * smoothstep(-.1, .75, uOrb.y / R - .5);
   col = col * clear + .036 * (1. - clear);
-  col += (1. - col) * vec3(.3, .27, .33) * smoothstep(.3, 1., q.y) * smoothstep(.3, 1.05, length(q));
+  col += (1. - col) * (vec3(.2, .17, .22) * smoothstep(.6, 1., q.y) + vec3(.13, .15, .15) * exp(-pow(q.x / .5, 2.)) * smoothstep(0., .3, q.y));
   vec3 light = wave(q);
-  // The wave also lights the glass below it.
-  col += vec3(.1, .11, .14) * smoothstep(.75, .05, abs(q.y - .2)) * smoothstep(0., .2, q.y) * smoothstep(1., .2, abs(q.x));
   col = 1. - (1. - clamp(col, 0., 1.)) * (1. - clamp(light, 0., 1.));
-  float rim = max(0., 1. - inside / 1.5), side = exp(-pow((q.y - .08) / .2, 2.));
-  col += rim * (.1 + .8 * smoothstep(.25, .95, n.y) + .55 * side) + (.1 + .12 * side) * exp(-inside / 5.) * (.35 + side + smoothstep(.3, 1., n.y));
-  float under = length(vPos - uOrb.xy - vec2(0., 13.)) - R;
-  float shadow = .34 * (1. - smoothstep(-20., 19., under)) * uAlpha;
+  float rim = max(0., 1. - inside / 1.1), side = exp(-pow((q.y - .08) / .2, 2.));
+  col += rim * (.1 + .5 * smoothstep(.25, .95, n.y) + .4 * side) + (.1 + .12 * side) * exp(-inside / 5.) * (.35 + side + smoothstep(.3, 1., n.y));
+  float under = length(vPos - uOrb.xy - vec2(0., 18.)) - R;
+  float shadow = .19 * (1. - smoothstep(-8., 28., under)) * uAlpha;
   float a = cover * uAlpha;
   return vec4(clamp(col, 0., 1.) * a, a + shadow * (1. - cover));
 }

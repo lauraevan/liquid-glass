@@ -7,6 +7,8 @@ export interface GlassShape {x: number; y: number; w: number; h: number; radius:
 export interface GlassOptions {
   /** Corner radius in px, or `capsule`. */
   radius?: number | 'capsule';
+  /** How far a corner reaches along the sides, in radii. 1.1 by default. */
+  smoothing?: number;
   optics?: GlassOptics;
   /** What `optics` turns into as the glass grows from the height of a bar to that of a panel. */
   grown?: GlassOptics;
@@ -438,7 +440,7 @@ class Renderer {
     const box4 = new Float32Array(MAX_SHAPES * 4), corner = new Float32Array(MAX_SHAPES * 2);
     let half = Infinity;
     shapes.forEach((q, i) => {
-      const c = continuousCorner(q.w, q.h, q.radius);
+      const c = continuousCorner(q.w, q.h, q.radius, s.options.smoothing);
       box4.set([q.x + q.w / 2, q.y + q.h / 2, q.w / 2, q.h / 2], i * 4);
       corner.set([c.extent, c.n], i * 2);
       half = Math.min(half, q.w / 2, q.h / 2);

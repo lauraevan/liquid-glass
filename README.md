@@ -52,7 +52,7 @@ Not exact, or not verified:
 
 - San Francisco and SF Symbols cannot be redistributed. Apple devices use the system font. Elsewhere it falls back to Inter or the system sans. Bring your own icons.
 - macOS control sizes and the window radius are estimates.
-- The lens profile was fitted by eye to that one capture. Siri's orb and its wave are matched by eye, and its size on a Mac is assumed to be that on an iPad. No recording of the orb on a Mac was available.
+- The lens profile was fitted by eye to that one capture. Siri's orb is fitted to pixel samples of two recordings, compressed ones, and its wave to their look. Its size on a Mac is assumed to be that on an iPad. No recording of the orb on a Mac was available.
 - Dark menus at the default and tinted levels are not fitted to screenshots. Glass thickens from bar to panel as it grows, and both ends are measured, but the sizes in between are not. The dark tinted tone rests on one sample.
 
 ## Components

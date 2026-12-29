@@ -83,10 +83,10 @@ export function opticsAt(level: number, kind: 'bar' | 'panel' | 'menu' = 'bar'):
  * tests). Degrades to a circle as the shape nears a capsule.
  */
 export interface Corner {extent: number; n: number}
-export function continuousCorner(w: number, h: number, radius: number): Corner {
+export function continuousCorner(w: number, h: number, radius: number, smoothing = 1.1): Corner {
   const half = Math.min(w, h) / 2, r = Math.min(radius, half);
   if (r <= 0) return {extent: 0, n: 2};
-  const extent = Math.min(r * 1.1, half);
+  const extent = Math.min(r * smoothing, half);
   return {extent, n: Math.max(2, -1 / Math.log2(1 - (0.292893 * r) / extent))};
 }
 
