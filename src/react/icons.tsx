@@ -22,7 +22,7 @@ export const Icons = {
   search: make(<><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></>),
   arrowUp: make(<path d="M12 19.5V5M5.5 11.5 12 5l6.5 6.5" />),
   /** Siri's own mark: a wave inside a circle. */
-  apps: make(<path d="M14.300 4.200 6.500 18.200M9.700 4.200l7.800 14M2.800 15.300h11M17.300 15.300h3.900" strokeWidth="2.200" />),
+  apps: make(<><path d="M14.22 3.42 7.42 15.47M10.58 3.42 12.36 6.49M2.58 15.78 12.8 15.78M19.33 15.78 22.09 15.78M20.0 19.69 20.31 20.22" strokeWidth="2.76" /><path fill="currentColor" stroke="none" d="M12.8 14.4C14.0 14.4 14.8 15.47 14.89 17.16L12.8 17.16ZM14.49 7.82L21.51 19.56 19.11 20.93 14.22 12.13C13.42 10.89 13.56 9.11 14.49 7.82ZM4.22 17.91C5.11 17.82 6.22 18.18 6.76 18.89L5.64 20.89 3.29 19.56Z" /><path d="M4.44 20.18 4.49 20.22" strokeWidth="2.76" /></>),
   siri: make(<><circle cx="12" cy="12" r="9.2" strokeWidth="1.8" /><path d="M3.2 12.6c4.2-.2 5.4-2.7 8.6-2.7 3.4 0 4.4 2.7 9 2.7-3.8 1.9-5.7 2.4-8.6 2.1-3.2-.4-4.6-2-9-2.1Z" fill="currentColor" stroke="none" /></>),
   expand: make(<path d="M14 5h5v5M19 5l-6.2 6.2M10 19H5v-5M5 19l6.2-6.2" />),
   mic: make(<><rect x="9" y="2.5" width="6" height="11.5" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5" /></>),

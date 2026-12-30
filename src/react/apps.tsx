@@ -19,6 +19,8 @@ export interface AppLauncherProps {
   apps: LauncherApp[];
   /** Ids of the apps used last, newest first. As many as fit make up the top row. */
   recent?: string[];
+  /** The order of the categories. Without it they come as the apps first name them. */
+  categories?: string[];
   defaultView?: 'grid' | 'list';
   /** Offers what was typed to Siri after the apps that match, or straight away when none does. */
   onAsk?: (text: string) => void;
@@ -32,7 +34,7 @@ const rank = (name: string, q: string) => { const n = name.toLowerCase(); return
 const byName = (a: LauncherApp, b: LauncherApp) => a.name.localeCompare(b.name);
 
 /** Every app on the Mac in one panel of glass: what the Apps icon in the Dock opens, and Command 1 in Search or Ask. */
-export function AppLauncher({open, onOpenChange, apps, recent = [], defaultView = 'grid', onAsk, onBack, placeholder = 'Applications'}: AppLauncherProps) {
+export function AppLauncher({open, onOpenChange, apps, recent = [], categories: order = [], defaultView = 'grid', onAsk, onBack, placeholder = 'Applications'}: AppLauncherProps) {
   const {mounted, state} = usePresence(open, 240), {level} = useGlass();
   const root = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement>(null), [pane, setPane] = useState<HTMLDivElement | null>(null);
   const [text, setText] = useState(''), [category, setCategory] = useState<string>(), [view, setView] = useState(defaultView), [phones, setPhones] = useState(true), [at, setAt] = useState(-1), [cols, setCols] = useState(7);
@@ -60,7 +62,8 @@ export function AppLauncher({open, onOpenChange, apps, recent = [], defaultView 
   const flat = groups.flatMap((g) => g.items), asks = !!q && !!onAsk, count = flat.length + Number(asks);
   // Typing picks the best match, so Return opens it.
   const on = q && at < 0 ? 0 : Math.min(at, count - 1);
-  const categories = [...new Set(apps.filter((a) => (phones || !a.phone) && a.category).map((a) => a.category!))];
+  const place = (c: string) => (order.includes(c) ? order.indexOf(c) : order.length);
+  const categories = [...new Set(apps.filter((a) => (phones || !a.phone) && a.category).map((a) => a.category!))].sort((a, b) => place(a) - place(b));
   const list = view === 'list', across = list ? 1 : cols;
 
   const run = (a: LauncherApp) => { onOpenChange(false); a.onOpen?.(); };
@@ -108,7 +111,7 @@ export function AppLauncher({open, onOpenChange, apps, recent = [], defaultView 
               <button type="button" aria-label="More" onFocus={() => { if (chosen.current) { chosen.current = false; field.current?.focus({preventScroll: true}); } }}><Icons.more /></button>
             </Menu>
           </div>
-          {categories.length > 0 && !category && !q && <div className="lg-apps-chips" role="group" aria-label="Categories">{categories.map((c) => <button key={c} type="button" onClick={() => only(c)}>{c}</button>)}</div>}
+          {categories.length > 0 && !category && !q && <div className="lg-apps-chips" role="group" aria-label="Categories">{categories.map((c) => <button key={c} type="button" onClick={() => only(c)}><span>{c}</span></button>)}</div>}
           <div ref={setPane} className="lg-apps-pane" id={`${id}-list`} role="listbox" aria-label="Apps" data-view={view} style={{'--cols': cols} as React.CSSProperties} key={category ?? ''}>
             {groups.map((g) => (
               <div key={g.id} role="group" aria-label={g.title ?? (g.id === 'recent' ? 'Recent' : 'All')} className="lg-apps-group">

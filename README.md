@@ -71,7 +71,7 @@ Not exact, or not verified:
 
 `Siri` is the orb: it drips out of the top edge as liquid, black above and clear glass below, with a wave of light that follows `level` (0 to 1). `SearchOrAsk` is what Command Space opens on the Mac. It completes and lists what `search` returns, and offers everything else to Siri. Once there are `messages` it becomes a conversation. Browsers never see Command Space on a Mac, so open it with a shortcut of your own. Both bring the look only: hearing and answering are yours to supply.
 
-`AppLauncher` shows every app in one panel: what the Apps icon in the Dock opens, and Command 1 in `SearchOrAsk` through `onShowApps`. Its size, spacing and glass are measured from the picture in Apple's macOS 27 user guide, which shows one category in light mode. The row of categories and the recent apps follow macOS 26 screenshots. Handing an unmatched search to Siri (`onAsk`), the highlight of the selected app and the dark version are this package's own.
+`AppLauncher` shows every app in one panel: what the Apps icon in the Dock opens, and Command 1 in `SearchOrAsk` through `onShowApps`. All of it is measured on macOS 27: the size, spacing and glass from the picture in Apple's user guide, the row of categories and the recent apps from screenshots of the June beta and the September release. Secondary text there is the glass less a fixed amount and a category is the glass plus one, so both keep the hue of what lies behind. `categories` sets their order. Handing an unmatched search to Siri (`onAsk`), the highlight of the selected app and the dark version are this package's own.
 
 ### Tab bars
 

@@ -25,6 +25,7 @@ const PHONE: typeof MORE = [['Health', O, white, glyph(HeartIcon, '#ff2d55')], [
 const OWN: Record<string, string> = {Mail: P, Files: U, Photos: C, Music: E, Maps: I, Notes: P, Weather: I, Settings: U};
 const app = (phone: boolean) => ([name, category, background, g]: typeof MORE[number]): LauncherApp => ({id: name, name, category, phone, icon: <AppIcon name={name} background={background} glyph={g} size={62} />});
 
+export const CATEGORIES = [P, U, S, E, C, I, O];
 export const RECENT = ['Mail', 'Notes', 'Browser', 'Calendar', 'Music', 'Messages', 'Settings'];
 export const launcherApps = (own: (name: string) => ReactNode): LauncherApp[] => [...Object.keys(OWN).map((name) => ({id: name, name, category: OWN[name], icon: own(name)})), ...MORE.map(app(false)), ...PHONE.map(app(true))];
 /** The Dock's icon for the launcher. */

@@ -515,7 +515,15 @@ await test('Search or Ask: completes, lists, grows, and turns into a conversatio
 await test('App launcher: the size, grid and glass of the picture in the macOS 27 guide', async () => {
   // The bench is laid out by `#app { height: 100% }`, as many pages are. The glass has to see through to it all the same.
   const p = await context({viewport: {width: 1512, height: 987}});
-  await p.goto(`${url}tests/launcher.html`); await p.getByRole('button', {name: 'Productivity & Finance'}).click(); await p.waitForTimeout(1200);
+  // The whole view first, from macOS 27 itself: the categories fill the row, 8 points apart, and are the glass plus 17.
+  await p.goto(`${url}tests/launcher.html?all`); await p.waitForTimeout(1200);
+  const root = await p.getByRole('dialog', {name: 'Applications'}).boundingBox(), chips = await p.locator('.lg-apps-chips button').evaluateAll((a) => a.map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }));
+  assert.equal(chips.length, 7);
+  chips.forEach((c, i) => { assert.equal(c[3], 26); if (i) assert.ok(Math.abs(c[0] - chips[i - 1][0] - chips[i - 1][2] - 8) < .1, `gap ${i}`); });
+  assert.ok(Math.abs(chips[0][0] - root.x - 20) < .1 && Math.abs(chips[6][0] + chips[6][2] - root.x - 824) < .1 && Math.abs(chips[0][1] - root.y - 67.3) < 1, 'the row of categories');
+  const shade = await pixels(p, [[Math.round(chips[1][0] + 12), Math.round(chips[1][1] - 5)], [Math.round(chips[1][0] + 12), Math.round(chips[1][1] + 4)]]);
+  near([shade[1]], [shade[0].slice(0, 3).map((v) => v + 17)], 3, 'category');
+  await p.getByRole('button', {name: 'Productivity & Finance'}).click(); await p.waitForTimeout(1200);
   const at = (q) => p.locator(q).evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), [x, y, w, h] = await at('.lg-apps');
   assert.ok(Math.abs(w - 844) < 1 && Math.abs(h - 578) < 1, `${w} x ${h}`);
   const icons = await p.locator('.lg-apps-item .lg-appicon-tile').evaluateAll((a) => a.map((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y, r.width]; }));
