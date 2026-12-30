@@ -93,6 +93,8 @@ Not exact, or not verified:
 
 Pull it down from the top right corner of the screen, push it up or tap beside the tiles to close it, and hold a module to open it. The grid, the sizes and the tone of the glass were measured in one native 3x screenshot over a dark app. How much the page behind it is dimmed is estimated from the same picture, and the opened modules are assumptions. `Player` is the full Now Playing screen, which grows out of the mini player.
 
+On iOS a `Menu` whose trigger is glass grows out of that glass and shrinks back into it.
+
 Here and on the Mac, everything moves on springs that can be interrupted. No recording of the real animations was available, so their timing is by eye.
 
 ### Mac Control Center

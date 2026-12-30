@@ -1,5 +1,5 @@
 import {useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode} from 'react';
-import {attachGlass, NEUTRAL, opticsAt, Spring, type GlassHandle, type GlassOptics, type GlassShape} from '../core';
+import {attachGlass, NEUTRAL, opticsAt, Spring, type GlassHandle, type GlassOptics, type GlassShape, nextFrame} from '../core';
 import {cx, Overlay, useControlled, useIsoLayoutEffect, useModal, usePresence} from './context';
 import {Glass, Material} from './glass';
 import {Icons} from './icons';
@@ -24,7 +24,7 @@ export function Siri({open: given, defaultOpen = false, onOpenChange, level = 0}
     if (!mounted || !layer.current) return;
     const spring = drop.current = new Spring(0, () => {}, 0.4, 0.62, 0.001);
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches, began = performance.now();
-    let heard = 0, raf = 0, last = began;
+    let heard = 0, cancel = () => {}, last = began;
     const at = () => {
       const p = spring.value, s = Math.max(-0.16, Math.min(0.16, spring.velocity / 60));
       return {y: -66 + (ORB.y + 66) * p, r: ORB.r * (0.74 + 0.26 * Math.min(1, Math.max(0, p))), s};
@@ -44,10 +44,10 @@ export function Siri({open: given, defaultOpen = false, onOpenChange, level = 0}
       heard += (want - heard) * (1 - Math.exp(-(now - last) / (want > heard ? 90 : 240)));
       last = now;
       handle.update(options);
-      raf = requestAnimationFrame(frame);
+      cancel = nextFrame(frame);
     };
-    raf = requestAnimationFrame(frame);
-    return () => { cancelAnimationFrame(raf); spring.stop(); handle.destroy(); drop.current = null; };
+    cancel = nextFrame(frame);
+    return () => { cancel(); spring.stop(); handle.destroy(); drop.current = null; };
   }, [mounted]);
   useIsoLayoutEffect(() => {
     const s = drop.current;

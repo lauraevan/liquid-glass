@@ -88,23 +88,24 @@ export interface MorphProps {
   from: () => Rect; face?: ReactNode;
   /** Where it ends up, given the height its content wants at `width`. */
   to: (height: number) => Rect; width: number;
-  optics?: Partial<GlassOptics>; thick?: boolean;
+  optics?: Partial<GlassOptics>; thick?: boolean; /** Starts out as the glass of a bar. */ swell?: boolean;
   /** 0 at the start, 1 when fully open. A little more in between. */
   onProgress?: (p: number) => void; onClosed?: () => void; /** Escape pressed inside. */ onEscape?: () => void;
   className?: string; style?: CSSProperties; label?: string; children?: ReactNode;
 }
 /** One piece of glass that grows from a tile into a panel, and shrinks back into it. */
-export function Morph({open, from, face, to, width, optics, thick = true, onProgress, onClosed, onEscape, className, style, label, children}: MorphProps) {
+export function Morph({open, from, face, to, width, optics, thick = true, swell, onProgress, onClosed, onEscape, className, style, label, children}: MorphProps) {
   const box = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null), front = useRef<HTMLDivElement>(null);
   const live = useRef({from, to, onProgress, onClosed, open}); live.current = {from, to, onProgress, onClosed, open};
-  const spring = useRef<Spring | null>(null);
+  const spring = useRef<Spring | null>(null), tall = useRef(0);
   const draw = (p: number) => {
     const el = box.current;
     if (!el || !body.current) return;
-    const a = live.current.from(), b = live.current.to(body.current.offsetHeight), s = el.style;
+    const a = live.current.from(), b = live.current.to(tall.current || body.current.offsetHeight), s = el.style;
     s.left = `${mix(a.x, b.x, p)}px`; s.top = `${mix(a.y, b.y, p)}px`;
     s.width = `${Math.max(24, mix(a.w, b.w, p))}px`; s.height = `${Math.max(24, mix(a.h, b.h, p))}px`;
     s.setProperty('--lg-radius', `${mix(a.r, b.r, clamp(p))}px`);
+    s.setProperty('--lg-thick', String(between(p, 0, 0.7)));
     body.current.style.opacity = String(between(p, 0.3, 0.75));
     body.current.style.transform = p >= 0.999 && p <= 1.001 ? '' : `scale(${mix(Math.max(0.5, a.w / b.w), 1, clamp(p, 0, 1.1))})`;
     if (front.current) { front.current.style.opacity = String(1 - between(p, 0, 0.35)); front.current.style.visibility = p > 0.4 ? 'hidden' : ''; front.current.style.width = `${a.w}px`; front.current.style.height = `${a.h}px`; }
@@ -114,9 +115,10 @@ export function Morph({open, from, face, to, width, optics, thick = true, onProg
     const s = spring.current = new Spring(0, (v) => { draw(v); if (!v && !live.current.open) live.current.onClosed?.(); }, 0.44, 0.78, 0.002);
     draw(0);
     // Content that changes height while open takes the glass along.
-    const size = new ResizeObserver(() => { if (s.value === 1) draw(1); });
+    const grow = new Spring(body.current!.offsetHeight, (v) => { tall.current = v; if (s.value === 1) draw(1); }, 0.38, 0.85);
+    const size = new ResizeObserver(() => { const h = body.current?.offsetHeight; if (!h) return; if (s.value === 1) grow.to(h); else grow.jump(h); });
     size.observe(body.current!);
-    return () => { size.disconnect(); s.stop(); };
+    return () => { size.disconnect(); s.stop(); grow.stop(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open) return;
@@ -138,7 +140,7 @@ export function Morph({open, from, face, to, width, optics, thick = true, onProg
   }, [open]);
   return (
     <div ref={box} className={cx('lg-morph', className)} style={style} role="group" tabIndex={-1} aria-label={label} data-state={open ? 'open' : 'closed'} inert={!open} onKeyDown={(e) => { if (e.key === 'Escape' && onEscape) { e.stopPropagation(); onEscape(); } }}>
-      <Material thick={thick} radius="css" optics={optics} />
+      <Material thick={thick} swell={swell} radius="css" optics={optics} />
       <div className="lg-morph-clip">
         <div ref={body} className="lg-morph-body" style={{width}}>{children}</div>
         {face && <div ref={front} className="lg-morph-face" inert aria-hidden>{face}</div>}

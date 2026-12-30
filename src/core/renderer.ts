@@ -1,3 +1,4 @@
+import {drawFrame} from './clock';
 import {continuousCorner, opticsAt, mixOptics, type GlassOptics, type GlassTone} from './optics';
 import {Mirror, type Host} from './mirror';
 import {Painter} from './painter';
@@ -10,7 +11,7 @@ export interface GlassOptions {
   /** How far a corner reaches along the sides, in radii. 1.1 by default. */
   smoothing?: number;
   optics?: GlassOptics;
-  /** What `optics` turns into as the glass grows from the height of a bar to that of a panel. */
+  /** What `optics` turns into as the glass grows from the height of a bar to that of a panel, or as `--lg-thick` goes from 0 to 1 where that is set. */
   grown?: GlassOptics;
   /** Several shapes drawn as one liquid surface, in the element's own coordinates. At most 8. */
   shapes?: () => GlassShape[];
@@ -57,6 +58,7 @@ interface Hot {/** Frames to go. */ left: number; rect?: Box; w: number; h: numb
 interface Box {x: number; y: number; r: number; b: number}
 /** A surface as it stands this frame. */
 interface Frame {
+  /** 0 for a bar, 1 for a menu, if the page decides. */ thick?: number;
   s?: Surface; host: Host; rect: Box; clip: Box; w: number; h: number; scale: number; alpha: number; order: number;
   shapes: GlassShape[]; dark: number; tint: RGB; colour?: RGB; covered: boolean;
   /** Needs drawing. */
@@ -230,7 +232,7 @@ class Renderer {
   }
   private nudge() {
     this.until = performance.now() + 250;
-    if (!this.raf) this.raf = requestAnimationFrame(this.tick);
+    if (!this.raf) { this.raf = 1; drawFrame(this.tick); }
   }
   private all = 0;
   private hot = new Map<Element, Hot>();
@@ -267,7 +269,7 @@ class Renderer {
     if (this.live) this.stage.requestPaint(); else if (this.frames.some((f) => f.go)) this.paint();
     if (!busy) for (const s of this.surfaces.values()) s.wait = false;
     // Looking around above may have asked for another frame already.
-    if (busy && !document.hidden && !this.raf) this.raf = requestAnimationFrame(this.tick);
+    if (busy && !document.hidden && !this.raf) { this.raf = 1; drawFrame(this.tick); }
   };
   /** Decides which glass to draw: what changed itself, what something changed behind, and all that overlaps those. */
   private pick(full: boolean, damage: Damage[]) {
@@ -278,7 +280,7 @@ class Renderer {
       const {s} = f;
       f.go = full;
       if (!s) continue;
-      const mark = JSON.stringify([f.rect, f.clip, f.w, f.h, f.alpha, f.dark, f.tint, f.colour, f.shapes]), reach = (s.options.optics?.diffusion ? 100 : 48);
+      const mark = JSON.stringify([f.rect, f.clip, f.w, f.h, f.alpha, f.dark, f.tint, f.colour, f.shapes, f.thick]), reach = (s.options.optics?.diffusion ? 100 : 48);
       const near = {x: f.rect.x - reach, y: f.rect.y - reach, r: f.rect.r + reach, b: f.rect.b + reach}, touched = full || damage.some((b) => (b.order === undefined || b.order < f.order) && hit(b, near));
       // Glass that moves over a part of the page that is painted already has what it needs.
       if (touched || mark !== s.mark) { s.clean = !touched && this.seen.some((b) => within(meet(f.rect, f.clip), b)); s.wait = true; }
@@ -341,14 +343,16 @@ class Renderer {
     for (const s of this.surfaces.values()) {
       const v = visible(s.el, s.host);
       if (!v) continue;
-      const c = getComputedStyle(s.el), alpha = Number(c.opacity) * Number(getComputedStyle(s.host).opacity);
-      if (alpha < 0.01 || c.visibility === 'hidden') continue;
+      const c = getComputedStyle(s.el), seen = Number(c.opacity) * Number(getComputedStyle(s.host).opacity);
+      // New glass is drawn once before it fades in, or what lies on it would show up first.
+      if ((seen < 0.01 && !s.fresh) || c.visibility === 'hidden') continue;
+      const alpha = Math.max(0.01, seen);
       const w = s.el.offsetWidth, h = s.el.offsetHeight;
       if (!w || !h) continue;
       const r = s.options.radius ?? 'capsule';
       const shapes = s.options.shapes?.().slice(0, MAX_SHAPES) ?? [{x: 0, y: 0, w, h, radius: r === 'capsule' ? 1e4 : r === 'css' ? parseFloat(c.getPropertyValue('--lg-radius')) || 0 : r}];
       const tint = c.getPropertyValue('--lg-tint-rgb').trim().split(/[\s,]+/).map((n) => Number(n) / 255) as RGB;
-      out.push({s, host: hosts.get(s.host) ?? {el: s.host, w, h}, ...v, w, h, scale: (v.rect.r - v.rect.x) / w, alpha, order: this.order.get(s.host) ?? 0, shapes,
+      out.push({s, host: hosts.get(s.host) ?? {el: s.host, w, h}, ...v, w, h, thick: s.options.grown && c.getPropertyValue('--lg-thick') ? Number(c.getPropertyValue('--lg-thick')) : undefined, scale: (v.rect.r - v.rect.x) / w, alpha, order: this.order.get(s.host) ?? 0, shapes,
         dark: Number(c.getPropertyValue('--lg-dark')) || 0, tint: tint.length === 3 ? tint : [0.98, 0.98, 0.988], colour: s.el.hasAttribute('data-tinted') ? colour(c.color) : undefined, covered: false, go: true});
     }
     for (const el of this.layers) {
@@ -512,7 +516,7 @@ class Renderer {
 
   private surface(f: Frame, s: Surface, dpr: number, dt: number) {
     const {gl, stage, W, H} = this, side = f.shapes.length ? Math.max(...f.shapes.map((q) => Math.min(q.w, q.h))) : 0;
-    const big = Math.min(1, Math.max(0, (side - 64) / 76)), depth = s.options.raised ? 1 : s.options.grown ? big * big * (3 - 2 * big) : 0;
+    const big = Math.min(1, Math.max(0, (side - 64) / 76)), depth = f.thick !== undefined ? f.thick : s.options.raised ? 1 : s.options.grown ? big * big * (3 - 2 * big) : 0;
     const thin = s.options.optics ?? opticsAt(0.5), o = s.options.grown && depth ? mixOptics(thin, s.options.grown, depth) : thin;
     const inside = meet(f.rect, f.clip);
     const region = {x: inside.x * dpr, y: inside.y * dpr, r: inside.r * dpr, b: inside.b * dpr};

@@ -47,7 +47,9 @@ export class Mirror {
     return el.localName.includes('-') ? document.createElement('div') : document.createElementNS(el.namespaceURI, el.localName);
   }
 
-  private fit(host: Host, clone: Styled) {
+  private fit(host: Host, clone: Styled, content = false) {
+    // A layer of the page keeps its background to itself, or it would lie under everything.
+    if (!content && host.el.hasAttribute('data-lg-layer')) force(clone, {background: 'none'});
     force(clone, {'box-sizing': 'border-box', width: `${host.w}px`, height: `${host.h}px`, 'min-width': '0', 'max-width': 'none', 'min-height': '0', 'max-height': 'none', flex: 'none', transition: 'none'});
   }
 
@@ -140,8 +142,9 @@ export class Mirror {
     this.stage.append(layer);
   }
   private dressContent(host: Host, c: Styled) {
-    this.fit(host, c);
-    force(c, {position: 'absolute', inset: '0 auto auto 0', margin: '0', transform: 'none', translate: 'none', scale: 'none', opacity: '1', background: 'none', 'box-shadow': 'none', visibility: 'visible'});
+    const own = host.el.hasAttribute('data-lg-layer');
+    this.fit(host, c, true);
+    force(c, {position: 'absolute', inset: '0 auto auto 0', margin: '0', transform: 'none', translate: 'none', scale: 'none', opacity: '1', ...(!own && {background: 'none'}), 'box-shadow': 'none', visibility: 'visible'});
   }
   private drop(host: Host) {
     if (!host.layer) return;

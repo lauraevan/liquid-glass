@@ -10,7 +10,9 @@
 .lg-menu[data-state='open'], .lg-popover[data-state='open'] { transform: none; transition: transform .6s var(--lg-ease); }
 [data-state='open']:is(.lg-menu, .lg-popover, .lg-alert, .lg-action-sheet, .lg-spotlight, .lg-hud) > * { opacity: 1; }
 .lg-menu { width: 238px; }
-.lg-menu-scroll { padding: 14px 0; max-height: min(70vh, 560px); overflow: auto; border-radius: 34px; }
+.lg-menu-morph > .lg-morph-clip > .lg-morph-face { left: 50%; transform: translateX(-50%); }
+.lg-morph .lg-menu, .lg-morph .lg-menu[data-state] { position: static; width: auto; transform: none; transition: none; } .lg-morph .lg-menu > * { opacity: 1; transition: none; }
+.lg-menu-scroll { padding: 14px 0; max-height: min(70vh, 560px); overscroll-behavior: contain; overflow: auto; border-radius: 34px; }
 .lg-menu-item { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 14px; margin: 0 10px; border-radius: 22px; outline: none; user-select: none; }
 .lg-menu .lg-menu-item:is(:focus, :active, [data-active]) { background: var(--lg-fill3); outline: none; }
 .lg-menu-item[aria-disabled='true'] { color: var(--lg-label3); }

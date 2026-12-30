@@ -99,7 +99,7 @@
 .lg-search-plain { height: 44px; border-radius: 99px; background: var(--lg-fill3); }
 .lg-search-plain .lg-icon { color: var(--lg-label2); }
 .lg-search-cancel { width: 48px; height: 48px; display: grid; place-items: center; font-size: 21px; animation: lg-pop .5s var(--lg-ease-bouncy); }
-.lg-token-field { flex-wrap: wrap; padding-block: 8px; gap: 6px; }
+.lg-token-field { flex-wrap: wrap; padding-block: 8px; gap: 6px; } .lg-token-field .lg-field-label { min-width: 0; margin-right: 4px; color: var(--lg-label2); }
 .lg-token-field input { min-width: 80px; }
 .lg-token { display: inline-flex; align-items: center; gap: 4px; padding: 2px 5px 2px 10px; border-radius: 99px; background: color-mix(in srgb, var(--lg-accent) 18%, transparent); color: var(--lg-accent); font-size: 15px; }
 .lg-token button { font-size: 11px; display: grid; place-items: center; width: 16px; height: 16px; }

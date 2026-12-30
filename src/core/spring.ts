@@ -1,9 +1,11 @@
+import {nextFrame} from './clock';
+
 /** A small interruptible spring, described the way SwiftUI does: response in seconds and damping ratio. `rest` is how close counts as arrived. */
 export class Spring {
   value: number;
   target: number;
   velocity = 0;
-  private raf = 0;
+  private cancel?: () => void;
   private last = 0;
 
   constructor(initial: number, private onFrame: (value: number, velocity: number) => void, public response = 0.35, public damping = 0.8, private rest = 0.05) {
@@ -13,7 +15,7 @@ export class Spring {
   to(target: number) {
     this.target = target;
     if (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches) return this.jump(target);
-    if (!this.raf) { this.last = performance.now(); this.raf = requestAnimationFrame(this.tick); }
+    if (!this.cancel) { this.last = performance.now(); this.cancel = nextFrame(this.tick); }
   }
 
   jump(value: number) {
@@ -23,7 +25,7 @@ export class Spring {
     this.onFrame(value, 0);
   }
 
-  stop() { cancelAnimationFrame(this.raf); this.raf = 0; }
+  stop() { this.cancel?.(); this.cancel = undefined; }
 
   private tick = (now: number) => {
     let dt = Math.min(0.064, Math.max(0, (now - this.last) / 1000));
@@ -37,6 +39,6 @@ export class Spring {
     }
     if (Math.abs(this.velocity) < this.rest * 10 && Math.abs(this.value - this.target) < this.rest) return this.jump(this.target);
     this.onFrame(this.value, this.velocity);
-    this.raf = requestAnimationFrame(this.tick);
+    this.cancel = nextFrame(this.tick);
   };
 }

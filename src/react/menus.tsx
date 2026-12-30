@@ -1,8 +1,9 @@
 import {NEUTRAL} from '../core';
-import {cloneElement, useEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode} from 'react';
+import {cloneElement, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode} from 'react';
 import {cx, Overlay, rectOf, useControlled, useGlass, usePlacement, usePresence, type Anchor, type Side} from './context';
 import {Glass, Material} from './glass';
 import {Icons} from './icons';
+import {Morph, useLinger} from './motion';
 
 export interface MenuItem {
   label: ReactNode; detail?: ReactNode; icon?: ReactNode; shortcut?: string;
@@ -18,13 +19,15 @@ const anyChecked = (items: MenuEntry[]): boolean => items.some((e) => (isItem(e)
 interface MenuPanelProps {
   items: MenuEntry[]; anchor: Anchor; side?: Side; align?: 'start' | 'center' | 'end'; gap?: number;
   open: boolean; onClose: (all?: boolean) => void; minWidth?: number; label?: string; submenu?: boolean; before?: ReactNode;
+  /** Glass that the menu grows out of and shrinks back into, in its place. */ source?: HTMLElement | null;
 }
 /** The floating list behind every menu. Usually reached through `Menu`, `ContextMenu` or `PopUpButton`. */
-export function MenuPanel({items, anchor, side = 'bottom', align = 'start', gap = 8, open, onClose, minWidth, label, submenu, before}: MenuPanelProps) {
-  const {platform} = useGlass();
+export function MenuPanel({items, anchor, side = 'bottom', align = 'start', gap = 8, open, onClose, minWidth, label, submenu, before, source}: MenuPanelProps) {
+  const {platform, overlay} = useGlass();
   const mac = platform === 'macos';
   const ref = useRef<HTMLDivElement>(null);
-  const {mounted, state} = usePresence(open, 260);
+  const seen = usePresence(open, 260), [kept, drop] = useLinger(source && open ? source : null);
+  const mounted = kept ? true : !source && seen.mounted, state = kept ? (open ? 'open' : 'closed') : seen.state;
   const placed = usePlacement(ref, mounted ? anchor : null, side, align, gap);
   const [sub, setSub] = useState<{key: string; items: MenuEntry[]; anchor: Anchor} | null>(null);
   const checks = anyChecked(items);
@@ -92,6 +95,21 @@ export function MenuPanel({items, anchor, side = 'bottom', align = 'start', gap 
   });
 
   if (!mounted) return null;
+  if (kept) {
+    const width = Math.max(238, minWidth ?? 0), a = {l: anchor.left, t: anchor.top, r: anchor.right, b: anchor.bottom};
+    const o = overlay!.getBoundingClientRect(), mid = (a.l + a.r) / 2 - o.left - o.width / 2;
+    const x = Math.abs(mid) < 40 ? (a.l + a.r - width) / 2 : mid > 0 ? a.r - width : a.l;
+    return (
+      <Overlay>
+        {open && <div className="lg-scrim-clear" onPointerDown={(e) => { e.preventDefault(); onClose(true); }} onContextMenu={(e) => { e.preventDefault(); onClose(true); }} />}
+        <Morph swell open={open} className="lg-menu-morph" width={width} face={<Likeness of={kept} />} onProgress={(p) => { kept.style.transition = p ? 'none' : ''; kept.style.opacity = p ? '0' : ''; }} onClosed={() => { kept.style.opacity = kept.style.transition = ''; drop(); }}
+          from={() => ({x: a.l - o.left, y: a.t - o.top, w: a.r - a.l, h: a.b - a.t, r: Math.min(a.b - a.t, a.r - a.l) / 2})}
+          to={(h) => ({x: Math.max(8, Math.min(x - o.left, o.width - width - 8)), y: a.t - o.top + h > o.height - 8 ? Math.max(8, Math.min(a.b - o.top, o.height - 8) - h) : a.t - o.top, w: width, h, r: 34})}>
+          <div ref={ref} role="menu" aria-label={label} tabIndex={-1} className="lg-menu" data-state={state} onKeyDown={onKeyDown}><div className="lg-menu-scroll">{render(items)}</div></div>
+        </Morph>
+      </Overlay>
+    );
+  }
   const panel = (
     <>
       {!submenu && open && <div className="lg-scrim-clear" onPointerDown={(e) => { e.preventDefault(); onClose(true); }} onContextMenu={(e) => { e.preventDefault(); onClose(true); }} />}
@@ -106,17 +124,33 @@ export function MenuPanel({items, anchor, side = 'bottom', align = 'start', gap 
   return submenu ? panel : <Overlay>{panel}</Overlay>;
 }
 
+/** A lifeless copy of what lies on a piece of glass, to fade out while that glass changes shape. */
+function Likeness({of}: {of: HTMLElement}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const c = of.cloneNode(true) as HTMLElement;
+    c.querySelectorAll('.lg-material').forEach((m) => m.remove());
+    c.removeAttribute('id'); c.style.cssText += ';opacity:1;transform:none;margin:0;width:100%;height:100%';
+    ref.current!.replaceChildren(c);
+  }, [of]);
+  return <div ref={ref} />;
+}
+
 export interface MenuProps {items: MenuEntry[]; children: ReactElement<HTMLAttributes<HTMLElement>>; side?: Side; align?: 'start' | 'center' | 'end'; label?: string}
-/** Pull-down menu that grows out of its trigger. */
+/** Pull-down menu. On iOS the glass of its trigger grows into it. */
 export function Menu({items, children, side = 'bottom', align = 'start', label}: MenuProps) {
   const {platform} = useGlass();
   const [anchor, setAnchor] = useState<Anchor | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false), [source, setSource] = useState<HTMLElement | null>(null);
+  const show = (e: HTMLElement) => {
+    const glass = platform === 'ios' && side === 'bottom' ? e.closest<HTMLElement>('.lg-glass') : null, own = glass && glass.offsetWidth <= 238 && glass.offsetHeight <= 70 ? glass : null;
+    setSource(own); setAnchor(rectOf(own ?? e)); setOpen(true);
+  };
   const trigger = cloneElement(children, {
     'aria-haspopup': 'menu', 'aria-expanded': open,
-    onClick: (e: React.MouseEvent<HTMLElement>) => { children.props.onClick?.(e); setAnchor(rectOf(e.currentTarget)); setOpen(true); },
+    onClick: (e: React.MouseEvent<HTMLElement>) => { children.props.onClick?.(e); show(e.currentTarget); },
   } as HTMLAttributes<HTMLElement>);
-  return <>{trigger}{anchor && <MenuPanel items={items} anchor={anchor} side={side} align={align} gap={platform === 'macos' ? 4 : 8} open={open} label={label} onClose={() => setOpen(false)} />}</>;
+  return <>{trigger}{anchor && <MenuPanel items={items} anchor={anchor} side={side} align={align} gap={platform === 'macos' ? 4 : 8} source={source} open={open} label={label} onClose={() => setOpen(false)} />}</>;
 }
 
 export interface ContextMenuProps extends HTMLAttributes<HTMLDivElement> {items: MenuEntry[]; preview?: ReactNode}
@@ -175,9 +209,10 @@ export function Popover({trigger, children, open, onOpenChange, side = 'bottom',
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const ref = useRef<HTMLDivElement>(null), wrap = useRef<HTMLSpanElement>(null);
   const {mounted, state} = usePresence(isOpen, 260);
+  // Placed before the first paint, so that it has somewhere to grow from.
+  useLayoutEffect(() => { if (isOpen) setAnchor(rectOf(wrap.current!.firstElementChild!)); }, [isOpen]);
   useEffect(() => {
     if (!isOpen) return;
-    setAnchor(rectOf(wrap.current!.firstElementChild!));
     const before = document.activeElement as HTMLElement | null;
     const t = setTimeout(() => ref.current?.focus({preventScroll: true}), 40);
     return () => { clearTimeout(t); before?.focus?.({preventScroll: true}); };

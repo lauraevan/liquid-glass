@@ -175,6 +175,10 @@ await test('menu: opens focused, arrows move, submenu unfolds, Escape restores f
   await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   assert.equal(await page.locator('body [role=menu]').count(), 0);
   assert.ok(await b.evaluate((e) => e === document.activeElement));
+  // The button turns into the menu, so it is out of sight meanwhile and has to come back.
+  await b.click(); await page.waitForTimeout(700); assert.equal(await b.evaluate((e) => getComputedStyle(e).opacity), '0');
+  const [m, t] = [await page.locator('body .lg-menu-morph').boundingBox(), await b.boundingBox()]; assert.ok(Math.abs(m.y - t.y) < 1 && m.x < t.x + t.width && m.x + m.width > t.x);
+  await page.keyboard.press('Escape'); await page.locator('body .lg-menu-morph').waitFor({state: 'detached', timeout: 5000}); assert.equal(await b.evaluate((e) => e.style.opacity), '');
 });
 await test('alert: 320 wide, traps focus, Escape closes', async () => {
   await card('Alerts, sheets, banners').getByRole('button', {name: 'Alert', exact: true}).click();

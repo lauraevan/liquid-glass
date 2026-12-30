@@ -15,7 +15,7 @@ export interface WindowProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title
 export function Window({title, subtitle, toolbar, leading, sidebar, inspector, active = true, width, height, onClose, onMinimize, onZoom, className, style, children, ...rest}: WindowProps) {
   const [scrolled, setScrolled] = useState(false);
   return (
-    <div {...rest} role={rest.role ?? 'group'} aria-label={typeof title === 'string' ? title : undefined} className={cx('lg-window', className)} data-inactive={!active || undefined} data-sidebar={sidebar ? '' : undefined} style={{...style, width, height}}>
+    <div data-lg-layer="" {...rest} role={rest.role ?? 'group'} aria-label={typeof title === 'string' ? title : undefined} className={cx('lg-window', className)} data-inactive={!active || undefined} data-sidebar={sidebar ? '' : undefined} style={{...style, width, height}}>
       <div className="lg-traffic">
         <button type="button" aria-label="Close" onClick={onClose}><Icons.close strokeWidth={4} /></button>
         <button type="button" aria-label="Minimise" onClick={onMinimize}><Icons.minus strokeWidth={4} /></button>

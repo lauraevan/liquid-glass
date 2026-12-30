@@ -47,8 +47,8 @@ export function RatingIndicator({value, defaultValue = 0, max = 5, onChange, rea
     : <button key={i} type="button" role="radio" aria-checked={v === i + 1} aria-label={`${i + 1} stars`} data-on={i < (hover || v) || undefined} onPointerEnter={() => setHover(i + 1)} onClick={() => set(i + 1 === v ? 0 : i + 1)}><Icons.star /></button>)}</span>;
 }
 export const Badge = ({children, color, className}: {children: ReactNode; color?: string; className?: string}) => <span className={cx('lg-badge lg-badge-inline', className)} style={{background: color}}>{children}</span>;
-export const Avatar = ({name, src, size = 40}: {name: string; src?: string; size?: number}) => (
-  <span className="lg-avatar" role="img" aria-label={name} style={{width: size, height: size, fontSize: size * 0.4}}>{src ? <img alt="" src={src} /> : name.split(' ').map((s) => s[0]).join('').slice(0, 2)}</span>
+export const Avatar = ({name, src, size = 40, color}: {name: string; src?: string; size?: number; color?: string}) => (
+  <span className="lg-avatar" role="img" aria-label={name} style={{width: size, height: size, fontSize: size * 0.4, background: color && `linear-gradient(color-mix(in srgb, ${color}, #fff 28%), ${color})`}}>{src ? <img alt="" src={src} /> : name.split(' ').map((s) => s[0]).join('').slice(0, 2)}</span>
 );
 export const Divider = ({vertical}: {vertical?: boolean}) => <hr className="lg-divider" aria-orientation={vertical ? 'vertical' : undefined} />;
 

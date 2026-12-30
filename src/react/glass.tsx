@@ -15,6 +15,8 @@ export interface MaterialProps {
   optics?: Partial<GlassOptics>;
   /** Heavier diffusion, for surfaces that carry a lot of content. */
   thick?: boolean;
+  /** With `thick`: starts as thin as a bar and thickens as `--lg-thick` goes from 0 to 1. */
+  swell?: boolean;
   /** No rim light, edge or shadow, for bars that meet the window edge. */
   flat?: boolean;
   /** Black at the top that clears downwards, as on Siri's glass. See `GlassOptions`. */
@@ -29,12 +31,12 @@ export function resolveOptics(variant: GlassVariant, level: number, extra?: Part
 }
 
 /** The bare glass layer. Fills its nearest positioned ancestor; put content next to it, not inside. */
-export function Material({variant = 'regular', radius = 'capsule', smoothing, tint, optics, thick, flat, shade, className, style}: MaterialProps) {
+export function Material({variant = 'regular', radius = 'capsule', smoothing, tint, optics, thick, swell, flat, shade, className, style}: MaterialProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const handle = useRef<GlassHandle | null>(null);
   const {level} = useGlass();
-  const resolved = resolveOptics(variant, level, optics, thick ? 'menu' : 'bar');
-  const grown = thick || flat || optics || tint || variant.endsWith('lens') || variant === 'pill' ? undefined : resolveOptics(variant, level, undefined, 'panel');
+  const resolved = resolveOptics(variant, level, optics, thick && !swell ? 'menu' : 'bar');
+  const grown = swell ? resolveOptics(variant, level, optics, 'menu') : thick || flat || optics || tint || variant.endsWith('lens') || variant === 'pill' ? undefined : resolveOptics(variant, level, undefined, 'panel');
   const options = {radius, smoothing, optics: resolved, grown, flat: flat || variant === 'pill', raised: thick, shade};
   const key = JSON.stringify(options);
   useIsoLayoutEffect(() => {
