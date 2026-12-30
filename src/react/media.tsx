@@ -1,4 +1,4 @@
-import {useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode} from 'react';
+import {useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type PointerEvent, type ReactNode} from 'react';
 import {Spring} from '../core';
 import {cx, Overlay, useControlled, useModal} from './context';
 import {Icons} from './icons';
@@ -145,5 +145,22 @@ export function Player({open, onOpenChange, from, actions, footer, color = '#3a3
         </div>
       </div>
     </Overlay>
+  );
+}
+
+export interface NowPlayingBarProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title' | 'onPlay'>, Pick<NowPlaying, 'title' | 'artist' | 'artwork' | 'playing' | 'onPlay' | 'onNext'> {
+  /** Pressing the title opens the full player. */
+  onOpen?: () => void;
+}
+/** What is playing, for the `accessory` of a tab bar. Next goes away once the bar is minimised. */
+export function NowPlayingBar({title, artist, artwork, playing, onPlay, onNext, onOpen, className, ...rest}: NowPlayingBarProps) {
+  const words = <><b>{title}</b><span>{artist}</span></>;
+  return (
+    <div {...rest} className={cx('lg-now-bar', className)}>
+      {artwork && <span className="lg-now-art">{artwork}</span>}
+      {onOpen ? <button type="button" className="lg-now-words" onClick={onOpen}>{words}</button> : <span className="lg-now-words">{words}</span>}
+      <button type="button" className="lg-now-play" aria-label={playing ? 'Pause' : 'Play'} onClick={onPlay}>{playing ? <Icons.pause /> : <Icons.play />}</button>
+      {onNext && <button type="button" className="lg-now-next" aria-label="Next" onClick={onNext}><Icons.forward /></button>}
+    </div>
   );
 }

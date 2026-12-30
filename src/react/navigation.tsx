@@ -128,7 +128,7 @@ export function TabBar<T extends string = string>({items, value, defaultValue, o
       style={{...style, ...(tint && {'--lg-accent': tint})} as CSSProperties}>
       {accessory && <Glass variant={glass} className="lg-tab-accessory">{accessory}</Glass>}
       {onSidebar && <Glass as="button" interactive variant={glass} className="lg-tab-side" aria-label="Show sidebar" onClick={onSidebar}><span className="lg-icon"><Icons.sidebar /></span></Glass>}
-      <Glass variant={glass} className="lg-tabs" data-held={lens.held || undefined}>
+      <Glass variant={glass} className="lg-tabs" data-held={lens.held || undefined} data-glow={lens.held || undefined}>
         <div ref={track} role="tablist" className="lg-tabs-track" inert={small} data-none={found < 0 || undefined} {...lens.handlers}>
           <span className="lg-pill"><Material variant="pill" /></span>
           {main.map((t, i) => {

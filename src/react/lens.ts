@@ -13,7 +13,7 @@ export function useLensTrack(track: RefObject<HTMLElement | null>, index: number
   const spring = useRef<Spring | null>(null);
   const lift = useRef<Spring | null>(null);
   const landAfter = useRef(0);
-  const size = useRef({item: 0, height: 0, width: 0, gx: 0, gy: 0, centres: [] as number[]});
+  const size = useRef({item: 0, height: 0, width: 0, gx: 0, gy: 0, inset: 0, centres: [] as number[]});
   const drag = useRef<{id: number; at: number} | null>(null);
   const swallow = useRef(false);
 
@@ -36,6 +36,8 @@ export function useLensTrack(track: RefObject<HTMLElement | null>, index: number
     const w = (item + 2 * gx * l) * (1 + s * 0.6), h = (height + 2 * gy * l) * (1 - s), left = x.value - w / 2, top = (height - h) / 2;
     const set = (k: string, v: string) => t.style.setProperty(k, v);
     set('--lg-x', `${left}px`); set('--lg-y', `${top}px`); set('--lg-w', `${w}px`); set('--lg-h', `${h}px`); set('--lg-track-w', `${width}px`);
+    // The bar lights up around the lens.
+    t.parentElement?.style.setProperty('--lg-px', `${x.value + size.current.inset}px`);
     set('--lg-show', String(Math.min(1, Math.max(0, l * 3))));
     const lifted = up.target > 0 || l > 0.01;
     if (lifted !== t.hasAttribute('data-lifted')) t.toggleAttribute('data-lifted', lifted);
@@ -52,7 +54,7 @@ export function useLensTrack(track: RefObject<HTMLElement | null>, index: number
     const measure = () => {
       const el = items()[index] ?? items()[0];
       const css = getComputedStyle(t), px = (k: string) => parseFloat(css.getPropertyValue(k)) || 0;
-      if (el) size.current = {item: el.offsetWidth, height: el.offsetHeight, width: t.offsetWidth, gx: px('--lg-grow-x'), gy: px('--lg-grow-y'), centres: items().map((e) => e.offsetLeft + e.offsetWidth / 2)};
+      if (el) size.current = {item: el.offsetWidth, height: el.offsetHeight, width: t.offsetWidth, gx: Math.max(px('--lg-grow-x') * .7, px('--lg-grow-x') - Math.max(0, el.offsetWidth - 77) * .3), inset: t.offsetLeft, gy: px('--lg-grow-y'), centres: items().map((e) => e.offsetLeft + e.offsetWidth / 2)};
       if (!drag.current) spring.current!.jump(centreOf(index));
     };
     measure();

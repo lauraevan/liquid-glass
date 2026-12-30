@@ -18,7 +18,7 @@
 
 .lg-tabbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 21px 25px; }
 .lg-tabs { height: 62px; padding: 4px; flex: 0 1 auto; max-width: 100%; transition: width .5s var(--lg-ease), transform .4s cubic-bezier(.3, 1.3, .5, 1); }
-.lg-tabs:has(> [data-lifted]) { transform: scale(1.048); }
+.lg-tabs:has(> [data-lifted]) { transform: translateY(-.8px) scale(1.02, 1.05); }
 .lg-tabbar:has(.lg-tab-prominent) .lg-tabs { max-width: calc(100% - 70px); }
 .lg-tabs-track { position: relative; display: flex; isolation: isolate; touch-action: none; transition: opacity .2s; }
 .lg-tabs-track button, .lg-tabs-track .lg-tab-copy { width: 77px; flex: 1 1 77px; min-width: 0; height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; position: relative; z-index: 1; border-radius: 27px; font-size: 10px; line-height: 12px; padding-bottom: 1px; font-weight: 500; letter-spacing: .1px; }
@@ -63,3 +63,8 @@
 .lg-tabbar[data-searching] { flex-wrap: nowrap; } .lg-tabbar[data-searching] .lg-tabs { width: 48px; height: 48px; padding: 0; flex: none; } .lg-tabbar[data-searching] .lg-tabs-track { opacity: 0; pointer-events: none; position: absolute; } .lg-tabbar[data-searching] .lg-tab-mini { opacity: 1; pointer-events: auto; color: inherit; } .lg-tabbar[data-searching] .lg-tab-accessory { display: none; }
 .lg-tab-search { flex: 1; min-width: 0; animation: lg-tab-search .45s var(--lg-ease); } @keyframes lg-tab-search { from { margin-left: calc(100% - 110px); } }
 .lg-tabbar[data-layout='compact'] .lg-tabs-track .lg-badge { transform: translate(-5px, -4px) scale(.8); }
+.lg-now-bar { flex: 1; min-width: 0; display: flex; align-items: center; margin-right: -9px; }
+.lg-now-art { flex: none; width: 30px; height: 30px; margin-right: 8px; border-radius: 5px; overflow: hidden; display: grid; } .lg-now-art > * { width: 100%; height: 100%; object-fit: cover; }
+.lg-now-words { flex: 1; min-width: 0; text-align: start; line-height: 17px; } .lg-now-words > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 400; } .lg-now-words > b { font-size: 15px; font-weight: 600; }
+.lg-now-play, .lg-now-next { flex: none; width: 43.5px; height: 44px; display: grid; place-items: center; font-size: 22px; } .lg-now-next { font-size: 29px; } .lg-now-bar button:active svg { opacity: .5; }
+.lg-tabbar[data-minimized] .lg-now-next { display: none; }

@@ -44,7 +44,7 @@ type RGB = [number, number, number];
 interface Program {p: WebGLProgram; u: (n: string) => WebGLUniformLocation | null}
 interface Surface {
   el: HTMLElement; host: HTMLElement; options: GlassOptions; canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D;
-  glow: number; glowAt: [number, number]; at: [number, number];
+  glow: number; even: boolean; glowAt: [number, number]; at: [number, number];
   /** Where and how it was last drawn, and whether its options changed since. */
   mark: string; fresh: boolean;
   /** The painted page is still right around it. */
@@ -204,7 +204,7 @@ class Renderer {
     const canvas = document.createElement('canvas');
     canvas.style.cssText = `position:absolute;left:${-PAD}px;top:${-PAD}px;width:calc(100% + ${PAD * 2}px);height:calc(100% + ${PAD * 2}px);max-width:none;pointer-events:none`;
     el.append(canvas);
-    const s: Surface = {el, host: el.parentElement!, options, canvas, ctx: canvas.getContext('2d')!, glow: 0, glowAt: [0, 0], at: [-PAD, -PAD], mark: '', fresh: true, clean: false, wait: true};
+    const s: Surface = {el, host: el.parentElement!, options, canvas, ctx: canvas.getContext('2d')!, glow: 0, even: false, glowAt: [0, 0], at: [-PAD, -PAD], mark: '', fresh: true, clean: false, wait: true};
     this.surfaces.set(el, s);
     this.source.setHost(s.host, true);
     this.stale = true;
@@ -284,7 +284,7 @@ class Renderer {
       const near = {x: f.rect.x - reach, y: f.rect.y - reach, r: f.rect.r + reach, b: f.rect.b + reach}, touched = full || damage.some((b) => (b.order === undefined || b.order < f.order) && hit(b, near));
       // Glass that moves over a part of the page that is painted already has what it needs.
       if (touched || mark !== s.mark) { s.clean = !touched && this.seen.some((b) => within(meet(f.rect, f.clip), b)); s.wait = true; }
-      f.go = touched || s.fresh || s.glow > 0 || s.host.dataset.pressed !== undefined || mark !== s.mark;
+      f.go = touched || s.fresh || s.glow > 0 || s.host.dataset.pressed !== undefined || s.host.dataset.glow !== undefined || mark !== s.mark;
       s.mark = mark;
     }
     if (!full) this.spread();
@@ -521,9 +521,10 @@ class Renderer {
     const inside = meet(f.rect, f.clip);
     const region = {x: inside.x * dpr, y: inside.y * dpr, r: inside.r * dpr, b: inside.b * dpr};
     const back = this.blur(region, o.frost * f.scale * dpr, 1);
-    const wide = o.diffusion > 0 ? this.blur(region, SCATTER * f.scale * dpr, 3) : null;
+    const vivid = o.vivid * f.dark, wide = o.diffusion > 0 ? this.blur(region, (SCATTER - 16 * vivid) * f.scale * dpr, 3) : null;
 
-    const pressed = s.host.dataset.pressed !== undefined;
+    const all = s.host.dataset.glow !== undefined, pressed = all || s.host.dataset.pressed !== undefined;
+    if (pressed) s.even = all;
     if (pressed) s.glowAt = [parseFloat(s.host.style.getPropertyValue('--lg-px')) || f.w / 2, parseFloat(s.host.style.getPropertyValue('--lg-py')) || f.h / 2];
     s.glow += ((pressed ? 1 : 0) - s.glow) * (1 - Math.exp(-dt * (pressed ? 18 : 7)));
     if (s.glow > 0.004 && !pressed) this.nudge(); else if (!pressed) s.glow = 0;
@@ -551,6 +552,7 @@ class Renderer {
     else gl.uniform2f(u('uBend'), flat ? 0 : o.refraction * bevel(half * 2), Math.max(0.01, Math.min(half * 0.7, o.falloff)));
     gl.uniform1f(u('uDiffusion'), wide ? o.diffusion : 0);
     gl.uniform1f(u('uDispersion'), o.dispersion);
+    gl.uniform1f(u('uVivid'), wide ? vivid : 0);
     gl.uniform1f(u('uMagnify'), o.magnify);
     gl.uniform3f(u('uTone'), tone('gain'), tone('lift') / 255, tone('saturation'));
     gl.uniform4f(u('uTint'), ...f.tint, o.wash);
@@ -566,7 +568,7 @@ class Renderer {
     const orb = s.options.orb?.();
     gl.uniform4f(u('uOrb'), orb?.x ?? 0, orb?.y ?? 0, orb?.r ?? 0, orb?.level ?? 0);
     gl.uniform1f(u('uTime'), orb?.time ?? 0);
-    gl.uniform3f(u('uGlow'), s.glowAt[0], s.glowAt[1], s.glow * mix(1, 0.55));
+    gl.uniform4f(u('uGlow'), s.glowAt[0], s.glowAt[1], s.glow * mix(1, 0.55), s.even ? 1 : 0);
     gl.uniform1i(u('uTex'), 0);
     gl.uniform1i(u('uWide'), 1);
     const place = (b: NonNullable<typeof back>, map: string, bounds: string) => {

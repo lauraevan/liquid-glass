@@ -48,7 +48,7 @@ uniform vec4 uMap, uBounds;         // glass px to uv of the direct image: scale
 uniform vec4 uWideMap, uWideBounds; // the same for the scattered one
 uniform vec2 uCentre;
 uniform vec2 uBend;         // displacement at the rim, falloff
-uniform float uDiffusion, uDispersion, uMagnify, uPx, uAlpha;
+uniform float uDiffusion, uVivid, uDispersion, uMagnify, uPx, uAlpha;
 uniform vec3 uTone;         // gain, lift, saturation
 uniform vec4 uTint;         // surface colour, coverage in a
 uniform vec4 uColour;       // prominent colour, coverage in a
@@ -56,7 +56,7 @@ uniform vec4 uEdge;         // rim light, hairline on top and bottom, hairline o
 uniform vec3 uRim;          // rim light of its own, share taken from the backdrop, and its strength
 uniform float uShadow, uDark, uLens;
 uniform vec2 uDepth;        // how much this is a bar, how much a panel
-uniform vec3 uGlow;         // position xy, strength
+uniform vec4 uGlow;         // position xy, strength, and 1 to light the whole bar
 uniform vec2 uShade;        // where the black starts to clear, light let through at the bottom (negative: none)
 uniform vec4 uOrb;          // Siri's orb: centre xy, radius, voice level
 uniform float uTime;
@@ -97,16 +97,10 @@ float field(vec2 p) {
   }
   return d;
 }
+vec3 scattered(vec2 p) { return texture(uWide, clamp(p * uWideMap.xy + uWideMap.zw, uWideBounds.xy, uWideBounds.zw)).rgb; }
 vec3 behind(vec2 p) {
   vec3 c = texture(uTex, clamp(p * uMap.xy + uMap.zw, uBounds.xy, uBounds.zw)).rgb;
-  if (uDiffusion > 0.) c = mix(c, texture(uWide, clamp(p * uWideMap.xy + uWideMap.zw, uWideBounds.xy, uWideBounds.zw)).rgb, uDiffusion);
-  return c;
-}
-/** Where the bevel stretches one line of the backdrop into stripes, it is read along the edge as well, over the length of t, which evens them out. */
-vec3 smooth_(vec2 p, vec2 t) {
-  if (dot(t, t) < .04) return behind(p);
-  vec3 c = behind(p) * .28;
-  for (int i = 1; i < 4; i++) { float k = float(i) / 3.; c += (behind(p + t * k) + behind(p - t * k)) * (i == 1 ? .19 : i == 2 ? .115 : .055); }
+  if (uDiffusion > 0. && uVivid < 1.) c = mix(c, scattered(p), uDiffusion * (1. - uVivid));
   return c;
 }
 
@@ -186,11 +180,12 @@ void main() {
       vec2 most = mix(vec2(uEdge.z, uEdge.y), vec2(uEdge.z * .485, uEdge.y * .54), bright), reach = mix(vec2(.27, .57), vec2(.47, .68), bright);
       line = min(1., mix(most.x * exp(-beyond / reach.x), most.y * exp(-beyond / reach.y), upright * upright)) * (1. - smoothstep(.55, .85, beyond));
     }
+    else if (!knob) line = max(line, .8 * uDark * uLens * (1. - smoothstep(.25, .75, beyond)));
     if (knob) line = uEdge.z * (1. - smoothstep(.45, 1.15, beyond));
     // The shadow of a lens falls 8px lower and is lightest right where the two touch.
     float under = field(vPos - vec2(0., 8.)) + 2.5;
     vec2 m;
-    float shade = knob ? uShadow * smoothstep(-6., 6., beyond) * (1. - smoothstep(-7., 17., edge(vPos - vec2(0., 7.), uShape[0], uCorner[0], m))) : uLens > 0. ? uLens * uShadow * exp(-under * under / 27.) : uShadow > 0. ? uShadow * (1. - smoothstep(-10., 26., field(vPos - vec2(0., 4.)))) : 0.;
+    float shade = knob ? uShadow * smoothstep(-6., 6., beyond) * (1. - smoothstep(-7., 17., edge(vPos - vec2(0., 7.), uShape[0], uCorner[0], m))) : uLens > 0. ? uLens * uShadow * (1. - uDark) * exp(-under * under / 27.) : uShadow > 0. ? uShadow * (1. - smoothstep(-10., 26., field(vPos - vec2(0., 4.)))) : 0.;
     outside = vec4(0., 0., 0., (1. - (1. - line) * (1. - shade)) * uAlpha);
     if (cover <= 0.) { o = outside; return; }
   }
@@ -203,20 +198,20 @@ void main() {
   vec2 pull = n * out_;
   pull.y *= mix(1., smoothstep(3., 11., abs(vPos.y - uShape[0].y)), uLens);
   float rise = clamp(1. - inside / uBend.y, 0., 1.);
-  float turn = uLens > 0. ? 1. : (1. - uBend.x / uBend.y * rise / sqrt(max(1e-3, 1. - rise * rise))) / .7;
-  vec2 along = uLens > 0. ? vec2(0.) : vec2(-n.y, n.x) * 9. * smoothstep(0., .25, rise) * exp(-turn * turn);
   float amount = uLens > 0. ? exp(-inside / uBend.y) : (1. - sqrt(1. - rise * rise)) * whole;
   vec2 bend = -n * uBend.x * amount + pull, base = vPos + (vPos - uCentre) * (1. / uMagnify - 1.);
   if (uLens > 0. && uDispersion > 0.) {
     // The lens over tabs and segments. Along its flat top and bottom it shows a band of what lies outside the bar.
-    // Around the ends the depth it looks at stops falling 12px in, so artwork there flares out to the rim.
+    // Around the ends the depth it looks at stops falling 9px in, so artwork there flares out to the rim.
     // A lens with little spread is for plain words: it bends the ends less, so that letters there stay letters.
-    float calm = 1. - min(1., uDispersion / .3), flat_ = smoothstep(mix(.84, .55, calm), mix(.95, 1., calm), upright), small = min(1., uShape[0].w / 34.), far = inside / small;
-    float outward = 6.8 * exp(-(far - 6.) * (far - 6.) / 22.), inward = 1.8 * log(1. + exp((11.5 - far) / 2.));
+    float calm = 1. - min(1., uDispersion / .3), flat_ = smoothstep(mix(.76, .55, calm), mix(.96, 1., calm), upright), small = min(1., uShape[0].w / 34.), far = inside / small;
+    float outward = 6.8 * exp(-(far - 6.) * (far - 6.) / 22.), inward = 1.45 * log(1. + exp((8.5 - far) / 1.6));
+    // Just inside that band the middle is drawn towards the edge, so labels sit lower than their neighbours outside.
+    outward -= (1. - calm) * 2.6 * exp(-(far - 15.5) * (far - 15.5) / 22.);
     bend = n * small * (mix(-inward * mix(1., .3, calm), outward, flat_) - mix(10., 3., calm) * exp(-far / .6));
   }
-  vec3 col = smooth_(base + bend, along);
-  if (uDispersion > 0. && inside < (uLens > 0. ? 16. : uBend.y)) {
+  vec3 col = behind(base + bend);
+  if (uDispersion > 0. && uVivid < 1. && inside < (uLens > 0. ? 16. : uBend.y)) {
     if (uLens > 0.) {
       // A lens spreads the spectrum smoothly instead of showing three separate copies.
       vec3 sum = vec3(0.), total = vec3(0.);
@@ -228,21 +223,27 @@ void main() {
       }
       col = sum / total;
     } else {
-      col.r = smooth_(base + bend * (1. - uDispersion * .5), along).r;
-      col.b = smooth_(base + bend * (1. + uDispersion * .5), along).b;
+      col.r = behind(base + bend * (1. - uDispersion * .5)).r;
+      col.b = behind(base + bend * (1. + uDispersion * .5)).b;
     }
   }
   vec3 raw = col;
   float luma = dot(col, vec3(.2126, .7152, .0722));
   float gain = uTone.x, lift = uTone.y;
   // Dark glass over dark grey stands out more than over black or over a picture: 0 becomes 32, 28 becomes 58.
-  if (uDark > 0. && uLens <= 0.) lift += uDark * uDepth.x * .053 * smoothstep(.3, .42, gain) * smoothstep(0., .1, luma) * (1. - smoothstep(.12, .27, luma));
+  if (uDark > 0. && uLens <= 0. && uVivid < 1.) lift += uDark * uDepth.x * .053 * smoothstep(.3, .42, gain) * smoothstep(0., .1, luma) * (1. - smoothstep(.12, .27, luma));
   float grey = gain * luma + lift;
   vec3 hue = gain * uTone.z * (col - luma);
   // Colours too strong to show give up some saturation, not only the channel that ran out.
   float most = max(hue.r, max(hue.g, hue.b)), least = min(hue.r, min(hue.g, hue.b));
   float fits = min(1., min(most > 1e-4 ? (1. - grey) / most : 1., least < -1e-4 ? grey / -least : 1.));
   col = clamp(grey + hue * mix(1., max(fits, 0.), .5), 0., 1.);
+  if (uVivid > 0.) {
+    // The default look in the dark, solved from a native screenshot of the Music bar. Greys level off, which makes words behind the glass flat and dim,
+    // colours keep a third of their strength, and scattered light comes on top.
+    vec3 lit_ = .125 + .13 * (1. - exp(-luma * luma / (luma + .06) / .2)) + .35 * (raw - luma) + .55 * scattered(vPos);
+    col = mix(col, clamp(lit_, 0., 1.), uVivid);
+  }
   col = mix(col, uTint.rgb, uTint.a);
   if (uColour.a > 0.) col = mix(col, uColour.rgb, uColour.a);
 
@@ -275,7 +276,8 @@ void main() {
   // Light falls straight down and is caught again on the way out, so top and bottom shine and the sides do not.
   float lit = whole * uEdge.x * (knob ? pow(upright, 4.) : uLens <= 0. ? (.8 * pow(upright, 5.) + .2 * smoothstep(.2, .6, upright)) * mix(upright, 1., uDark) : mix(pow(upright, 1.5), 1., uEdge.w * .5));
   col += lets * lit * ((uRim.x + uRim.y * raw) * max(0., 1. - inside / 1.25) + (.035 + max(0., uRim.z - 1.) * (n.y < 0. ? .045 : .012)) * exp(-inside / (2.5 * max(1., uRim.z))));
-  if (uGlow.z > 0.) col = mix(col, vec3(1.), uGlow.z * (.12 + .4 * exp(-dot(vPos - uGlow.xy, vPos - uGlow.xy) / 2600.)));
+  if (uGlow.z > 0. && uGlow.w > 0.) col += uGlow.z * mix(.5, 1., uDark) * (.075 + .045 * exp(-dot(vPos - uGlow.xy, vPos - uGlow.xy) / 9000.) + .08 * exp(-inside / 3.5));
+  else if (uGlow.z > 0.) col = mix(col, vec3(1.), uGlow.z * (.12 + .4 * exp(-dot(vPos - uGlow.xy, vPos - uGlow.xy) / 2600.)));
 
   float a = cover * uAlpha;
   o = vec4(clamp(col, 0., 1.) * a, a) + outside * (1. - cover);

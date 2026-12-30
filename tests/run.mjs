@@ -20,7 +20,7 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
 let failed = 0;
-const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 32;
+const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 33;
 let nth = 0;
 const test = async (name, fn) => {
   const at = nth++;
@@ -118,6 +118,29 @@ await test('held knob: dark ring, light along the top, shade under it, as in the
   near(await take([top + 10, top + 30, top + 80]), [[50], [40], [50]], 6, 'inside');
   // The sides are dark at the edge as well, without the light.
   assert.ok((await at([[512, 176]]))[0][1] < 60);
+});
+await test('Music bar while held: glass, light, bar and lens match a native screenshot', async () => {
+  const music = await context({viewport: {width: 440, height: 300}, deviceScaleFactor: 3});
+  await music.goto(`${url}tests/music.html`); await music.waitForTimeout(1500);
+  assert.deepEqual(await size(music.locator('.lg-tabs').first()), [398, 62]);
+  assert.deepEqual(await size(music.locator('.lg-tab-accessory').first()), [398, 48]);
+  const t = await music.locator('.lg-tabs-track button').first().boundingBox(), y = t.y + t.height / 2;
+  await music.mouse.move(t.x + t.width / 2, y); await music.mouse.down(); await music.waitForTimeout(200);
+  await music.mouse.move(102, y, {steps: 6}); await music.waitForTimeout(1000);
+  const bar = await music.locator('.lg-tabs').first().boundingBox(), lens = await music.locator('.lg-lens').first().boundingBox();
+  assert.ok(Math.abs(bar.width - 406) < 1.5 && Math.abs(bar.height - 65.3) < 1, `bar ${bar.width} x ${bar.height}`);
+  assert.ok(Math.abs(lens.width - 104) < 2 && Math.abs(lens.height - 73) < 2, `lens ${lens.width} x ${lens.height}`);
+  const shot = (await music.screenshot()).toString('base64');
+  const at = (points) => music.evaluate(async ([d, ps]) => {
+    const i = new Image(); i.src = `data:image/png;base64,${d}`; await i.decode();
+    const c = document.createElement('canvas'); c.width = i.width; c.height = i.height;
+    const x = c.getContext('2d'); x.drawImage(i, 0, 0); return ps.map((p) => [...x.getImageData(...p, 1, 1).data.slice(0, 3)]);
+  }, [shot, points]);
+  near(await at([[560, 34], [560, 46], [560, 130], [560, 155]]), [[79, 149, 201], [73, 134, 182], [36, 41, 45], [37, 38, 40]], 14, 'over the blue card');
+  near(await at([[960, 34], [960, 46], [960, 75], [960, 90]]), [[217, 87, 121], [197, 81, 110], [93, 53, 64], [79, 51, 58]], 18, 'over the pink card');
+  near(await at([[530, 250], [780, 300], [1010, 250], [1240, 300], [780, 195], [780, 372]]), [[51, 51, 51], [46, 46, 46], [44, 44, 44], [43, 43, 43], [58, 58, 58], [56, 56, 56]], 6, 'lit bar');
+  near(await at([[300, 430]]), [[222, 158, 133]], 3, 'no shadow under the lens');
+  await music.mouse.up();
 });
 await test('slider levels: grey backdrop gives the three iOS 27 tones', async () => {
   for (const [level, want] of [[0, [125, 121, 136]], [0.5, [151, 147, 159]], [1, [189, 187, 195]]]) near(await (await scene({background: '#22202d', level}))([[705, 192]]), [want], 4, `level ${level}`);

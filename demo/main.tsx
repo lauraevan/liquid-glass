@@ -4,7 +4,7 @@ import * as L from 'lucide-react';
 import {
   ActionSheet, ActivityView, Alert, AppIcon, Avatar, Badge, Banner, Button, ButtonGroup, Calendar, Checkbox, CircularProgress, CloseButton, ColorPicker, ColorWell, ComboBox,
   ContextMenu, ControlCenter, ControlCluster, ControlMedia, ControlModule, ControlSlider, ControlTile, DatePicker, Desktop, DisclosureGroup, Dock, DynamicIsland, EditMenu, EmptyState, FaceID, Gauge, Glass,
-  GlassContainer, GroupBox, HUD, Icons, Inspector, Keyboard, LargeTitle, LevelIndicator, LiquidGlassProvider, List, ListRow, ListSection, LiveActivity, LockClock, Menu, MenuBar, NavigationBar,
+  GlassContainer, GroupBox, HUD, Icons, Inspector, Keyboard, LargeTitle, LevelIndicator, LiquidGlassProvider, List, ListRow, ListSection, LiveActivity, LockClock, Menu, MenuBar, NavigationBar, NowPlayingBar,
   Notification, OutlineView, PageView, PasskeySheet, PathControl, PermissionAlert, PhoneFrame, Player, Popover, PopUpButton, ProgressBar, RadioGroup, RatingIndicator, ReviewPrompt, ScrollView,
   MacControlCenter, MAC_CONTROL_VALUES, MAC_CONTROLS, SearchField, SearchOrAsk, SecureField, SegmentedControl, Sheet, Sidebar, Siri, Slider, Spinner, Stepper, TabBar, Table, Text, TextArea, TextField, TimePicker, Toggle, TokenField, Toolbar,
   ToolbarButton, Tooltip, Widget, Window, type MacControlValues, type MenuEntry, type PhoneFrameProps, type Scheme, type SearchResult, type SiriMessage,
@@ -49,7 +49,7 @@ function MusicPhone({scheme}: {scheme: Scheme}) {
       <ScrollView onDirectionChange={(d) => setSmall(d === 'down')}
         header={<div className="d-head"><NavigationBar display="large" title="Listen Now" trailing={<ButtonGroup><ToolbarButton aria-label="Share" icon={<L.Share />} onClick={() => setShare(true)} /><Menu items={FILE_MENU} align="end"><ToolbarButton aria-label="More" icon={<L.Ellipsis />} /></Menu></ButtonGroup>} /></div>}
         footer={<TabBar value={tab} onChange={setTab} minimized={small} onExpand={() => setSmall(false)}
-          accessory={<div className="d-now" ref={bar}><span data-artwork=""><Art i={track} size={30} /></span><b role="button" tabIndex={0} aria-label="Open player" onKeyDown={(e) => { if (e.key === 'Enter') setPlayer(true); }} onClick={() => setPlayer(true)}>{ALBUMS[track].title}<small>{ALBUMS[track].artist}</small></b><ToolbarButton aria-label={play ? 'Pause' : 'Play'} icon={play ? <L.Pause fill="currentColor" /> : <L.Play fill="currentColor" />} onClick={() => setPlay(!play)} /></div>}
+          fill accessory={<NowPlayingBar title={ALBUMS[track].title} artist={ALBUMS[track].artist} artwork={<span ref={bar} data-artwork=""><Art i={track} size={30} /></span>} playing={play} onPlay={() => setPlay(!play)} onNext={() => skip(1)} onOpen={() => setPlayer(true)} />}
           items={[{value: 'home', label: 'Home', icon: S.home}, {value: 'new', label: 'New', icon: S.grid}, {value: 'radio', label: 'Radio', icon: S.radio}, {value: 'library', label: 'Library', icon: S.library}, {value: 'search', label: 'Search', icon: S.search, badge: undefined}]} />}>
         <LargeTitle>Listen Now</LargeTitle>
         <div className="d-albums">{ALBUMS.map((a, i) => <button key={a.title} onClick={() => setSheet({i})}><span style={{background: a.art}} /><b>{a.title}</b><small>{a.artist}</small></button>)}</div>
@@ -166,7 +166,7 @@ const FIND = {value: 's', label: 'Search', icon: S.search, prominent: true};
 function Bars() {
   const [small, setSmall] = useState(true), [side, setSide] = useState(false);
   const row = (name: string, bar: ReactNode) => <div className="d-bar-row"><span>{name}</span>{bar}</div>;
-  const now = <div className="d-now"><Art i={4} size={30} /><b>{ALBUMS[4].title}<small>{ALBUMS[4].artist}</small></b><ToolbarButton aria-label="Play" icon={<L.Play fill="currentColor" />} /></div>;
+  const now = <NowPlayingBar title={ALBUMS[4].title} artist={ALBUMS[4].artist} artwork={<Art i={4} size={30} />} onNext={() => {}} />;
   return (
     <div className="d-bars">
       {row('Search expands into a field', <TabBar items={[...TABS.slice(0, 3), FIND]} search={{placeholder: 'Artists, songs, lyrics'}} />)}

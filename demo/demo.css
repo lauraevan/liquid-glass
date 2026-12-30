@@ -16,7 +16,6 @@ body { margin: 0; }
 .d-probe { position: absolute; inset: 0; visibility: hidden; pointer-events: none; } .d-finder { padding: 8px 14px; display: grid; gap: 12px; } .d-icons { display: flex; gap: 20px; flex-wrap: wrap; } .d-icons span { display: grid; justify-items: center; gap: 4px; } .lg-search-row.d-macsearch { width: 150px; }
 .d-mini { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: #fff; } .d-mini svg { width: 15px; }
 .d-albums { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 4px 16px 16px; } .d-albums button { display: grid; } .d-albums button span { aspect-ratio: 1; border-radius: 16px; margin-bottom: 7px; } .d-albums b { font-weight: 500; font-size: 15px; line-height: 20px; } .d-albums small { font-size: 13px; line-height: 18px; color: var(--lg-label2); }
-.d-now { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; font-size: 15px; } .d-now small { display: block; font-weight: 400; font-size: 13px; line-height: 14px; } .d-now b { flex: 1; font-size: 13px; line-height: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .d-player { display: grid; justify-items: center; gap: 18px; } .d-island { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; } .d-island > div { flex: 1; display: grid; font-size: 15px; } .d-island small { opacity: .6; }
 .d-lock { padding-top: 74px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; } .d-stack { display: grid; justify-items: center; gap: 10px; padding: 0 8px 124px; } .d-stack .lg-live { width: 386px; } .d-stack .lg-progress { margin-top: 10px; }
 .d-lockbar { position: absolute; bottom: 40px; left: 44px; right: 44px; display: flex; justify-content: space-between; color: #fff; --lg-tint-rgb: 90 90 98; }
@@ -50,7 +49,7 @@ html, body, #root { height: 100%; }
 .d-screen[data-wall] .d-bar h2 { color: #fff; text-shadow: 0 0 12px rgb(0 0 0 / .6); }
 .d-back { position: absolute !important; z-index: 6; left: 16px; top: calc(16px + env(safe-area-inset-top)); width: 44px; --lg-h: 44px !important; height: 44px !important; padding: 0 !important; pointer-events: auto; }
 .d-full .d-head { padding-top: calc(12px + env(safe-area-inset-top)); } .d-full .d-lockbar { bottom: calc(28px + env(safe-area-inset-bottom)); max-width: 360px; margin: 0 auto; } .d-full .d-stack .lg-live { width: min(386px, 100%); } .d-full .d-stack { padding-bottom: 110px; }
-.d-full .lg-tabbar { max-width: 402px; margin-inline: auto; }
+.d-full .lg-tabbar { max-width: 440px; margin-inline: auto; }
 @media (min-width: 860px) { .d-full .d-albums { grid-template-columns: repeat(4, 1fr); } }
 .d-solo:is([data-only='TabBar'], [data-only='ButtonGroup and Toolbar'], [data-only='Keyboard']) { position: absolute; inset: auto 0 calc(21px + env(safe-area-inset-bottom)); padding: 0 16px; }
 .d-siri { margin: auto; padding: 20px 16px 16px; width: 100%; max-width: 370px; text-align: center; font-size: 15px; line-height: 20px; } .d-siri > div { display: flex; gap: 12px; margin-top: 16px; } .d-siri > div > * { flex: 1; }
@@ -61,7 +60,7 @@ html, body, #root { height: 100%; }
 .d-screen[data-album] .d-fade { position: absolute; inset: 0 0 auto; height: calc(100px + env(safe-area-inset-top)); pointer-events: none; }
 .d-appicons { display: grid; grid-template-columns: repeat(4, auto); gap: 16px 14px; }
 
-.d-bars { display: grid; gap: 22px; width: min(402px, 100%); } .d-bar-row { display: grid; gap: 7px; min-width: 0; } .d-bar-row > span { font-size: 13px; line-height: 16px; padding-left: 12px; color: #fff; text-shadow: 0 0 8px rgb(0 0 0 / .5); } .d-bar-row .lg-tabbar { padding: 0; }
+.d-bars { display: grid; gap: 22px; width: min(440px, 100%); } .d-bar-row { display: grid; gap: 7px; min-width: 0; } .d-bar-row > span { font-size: 13px; line-height: 16px; padding-left: 12px; color: #fff; text-shadow: 0 0 8px rgb(0 0 0 / .5); } .d-bar-row .lg-tabbar { padding: 0; }
 .d-ipadside { padding: 12px; display: grid; width: 230px; justify-self: start; } .d-ipadside > button { height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 14px; font-size: 16px; } .d-ipadside > button[data-on] { background: var(--lg-fill); } .d-ipadside svg { width: 20px; height: 20px; } .d-ipadside > .d-ipadtoggle { justify-self: end; padding: 0 8px; }
 .d-ccbutton { height: 24px; padding: 0 14px; margin: 0 -14px; display: grid; place-items: center; }
 .lg-menubar-status .d-battery { width: 25px; height: 25px; }
