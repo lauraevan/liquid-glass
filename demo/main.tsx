@@ -26,7 +26,7 @@ const icon = (n: string, size?: number, mode?: 'default' | 'dark' | 'clear' | 't
 const Art = ({i, size = 48}: {i: number; size?: number}) => <span style={{width: size, height: size, borderRadius: size / 6, background: ALBUMS[i].art, flex: 'none', display: 'block'}} />;
 
 const FILE_MENU: MenuEntry[] = [
-  {row: [{label: 'Copy', icon: <L.Copy />}, {label: 'Share', icon: <L.Share />}, {label: 'Pin', icon: <L.Pin />}]},
+  {row: [{label: 'Copy', icon: <L.Copy />}, {label: 'Share', icon: <L.Share />}, {label: 'Pin', icon: <L.Pin />}]}, '-',
   {label: 'Favourite', icon: <L.Heart />}, {label: 'Move to', icon: <L.Folder />, items: [{label: 'Documents'}, {label: 'Archive'}]},
   '-', {label: 'Delete', icon: <L.Trash2 />, destructive: true},
 ];

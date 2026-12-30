@@ -47,7 +47,7 @@ const PANEL_STOPS: readonly GlassOptics[] = [
 /** Menus, alerts and sheets: thicker, so it scatters more and hides more. */
 const THICK_STOPS: readonly GlassOptics[] = [
   {...BASE, frost: 4, diffusion: 0.15, light: {gain: 0.236, lift: 181, saturation: 2.6}, dark: {gain: 0.32, lift: 60, saturation: 3}},
-  {...BASE, frost: 7, diffusion: 0.5, light: {gain: 0.2, lift: 192, saturation: 2.6}, dark: {gain: 0.26, lift: 50, saturation: 2.4}},
+  {...BASE, frost: 7, diffusion: 0.35, light: {gain: 0.16, lift: 207, saturation: 3.4}, dark: {gain: 0.5, lift: 33, saturation: 1.55}},
   {...BASE, frost: 14, diffusion: 0.6, light: {gain: 0.125, lift: 217, saturation: 2.6}, dark: {gain: 0.16, lift: 40, saturation: 2}},
 ];
 

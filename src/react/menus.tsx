@@ -96,7 +96,7 @@ export function MenuPanel({items, anchor, side = 'bottom', align = 'start', gap 
 
   if (!mounted) return null;
   if (kept) {
-    const width = Math.max(238, minWidth ?? 0), a = {l: anchor.left, t: anchor.top, r: anchor.right, b: anchor.bottom};
+    const width = Math.max(250, minWidth ?? 0), a = {l: anchor.left, t: anchor.top, r: anchor.right, b: anchor.bottom};
     const o = overlay!.getBoundingClientRect(), mid = (a.l + a.r) / 2 - o.left - o.width / 2;
     const x = Math.abs(mid) < 40 ? (a.l + a.r - width) / 2 : mid > 0 ? a.r - width : a.l;
     return (
@@ -105,7 +105,7 @@ export function MenuPanel({items, anchor, side = 'bottom', align = 'start', gap 
         <Morph swell open={open} className="lg-menu-morph" width={width} face={<Likeness of={kept} />} onProgress={(p) => { kept.style.transition = p ? 'none' : ''; kept.style.opacity = p ? '0' : ''; }} onClosed={() => { kept.style.opacity = kept.style.transition = ''; drop(); }}
           from={() => ({x: a.l - o.left, y: a.t - o.top, w: a.r - a.l, h: a.b - a.t, r: Math.min(a.b - a.t, a.r - a.l) / 2})}
           to={(h) => ({x: Math.max(8, Math.min(x - o.left, o.width - width - 8)), y: a.t - o.top + h > o.height - 8 ? Math.max(8, Math.min(a.b - o.top, o.height - 8) - h) : a.t - o.top, w: width, h, r: 34})}>
-          <div ref={ref} role="menu" aria-label={label} tabIndex={-1} className="lg-menu" data-state={state} onKeyDown={onKeyDown}><div className="lg-menu-scroll">{render(items)}</div></div>
+          <div ref={ref} role="menu" aria-label={label} tabIndex={-1} className="lg-menu" data-state={state} onKeyDown={onKeyDown}><div className="lg-menu-scroll" data-checks={checks || undefined}>{render(items)}</div></div>
         </Morph>
       </Overlay>
     );
@@ -116,7 +116,7 @@ export function MenuPanel({items, anchor, side = 'bottom', align = 'start', gap 
       {before}
       <div ref={ref} role="menu" aria-label={label} tabIndex={-1} className="lg-menu" data-state={state} data-side={placed.side} style={{...placed.style, minWidth}} onKeyDown={onKeyDown}>
         <Material thick radius={mac ? 12 : 34} />
-        <div className="lg-menu-scroll">{render(items)}</div>
+        <div className="lg-menu-scroll" data-checks={checks || undefined}>{render(items)}</div>
       </div>
       {mac && sub && <MenuPanel submenu open items={sub.items} anchor={sub.anchor} side="right" gap={-2} onClose={(all) => { setSub(null); if (all) onClose(true); else ref.current?.focus(); }} />}
     </>

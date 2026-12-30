@@ -20,7 +20,7 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
 let failed = 0;
-const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 33;
+const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 34;
 let nth = 0;
 const test = async (name, fn) => {
   const at = nth++;
@@ -54,7 +54,7 @@ const REFERENCE = [
   ['SegmentedControl', '[data-size=small]', [, 32]], ['SegmentedControl', '[data-size=large]', [, 50]],
   ['Menu, PopUpButton, ContextMenu', '.lg-popup', [, 44]], ['TextField, SecureField, TextArea', '.lg-field', [, 52]],
   ['List, ListRow, DisclosureGroup', '.lg-row', [, 52]], ['List, ListRow, DisclosureGroup', '.lg-row[data-tall]', [, 68]],
-  ['PageView, PageControl', '.lg-pages', [, 24]],
+  ['PageView, PageControl', '.lg-pages', [, 26]],
 ];
 for (const [c, sel, want] of REFERENCE) await test(`${c} ${sel} is ${want[0] ?? 'any'} x ${want[1]}`, async () => {
   const got = await size(card(c).locator(sel).first());
@@ -141,6 +141,25 @@ await test('Music bar while held: glass, light, bar and lens match a native scre
   near(await at([[530, 250], [780, 300], [1010, 250], [1240, 300], [780, 195], [780, 372]]), [[51, 51, 51], [46, 46, 46], [44, 44, 44], [43, 43, 43], [58, 58, 58], [56, 56, 56]], 6, 'lit bar');
   near(await at([[300, 430]]), [[222, 158, 133]], 3, 'no shadow under the lens');
   await music.mouse.up();
+});
+await test('menu: rows, separators and colours match the reference in both schemes', async () => {
+  for (const [query, points, want] of [
+    ['', [[150, 176], [150, 336], [150, 376], [150, 456]], [[35, 37, 38], [96, 132, 166], [97, 133, 167], [135, 120, 175]]],
+    ['?light', [[150, 176], [150, 376], [150, 456]], [[251, 253, 255], [204, 239, 255], [237, 221, 255]]]]) {
+    const p = await context({viewport: {width: 402, height: 874}, deviceScaleFactor: 1});
+    await p.goto(`${url}tests/menu.html${query}`); await p.waitForTimeout(1800);
+    const middle = async (sel, n = 0) => { const b = await p.locator(`body .lg-menu ${sel}`).filter({visible: true}).nth(n).boundingBox(); return [b.x + b.width / 2 - 136, b.y + b.height / 2 - 33]; };
+    const close = (got, x, y, what) => assert.ok((x === null || Math.abs(got[0] - x) <= 1) && Math.abs(got[1] - y) <= 1, `${what} is at ${got}, should be ${x}, ${y}`);
+    close(await middle('.lg-menu-item'), null, 70, 'Copy'); close(await middle('.lg-menu-item', 2), null, 172, 'Favorite'); close(await middle('.lg-menu-item', 3), null, 235, 'Sort By');
+    close(await middle('.lg-menu-separator'), 125, 203.5, 'separator'); close(await middle('.lg-menu-item .lg-icon'), 54.5, 70, 'icon');
+    const shot = (await p.screenshot()).toString('base64');
+    near(await p.evaluate(async ([d, ps]) => {
+      const i = new Image(); i.src = `data:image/png;base64,${d}`; await i.decode();
+      const c = document.createElement('canvas'); c.width = i.width; c.height = i.height;
+      const x = c.getContext('2d'); x.drawImage(i, 0, 0); return ps.map((q) => [...x.getImageData(...q, 1, 1).data.slice(0, 3)]);
+    }, [shot, points]), want, 19, query || 'dark');
+    await p.close();
+  }
 });
 await test('slider levels: grey backdrop gives the three iOS 27 tones', async () => {
   for (const [level, want] of [[0, [125, 121, 136]], [0.5, [151, 147, 159]], [1, [189, 187, 195]]]) near(await (await scene({background: '#22202d', level}))([[705, 192]]), [want], 4, `level ${level}`);
@@ -246,7 +265,7 @@ await test('menu: opens focused, arrows move, submenu unfolds, Escape restores f
   const b = card('Menu, PopUpButton, ContextMenu').getByRole('button', {name: 'Menu', exact: true});
   await b.focus(); await page.keyboard.press('Enter');
   await page.waitForSelector('[role=menu][data-state=open]'); await page.waitForTimeout(700);
-  assert.deepEqual((await size(page.locator('body [role=menu]').first()))[0], 238);
+  assert.deepEqual((await size(page.locator('body [role=menu]').first()))[0], 250);
   for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowRight');
   await page.getByText('Archive', {exact: true}).last().waitFor();

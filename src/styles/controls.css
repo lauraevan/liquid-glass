@@ -8,7 +8,7 @@
 .lg-button[data-icon-only] { width: var(--lg-h); padding: 0; }
 .lg-button[data-icon-only] .lg-icon { font-size: calc(var(--lg-h) * .46); }
 .lg-button[data-block] { width: 100%; --lg-press: 1.02; }
-.lg-button[data-destructive]:not([data-variant='prominent'], [data-variant='filled']) { color: var(--lg-red); }
+.lg-button[data-destructive]:not([data-variant='prominent'], [data-variant='filled']) { color: var(--lg-red); } [data-scheme='dark'] .lg-button:is([data-variant='glass'], :not([data-variant]))[data-destructive] { color: #ff7a80; } [data-scheme='dark'] :is(.lg-alert, .lg-action-sheet) .lg-button[data-destructive]:not([data-variant='prominent']) { color: #ff7a80; }
 .lg-button:disabled { color: var(--lg-label3); }
 .lg-button:disabled .lg-material[data-tinted] { --lg-glass-tint: var(--lg-gray3) !important; }
 .lg-button:is([data-variant='filled'], [data-variant='tinted'], [data-variant='bordered'], [data-variant='borderless']) { transition: transform .35s var(--lg-ease), filter .2s, opacity .2s; }

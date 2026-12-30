@@ -31,8 +31,8 @@
 .lg-tabbar[data-minimized] .lg-tabs { width: 48px; height: 48px; padding: 0; } .lg-tabbar[data-minimized] .lg-tabs-track { opacity: 0; pointer-events: none; position: absolute; } .lg-tabbar[data-minimized] .lg-tab-mini { opacity: 1; pointer-events: auto; }
 .lg-tabbar[data-minimized] { flex-wrap: nowrap; } .lg-tabbar[data-minimized] .lg-tab-accessory { flex: 1; order: 1; min-width: 0; } .lg-tabbar[data-minimized] .lg-tab-prominent { width: 48px; height: 48px; order: 2; }
 
-.lg-pages { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; } .lg-pages button { width: 16px; height: 24px; display: grid; place-items: center; }
-.lg-pages button::before { content: ''; width: 8px; height: 8px; border-radius: 4px; background: var(--lg-label3); transition: background .2s; } .lg-pages button[aria-selected='true']::before { background: var(--lg-label); }
+.lg-pages { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; } .lg-pages button { width: 17.67px; height: 26px; display: grid; place-items: center; }
+.lg-pages button::before { content: ''; width: 7.67px; height: 7.67px; border-radius: 4px; background: var(--lg-label3); transition: background .2s; } .lg-pages button[aria-selected='true']::before { background: var(--lg-label); }
 .lg-pageview { position: relative; } .lg-pageview > div:first-child { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; } .lg-pageview section { flex: 0 0 100%; scroll-snap-align: center; } .lg-pageview > .lg-pages { position: absolute; bottom: 14px; left: 50%; translate: -50%; }
 
 .lg-split { display: flex; height: 100%; overflow: hidden; } .lg-split > main { flex: 1; min-width: 0; overflow: auto; }

@@ -18,9 +18,9 @@ export function Wheel<T extends string | number = string>({options, value, defau
     const el = ref.current!, at = el.scrollTop / ROW;
     for (let i = Math.max(0, Math.floor(at) - 9); i < Math.min(el.children.length, at + 9); i++) {
       const c = el.children[i].firstElementChild as HTMLElement, d = i - at, a = Math.max(-90, Math.min(90, d * 19));
-      const r = (a * Math.PI) / 180, R = ROW / ((19 * Math.PI) / 180);
+      const r = (a * Math.PI) / 180, R = 94;
       c.style.transform = `translateY(${(Math.sin(r) * R - d * ROW).toFixed(2)}px) scaleY(${Math.cos(r).toFixed(3)})`;
-      c.style.opacity = String(Math.abs(d) < 0.5 ? 1 : Math.max(0, 0.55 * Math.cos(r)));
+      c.style.opacity = String(Math.abs(d) < 0.5 ? 1 : Math.max(0, 0.37 * Math.sqrt(Math.max(0, Math.cos(r)))));
     }
   };
   useEffect(() => { if (row() !== start + index) ref.current!.scrollTop = (start + index) * ROW; paint(); }, [index, n, start]);
