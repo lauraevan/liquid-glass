@@ -5,6 +5,9 @@ import {Glass, Material} from './glass';
 import {Icons} from './icons';
 import {useLensTrack} from './lens';
 
+/** Segments are mostly black words, which the full spread of a tab bar's lens would turn into rainbows. */
+const QUIET = {dispersion: 0.1};
+
 type Base = Omit<HTMLAttributes<HTMLElement>, 'onChange' | 'defaultValue' | 'defaultChecked'>;
 
 export interface ToggleProps extends Base {
@@ -161,7 +164,7 @@ export function SegmentedControl<T extends string = string>({options, value, def
           {o.icon && <span className="lg-icon">{o.icon}</span>}{o.label}
         </button>
       ))}
-      <span className="lg-lens"><Material variant="track-lens" /></span>
+      <span className="lg-lens"><Material variant="track-lens" optics={QUIET} /></span>
     </div>
   );
   const props = {...rest, role: 'radiogroup', 'data-size': size, 'data-held': lens.held || undefined, 'data-tint': tint ? '' : undefined, style: {...style, ...(tint && {'--lg-pill': tint})} as React.CSSProperties, className: cx('lg-segmented', glass && 'lg-segmented-glass', className)};

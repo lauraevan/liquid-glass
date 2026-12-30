@@ -1,5 +1,5 @@
 import {useId, useRef, useState, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref, type TextareaHTMLAttributes} from 'react';
-import {cx, rectOf, useControlled, usePlacement, Overlay, type Anchor} from './context';
+import {cx, rectOf, useControlled, useGlass, usePlacement, usePresence, Overlay, type Anchor} from './context';
 import {SegmentedControl} from './controls';
 import {Glass, Material} from './glass';
 import {Icons} from './icons';
@@ -99,8 +99,11 @@ export function ComboBox({options, value, defaultValue = '', onChange, placehold
   const [at, setAt] = useState(-1);
   const box = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null);
   const id = useId();
+  const {platform} = useGlass(), mac = platform === 'macos', kept = useRef<Anchor | null>(null);
+  if (anchor) kept.current = anchor;
   const shown = typed ? options.filter((o) => o.toLowerCase().includes(v.toLowerCase())) : options;
-  const placed = usePlacement(list, anchor, 'bottom', 'start', 4);
+  const {mounted, state} = usePresence(!!anchor && shown.length > 0, 220);
+  const placed = usePlacement(list, mounted ? kept.current : null, 'bottom', 'start', mac ? 4 : 8);
   const open = () => { setTyped(false); setAt(options.indexOf(v)); setAnchor(rectOf(box.current!)); };
   const pick = (o: string) => { set(o); setAnchor(null); };
   const onKeyDown = (e: KeyboardEvent) => {
@@ -116,10 +119,10 @@ export function ComboBox({options, value, defaultValue = '', onChange, placehold
       <input {...rest} role="combobox" aria-expanded={!!anchor} aria-controls={id} aria-activedescendant={anchor && at >= 0 ? `${id}-${at}` : undefined} value={v} placeholder={placeholder}
         onChange={(e) => { set(e.target.value); setTyped(true); setAt(0); if (!anchor) setAnchor(rectOf(box.current!)); }} onKeyDown={onKeyDown} onBlur={() => setAnchor(null)} />
       <button type="button" tabIndex={-1} aria-label="Show options" className="lg-combo-arrow" onPointerDown={(e) => { e.preventDefault(); if (anchor) setAnchor(null); else { box.current!.querySelector('input')!.focus(); open(); } }}><Icons.chevronDown strokeWidth={3} /></button>
-      {anchor && shown.length > 0 && (
+      {mounted && kept.current && (
         <Overlay>
-          <div ref={list} className="lg-menu lg-combo-list" data-state="open" data-dense style={{...placed.style, minWidth: anchor.right - anchor.left}}>
-            <Material thick radius={12} />
+          <div ref={list} className="lg-menu lg-combo-list" data-state={state} style={{...placed.style, width: kept.current.right - kept.current.left}}>
+            <Material thick radius={mac ? 12 : 26} />
             <div role="listbox" id={id}>
               {shown.map((o, i) => <div key={o} id={`${id}-${i}`} role="option" aria-selected={o === v} data-active={i === at || undefined} className="lg-menu-item"
                 onPointerEnter={() => setAt(i)} onPointerDown={(e) => { e.preventDefault(); pick(o); }}>

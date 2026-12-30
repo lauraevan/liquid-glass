@@ -92,6 +92,13 @@ vec3 behind(vec2 p) {
   if (uDiffusion > 0.) c = mix(c, texture(uWide, clamp(p * uWideMap.xy + uWideMap.zw, uWideBounds.xy, uWideBounds.zw)).rgb, uDiffusion);
   return c;
 }
+/** Where the bevel stretches one line of the backdrop into stripes, it is read along the edge as well, over the length of t, which evens them out. */
+vec3 smooth_(vec2 p, vec2 t) {
+  if (dot(t, t) < .04) return behind(p);
+  vec3 c = behind(p) * .28;
+  for (int i = 1; i < 4; i++) { float k = float(i) / 3.; c += (behind(p + t * k) + behind(p - t * k)) * (i == 1 ? .19 : i == 2 ? .115 : .055); }
+  return c;
+}
 
 /**
  * Siri's wave across the middle of the orb, in units of its radius: three curves with veils of light between them.
@@ -177,16 +184,19 @@ void main() {
   vec2 pull = n * out_;
   pull.y *= mix(1., smoothstep(3., 11., abs(vPos.y - uShape[0].y)), uLens);
   float rise = clamp(1. - inside / uBend.y, 0., 1.);
+  float turn = uLens > 0. ? 1. : (1. - uBend.x / uBend.y * rise / sqrt(max(1e-3, 1. - rise * rise))) / .7;
+  vec2 along = uLens > 0. ? vec2(0.) : vec2(-n.y, n.x) * 9. * smoothstep(0., .25, rise) * exp(-turn * turn);
   float amount = uLens > 0. ? exp(-inside / uBend.y) : (1. - sqrt(1. - rise * rise)) * whole;
   vec2 bend = -n * uBend.x * amount + pull, base = vPos + (vPos - uCentre) * (1. / uMagnify - 1.);
   if (uLens > 0. && uDispersion > 0.) {
     // The lens over tabs and segments. Along its flat top and bottom it shows a band of what lies outside the bar.
     // Around the ends the depth it looks at stops falling 12px in, so artwork there flares out to the rim.
-    float flat_ = smoothstep(.84, .95, upright), small = min(1., uShape[0].w / 34.), far = inside / small;
+    // A lens with little spread is for plain words: it bends the ends less, so that letters there stay letters.
+    float calm = 1. - min(1., uDispersion / .3), flat_ = smoothstep(mix(.84, .55, calm), mix(.95, 1., calm), upright), small = min(1., uShape[0].w / 34.), far = inside / small;
     float outward = 6.8 * exp(-(far - 6.) * (far - 6.) / 22.), inward = 1.8 * log(1. + exp((11.5 - far) / 2.));
-    bend = n * small * (mix(-inward, outward, flat_) - 10. * exp(-far / .6));
+    bend = n * small * (mix(-inward * mix(1., .3, calm), outward, flat_) - mix(10., 3., calm) * exp(-far / .6));
   }
-  vec3 col = behind(base + bend);
+  vec3 col = smooth_(base + bend, along);
   if (uDispersion > 0. && inside < (uLens > 0. ? 16. : uBend.y)) {
     if (uLens > 0.) {
       // A lens spreads the spectrum smoothly instead of showing three separate copies.
@@ -199,8 +209,8 @@ void main() {
       }
       col = sum / total;
     } else {
-      col.r = behind(base + bend * (1. - uDispersion * .5)).r;
-      col.b = behind(base + bend * (1. + uDispersion * .5)).b;
+      col.r = smooth_(base + bend * (1. - uDispersion * .5), along).r;
+      col.b = smooth_(base + bend * (1. + uDispersion * .5), along).b;
     }
   }
   vec3 raw = col;

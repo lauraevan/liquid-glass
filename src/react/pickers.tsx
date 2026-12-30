@@ -5,31 +5,41 @@ import {Popover} from './menus';
 import {Icons} from './icons';
 
 const ROW = 32;
-export interface WheelProps<T extends string | number = string> {options: {value: T; label: ReactNode}[]; value?: T; defaultValue?: T; onChange?: (v: T) => void; 'aria-label'?: string; width?: number | string}
+export interface WheelProps<T extends string | number = string> {options: {value: T; label: ReactNode}[]; value?: T; defaultValue?: T; onChange?: (v: T) => void; 'aria-label'?: string; width?: number | string; /** Runs on past the last option into the first. */ loop?: boolean}
 /** One column of a picker drum. */
-export function Wheel<T extends string | number = string>({options, value, defaultValue, onChange, width, ...rest}: WheelProps<T>) {
+export function Wheel<T extends string | number = string>({options, value, defaultValue, onChange, width, loop, ...rest}: WheelProps<T>) {
   const [v, set] = useControlled(value, defaultValue ?? options[0].value, onChange);
   const ref = useRef<HTMLDivElement>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const index = Math.max(0, options.findIndex((o) => o.value === v));
+  const n = options.length, index = Math.max(0, options.findIndex((o) => o.value === v));
+  // A wheel without ends is a long strip of copies, put back to the middle one whenever it rests.
+  const copies = loop ? 1 + 2 * Math.ceil(60 / n) : 1, start = ((copies - 1) / 2) * n;
+  const row = () => Math.round((ref.current?.scrollTop ?? 0) / ROW);
   const paint = () => {
     const el = ref.current!, at = el.scrollTop / ROW;
-    for (let i = 0; i < el.children.length; i++) {
+    for (let i = Math.max(0, Math.floor(at) - 9); i < Math.min(el.children.length, at + 9); i++) {
       const c = el.children[i].firstElementChild as HTMLElement, d = i - at, a = Math.max(-90, Math.min(90, d * 19));
       const r = (a * Math.PI) / 180, R = ROW / ((19 * Math.PI) / 180);
       c.style.transform = `translateY(${(Math.sin(r) * R - d * ROW).toFixed(2)}px) scaleY(${Math.cos(r).toFixed(3)})`;
       c.style.opacity = String(Math.abs(d) < 0.5 ? 1 : Math.max(0, 0.55 * Math.cos(r)));
     }
   };
-  useEffect(() => { const el = ref.current!; if (Math.round(el.scrollTop / ROW) !== index) el.scrollTop = index * ROW; paint(); }, [index, options.length]);
+  useEffect(() => { if (row() !== start + index) ref.current!.scrollTop = (start + index) * ROW; paint(); }, [index, n, start]);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const go = (i: number) => ref.current!.scrollTo({top: Math.max(0, Math.min(options.length - 1, i)) * ROW, behavior: 'smooth'});
+  const go = (i: number) => ref.current!.scrollTo({top: Math.max(0, Math.min(n * copies - 1, i)) * ROW, behavior: 'smooth'});
   return (
     <div {...rest} ref={ref} role="listbox" tabIndex={0} className="lg-wheel" style={{width}} onScroll={() => {
       paint();
       clearTimeout(timer.current);
-      timer.current = setTimeout(() => { const o = options[Math.round((ref.current?.scrollTop ?? 0) / ROW)]; if (o && o.value !== v) set(o.value); }, 90);
-    }} onKeyDown={(e) => { const d = {ArrowDown: 1, ArrowUp: -1}[e.key]; if (d) { e.preventDefault(); go(index + d); } }}>
-      {options.map((o, i) => <div key={o.value} role="option" aria-selected={i === index} onClick={() => go(i)}><span>{o.label}</span></div>)}
+      timer.current = setTimeout(() => {
+        const at = row(), o = options[at % n];
+        if (at < start || at >= start + n) ref.current!.scrollTop = (start + (at % n)) * ROW;
+        if (o && o.value !== v) set(o.value);
+      }, 90);
+    }} onKeyDown={(e) => { const d = {ArrowDown: 1, ArrowUp: -1}[e.key]; if (d) { e.preventDefault(); go(row() + d); } }}>
+      {Array.from({length: copies}, (_, k) => options.map((o, i) => {
+        const at = k * n + i, real = at >= start && at < start + n;
+        return <div key={at} role={real ? 'option' : undefined} aria-hidden={!real || undefined} aria-selected={real ? i === index : undefined} onClick={() => go(at)}><span>{o.label}</span></div>;
+      }))}
     </div>
   );
 }
@@ -45,9 +55,9 @@ export function TimePicker({value, defaultValue = '09:41', onChange, minuteStep 
   return (
     <WheelPicker>
       {hour12
-        ? <Wheel aria-label="Hour" width={64} value={h % 12} onChange={(x) => set(`${pad(x + (pm ? 12 : 0))}:${pad(m)}`)} options={range(12, (i) => ({value: i, label: String(i || 12)}))} />
-        : <Wheel aria-label="Hour" width={64} value={h} onChange={(x) => set(`${pad(x)}:${pad(m)}`)} options={range(24, (i) => ({value: i, label: pad(i)}))} />}
-      <Wheel aria-label="Minute" width={64} value={m} onChange={(x) => set(`${pad(h)}:${pad(x)}`)} options={range(Math.ceil(60 / minuteStep), (i) => ({value: i * minuteStep, label: pad(i * minuteStep)}))} />
+        ? <Wheel loop aria-label="Hour" width={64} value={h % 12} onChange={(x) => set(`${pad(x + (pm ? 12 : 0))}:${pad(m)}`)} options={range(12, (i) => ({value: i, label: String(i || 12)}))} />
+        : <Wheel loop aria-label="Hour" width={64} value={h} onChange={(x) => set(`${pad(x)}:${pad(m)}`)} options={range(24, (i) => ({value: i, label: pad(i)}))} />}
+      <Wheel loop aria-label="Minute" width={64} value={m} onChange={(x) => set(`${pad(h)}:${pad(x)}`)} options={range(Math.ceil(60 / minuteStep), (i) => ({value: i * minuteStep, label: pad(i * minuteStep)}))} />
       {hour12 && <Wheel aria-label="AM or PM" width={64} value={pm ? 'PM' : 'AM'} onChange={(x) => set(`${pad((h % 12) + (x === 'PM' ? 12 : 0))}:${pad(m)}`)} options={[{value: 'AM', label: 'AM'}, {value: 'PM', label: 'PM'}]} />}
     </WheelPicker>
   );
@@ -85,7 +95,7 @@ export function Calendar({value, defaultValue, onChange, min, max, locale, weekS
       </header>
       {wheels ? (
         <WheelPicker>
-          <Wheel aria-label="Month" width={150} value={m} onChange={(x) => setView(new Date(y, x, 1))} options={Array.from({length: 12}, (_, i) => ({value: i, label: name(new Date(2024, i, 1), {month: 'long'})}))} />
+          <Wheel loop aria-label="Month" width={150} value={m} onChange={(x) => setView(new Date(y, x, 1))} options={Array.from({length: 12}, (_, i) => ({value: i, label: name(new Date(2024, i, 1), {month: 'long'})}))} />
           <Wheel aria-label="Year" width={90} value={y} onChange={(x) => setView(new Date(x, m, 1))} options={Array.from({length: 201}, (_, i) => ({value: today.getFullYear() - 100 + i, label: String(today.getFullYear() - 100 + i)}))} />
         </WheelPicker>
       ) : (
@@ -132,16 +142,24 @@ export function ColorPicker({value, defaultValue = '#0088ff', onChange, opacity 
   const base = v.slice(0, 7).toLowerCase(), alpha = v.length > 7 ? parseInt(v.slice(7), 16) / 255 : 1;
   const put = (hex: string, a = alpha) => set(a >= 1 ? hex : hex + Math.round(a * 255).toString(16).padStart(2, '0'));
   const rgb = parse(base);
-  const [spot, setSpot] = useState<[number, number] | null>(null);
+  // Where the current colour lies in the spectrum. Black, white and greys lie in many places, so the one that was touched is kept.
+  const [touched, setTouched] = useState<{at: [number, number]; colour: string} | null>(null);
+  const spot = (): [number, number] => {
+    if (touched?.colour === base) return touched.at;
+    const [r, g, b] = rgb.map((c) => c / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo;
+    const hue = !d ? 0 : hi === r ? ((g - b) / d + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [hue / 6, 1 - (hi + lo) / 2];
+  };
   const pick = (e: React.PointerEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect(), x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
-    setSpot([x, y]); put(hsl(x * 359.9, 1, 1 - y));
+    const colour = hsl(x * 359.9, 1, 1 - y).toLowerCase();
+    setTouched({at: [x, y], colour}); put(colour);
   };
   return (
     <div className="lg-colorpicker">
       <SegmentedControl options={['Grid', 'Spectrum', 'Sliders']} value={tab} onChange={setTab} />
       {tab === 'Grid' && <div className="lg-color-grid" role="listbox" aria-label="Colours">{GRID.map((c, i) => <button key={i} type="button" role="option" aria-label={c} aria-selected={c === base} style={{background: c}} onClick={() => put(c)} />)}</div>}
-      {tab === 'Spectrum' && <div className="lg-spectrum" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); pick(e); }} onPointerMove={(e) => { if (e.buttons) pick(e); }}>{spot && <i style={{left: `${spot[0] * 100}%`, top: `${spot[1] * 100}%`, background: base}} />}</div>}
+      {tab === 'Spectrum' && <div className="lg-spectrum" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); pick(e); }} onPointerMove={(e) => { if (e.buttons) pick(e); }}><i style={{left: `${spot()[0] * 100}%`, top: `${spot()[1] * 100}%`, background: base}} /></div>}
       {tab === 'Sliders' && <div className="lg-rgb">{['Red', 'Green', 'Blue'].map((n, i) => {
         const at = (x: number) => `#${rgb.map((c, j) => (j === i ? x : c).toString(16).padStart(2, '0')).join('')}`;
         return <label key={n}><span>{n}</span><Slider aria-label={n} max={255} value={rgb[i]} onChange={(x) => put(at(x))} track={`linear-gradient(90deg, ${at(0)}, ${at(255)})`} /><output>{rgb[i]}</output></label>;

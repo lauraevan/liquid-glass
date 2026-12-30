@@ -20,7 +20,7 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
 let failed = 0;
-const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 25;
+const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 26;
 let nth = 0;
 const test = async (name, fn) => {
   const at = nth++;
@@ -163,6 +163,14 @@ await test('tab bar: tap, drag, prominent tab and back', async () => {
   assert.equal(await sel(0), 'true');
   await t.locator('.lg-tab-prominent').click(); assert.equal(await sel(0), 'false');
   await tabs.nth(0).click(); assert.equal(await sel(0), 'true');
+});
+await test('time wheel: runs on past 12 and stays in its middle copy', async () => {
+  const w = card('DatePicker, TimePicker').getByRole('listbox', {name: 'Hour'}).first();
+  const hour = () => w.locator('[aria-selected=true]').textContent();
+  await w.focus(); const from = Number(await hour());
+  for (let i = 0; i < 4; i++) { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(650); }
+  assert.equal(Number(await hour()), ((from + 3) % 12) + 1);
+  const at = await w.evaluate((e) => e.scrollTop / 32); assert.ok(at >= 60 && at < 72, String(at));
 });
 await test('menu: opens focused, arrows move, submenu unfolds, Escape restores focus', async () => {
   const b = card('Menu, PopUpButton, ContextMenu').getByRole('button', {name: 'Menu', exact: true});
