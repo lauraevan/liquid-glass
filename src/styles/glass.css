@@ -18,7 +18,7 @@ liquid-glass.lg-glass { display: inline-block; }
 .lg-knob { position: absolute; width: 38px; height: 24px; isolation: isolate; }
 /* The white lies on top of the lens: it drains away to show the glass, and fills it again before the glass goes. */
 .lg-knob-face { position: absolute; z-index: 2; inset: 0; border-radius: 99px; background: #fff; box-shadow: 0 .5px 1px rgb(0 0 0 / .08), 0 3px 8px rgb(0 0 0 / .12); transition: transform .42s var(--lg-ease-bouncy), opacity .1s; }
-.lg-knob .lg-knob-lens { inset: -7px -10px; z-index: 1; opacity: 0; transform: scale(.655, .63); transition: transform .42s var(--lg-ease-bouncy), opacity .08s .12s; }
+.lg-knob .lg-knob-lens { inset: -6.5px -9.5px; z-index: 1; opacity: 0; transform: scale(.655, .63); transition: transform .42s var(--lg-ease-bouncy), opacity .08s .12s; }
 [data-held] > .lg-knob > .lg-knob-face { opacity: 0; transform: scale(1.526, 1.583); transition: transform .42s var(--lg-ease-bouncy), opacity .2s ease-out; }
 [data-held] > .lg-knob > .lg-knob-lens { opacity: 1; transform: none; transition: transform .42s var(--lg-ease-bouncy), opacity .04s; }
 

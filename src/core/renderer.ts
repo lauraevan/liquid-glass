@@ -531,14 +531,15 @@ class Renderer {
     const u = this.use('glass');
     const shapes = f.shapes.length ? f.shapes : [{x: -999, y: -999, w: 1, h: 1, radius: 0}];
     const box4 = new Float32Array(MAX_SHAPES * 4), corner = new Float32Array(MAX_SHAPES * 2);
+    const lens = o.lens > 0, knob = lens && !o.dispersion;
     let half = Infinity;
     shapes.forEach((q, i) => {
-      const c = continuousCorner(q.w, q.h, q.radius, s.options.smoothing);
+      const c = knob ? {extent: -1, n: 2} : continuousCorner(q.w, q.h, q.radius, s.options.smoothing);
       box4.set([q.x + q.w / 2, q.y + q.h / 2, q.w / 2, q.h / 2], i * 4);
       corner.set([c.extent, c.n], i * 2);
       half = Math.min(half, q.w / 2, q.h / 2);
     });
-    const flat = s.options.flat, lens = o.lens > 0, knob = lens && !o.dispersion, mix = (a: number, b: number) => a + (b - a) * f.dark;
+    const flat = s.options.flat, mix = (a: number, b: number) => a + (b - a) * f.dark;
     // Glass too small for the full bend gets a proportionally smaller one.
     const small = Math.min(1, half / 24), tone = (k: keyof GlassTone) => mix(o.light[k], o.dark[k]);
     gl.uniform4fv(u('uShape'), box4);
@@ -555,7 +556,7 @@ class Renderer {
     gl.uniform4f(u('uTint'), ...f.tint, o.wash);
     gl.uniform4f(u('uColour'), ...(f.colour ?? ([0, 0, 0] as RGB)), f.colour ? 0.92 : 0);
     if (flat) gl.uniform4f(u('uEdge'), 0, 0, 0, 0);
-    else gl.uniform4f(u('uEdge'), knob ? mix(0.3, 1.9) : lens ? 0.12 : f.colour ? 0.6 : 1, knob ? 0.15 : lens ? 0.24 : mix(0.21, 0), knob ? mix(0.34, 0.6) : lens ? 0.6 : mix(0.95, 1.3), lens ? 1 : 0);
+    else gl.uniform4f(u('uEdge'), knob ? mix(0.5, 0.75) : lens ? 0.12 : f.colour ? 0.6 : 1, knob ? 0.15 : lens ? 0.24 : mix(0.21, 0), knob ? mix(0.12, 0.5) : lens ? 0.6 : mix(0.95, 1.3), lens ? 1 : 0);
     gl.uniform3f(u('uRim'), mix(0.11, 0.235) * o.rim, mix(0.4, 0.16) * o.rim, o.rim);
     gl.uniform1f(u('uLens'), o.lens);
     gl.uniform1f(u('uShadow'), flat ? 0 : lens ? mix(0.075, 0.2) : 0.006 + depth * mix(0.044, 0.114));

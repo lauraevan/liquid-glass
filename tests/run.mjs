@@ -47,7 +47,7 @@ await test('continuous corner stays within 0.35px of the iOS curve at radius 34'
 });
 
 const REFERENCE = [
-  ['Toggle', '.lg-toggle', [64, 28]], ['Toggle', '.lg-knob', [38, 24]], ['Toggle', '.lg-knob-lens', [58, 38]],
+  ['Toggle', '.lg-toggle', [64, 28]], ['Toggle', '.lg-knob', [38, 24]], ['Toggle', '.lg-knob-lens', [57, 37]],
   ['Slider', '.lg-knob', [38, 24]], ['Stepper, Checkbox, RadioGroup', '.lg-stepper', [92, 32]],
   ['TabBar', '.lg-tabs', [, 62]], ['TabBar', '[role=tab]', [77, 54]],
   ['Button', '[data-size=small]', [, 28]], ['Button', '[data-size=medium]', [, 34]], ['Button', '[data-size=large]', [, 50]],

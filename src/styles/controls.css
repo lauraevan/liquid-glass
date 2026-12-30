@@ -43,7 +43,7 @@
 .lg-slider[data-disabled] { opacity: .5; }
 .lg-slider-label { color: var(--lg-label2); display: grid; }
 .lg-slider-rail { position: relative; flex: 1; height: 28px; touch-action: none; border-radius: 14px; }
-.lg-slider-track { position: absolute; inset: 11px 0; border-radius: 3px; background: var(--lg-fill); overflow: hidden; }
+.lg-slider-track { position: absolute; inset: 11px 0; border-radius: 3px; background: var(--lg-rail, var(--lg-fill)); overflow: hidden; }
 .lg-slider-track i { position: absolute; inset: 0; border-radius: inherit; background: var(--lg-control-tint, var(--lg-accent)); left: calc(min(var(--lg-p), var(--lg-o)) * (100% - 38px) + min(1, var(--lg-o) * 1000) * 19px); right: calc((1 - max(var(--lg-p), var(--lg-o))) * (100% - 38px) + 19px); }
 /* Pulled past an end the track gives a little: longer that way, and thinner. */
 .lg-slider-track { transform-origin: 0 50%; transform: scale(var(--lg-longer, 1), var(--lg-thinner, 1)); } .lg-slider[data-end='start'] .lg-slider-track { transform-origin: 100% 50%; } .lg-slider .lg-knob { transform: translateX(var(--lg-over, 0)); }

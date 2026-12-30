@@ -70,6 +70,16 @@ float shape(vec2 p, vec4 s, vec2 c) {
 }
 /** The same for one shape, with the direction away from it, which comes almost for free here. */
 float edge(vec2 p, vec4 s, vec2 c, out vec2 n) {
+  // A knob is curved all the way round: nearly round at the ends, gently arched along the top and bottom. Measured on iOS.
+  if (c.x < 0.) {
+    const vec2 k = vec2(3.45, 2.1);
+    vec2 r = p - s.xy, q = max(abs(r), .05) / s.zw;
+    float sum = pow(q.x, k.x) + pow(q.y, k.y), f = pow(sum, 1. / k.y);
+    vec2 g = f / (sum * k.y) * k * pow(q, k - 1.) / s.zw;
+    float l = max(1e-4, length(g));
+    n = vec2(r.x < 0. ? -1. : 1., r.y < 0. ? -1. : 1.) * g / l;
+    return (f - 1.) / l;
+  }
   vec2 r = p - s.xy, q = abs(r) - (s.zw - c.x), side = vec2(r.x < 0. ? -1. : 1., r.y < 0. ? -1. : 1.);
   if (min(q.x, q.y) <= 0.) { n = q.x > q.y ? vec2(side.x, 0.) : vec2(0., side.y); return max(q.x, q.y) - c.x; }
   float f = pow(pow(q.x, c.y) + pow(q.y, c.y), 1. / c.y);
@@ -165,13 +175,16 @@ void main() {
   float upright = abs(n.y);
   if (uOrb.z > 0.) { o = orb(d, n, cover); return; }
 
+  bool knob = uLens > 0. && uDispersion <= 0.;
   vec4 outside = vec4(0.);
   if (cover < 1.) {
     // A dark hairline hugs the outside, strongest where the rim light is weakest.
     float beyond = max(d, 0.), line = min(1., mix(uEdge.z * exp(-beyond / .27), uEdge.y * exp(-beyond / .57), upright * upright));
+    if (knob) line = uEdge.z * (1. - smoothstep(.45, 1.15, beyond));
     // The shadow of a lens falls 8px lower and is lightest right where the two touch.
     float under = field(vPos - vec2(0., 8.)) + 2.5;
-    float shade = uLens > 0. && uDispersion <= 0. ? uShadow * 1.15 * pow(1. - smoothstep(-8., 16., field(vPos - vec2(0., 5.))), 1.6) : uLens > 0. ? uLens * uShadow * exp(-under * under / 27.) : uShadow > 0. ? uShadow * (1. - smoothstep(-10., 26., field(vPos - vec2(0., 4.)))) : 0.;
+    vec2 m;
+    float shade = knob ? uShadow * smoothstep(-6., 6., beyond) * (1. - smoothstep(-7., 17., edge(vPos - vec2(0., 7.), uShape[0], uCorner[0], m))) : uLens > 0. ? uLens * uShadow * exp(-under * under / 27.) : uShadow > 0. ? uShadow * (1. - smoothstep(-10., 26., field(vPos - vec2(0., 4.)))) : 0.;
     outside = vec4(0., 0., 0., (1. - (1. - line) * (1. - shade)) * uAlpha);
     if (cover <= 0.) { o = outside; return; }
   }
@@ -231,12 +244,18 @@ void main() {
   col = mix(col, uTint.rgb, uTint.a);
   if (uColour.a > 0.) col = mix(col, uColour.rgb, uColour.a);
 
+  float shadeIn = 1.;
   if (uLens > 0.) {
     float under_ = vPos.y - (uShape[0].y - uShape[0].w), side = uShape[0].z - abs(vPos.x - uShape[0].x);
-    // On a knob the shade follows the edge, so it reads as thickness.
-    if (uDispersion <= 0.) col *= 1. - mix(.1, .04, uDark) * exp(-inside / 4.5) * smoothstep(.35, -1., n.y);
+    // A knob shades itself in a soft arc some way in from the edge, deepest under the top and gone at the bottom, and glows a little right at the edge.
+    if (knob) {
+      vec2 m; float in_ = -edge(vPos - vec2(0., 6.), uShape[0], uCorner[0], m) - 3.5, low = (vPos.y - uShape[0].y) / uShape[0].w;
+      shadeIn = 1. - mix(.045, .2, uDark) * exp(-in_ * in_ / 24.) * (1. - smoothstep(.25, .85, low));
+      col += mix(.02, .05, uDark) * exp(-inside / 2.5);
+    }
     else col *= 1. - uLens * mix(.09, .16, uDark) * smoothstep(-1., 8., under_) * (1. - smoothstep(8.5, 17., under_)) * smoothstep(-4., 14., side);
     col += (uDispersion > 0. ? .015 : mix(.035, .1, uDark)) * (1. - col);
+    col *= shadeIn;
   }
 
   // Light bars carry a faint shade under the top edge. Panels are lit there instead, and darker towards the bottom.
@@ -252,7 +271,7 @@ void main() {
   }
 
   // Light falls straight down and is caught again on the way out, so top and bottom shine and the sides do not.
-  float lit = whole * uEdge.x * mix(pow(upright, 1.5), 1., uEdge.w * .5);
+  float lit = whole * uEdge.x * (knob ? pow(upright, 4.) : mix(pow(upright, 1.5), 1., uEdge.w * .5));
   col += lets * lit * ((uRim.x + uRim.y * raw) * max(0., 1. - inside / 1.25) + (.035 + max(0., uRim.z - 1.) * (n.y < 0. ? .045 : .012)) * exp(-inside / (2.5 * max(1., uRim.z))));
   if (uGlow.z > 0.) col = mix(col, vec3(1.), uGlow.z * (.12 + .4 * exp(-dot(vPos - uGlow.xy, vPos - uGlow.xy) / 2600.)));
 

@@ -31,7 +31,7 @@
   --lg-indigo: rgb(109 124 255); --lg-purple: rgb(219 52 242); --lg-pink: rgb(255 55 95); --lg-brown: rgb(183 138 102);
   --lg-gray2: rgb(99 99 102); --lg-gray3: rgb(72 72 74); --lg-gray4: rgb(58 58 60); --lg-gray5: rgb(44 44 46); --lg-gray6: rgb(28 28 30);
   --lg-label: #fff; --lg-label2: rgb(235 235 245 / .6); --lg-label3: rgb(235 235 245 / .3); --lg-label4: rgb(235 235 245 / .16);
-  --lg-fill: rgb(120 120 128 / .36); --lg-fill2: rgb(120 120 128 / .32); --lg-fill3: rgb(118 118 128 / .24); --lg-fill4: rgb(118 118 128 / .18);
+  --lg-rail: rgb(118 118 128 / .24); --lg-fill: rgb(120 120 128 / .36); --lg-fill2: rgb(120 120 128 / .32); --lg-fill3: rgb(118 118 128 / .24); --lg-fill4: rgb(118 118 128 / .18);
   --lg-separator: rgb(84 84 88 / .65);
   --lg-bg: #000; --lg-bg-grouped: #000; --lg-bg-raised: #1c1c1e;
   --lg-tint-rgb: 72 72 78; --lg-edge: rgb(0 0 0 / .5); --lg-lift: rgb(0 0 0 / .24); --lg-lift-far: rgb(0 0 0 / .2);
