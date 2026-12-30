@@ -20,7 +20,7 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
 let failed = 0;
-const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 27;
+const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 29;
 let nth = 0;
 const test = async (name, fn) => {
   const at = nth++;
@@ -170,6 +170,27 @@ await test('window: buttons keep clear of the title when the sidebar closes', as
   await w.getByRole('button', {name: 'Sidebar'}).click(); await page.waitForTimeout(800); const shut = await gap();
   await w.getByRole('button', {name: 'Sidebar'}).click(); await page.waitForTimeout(800);
   assert.ok(shut > 4, `closed: ${shut}`); assert.ok(await gap() > 4);
+});
+await test('slider: glides to a tap, gives past the end and springs back', async () => {
+  const s = card('Slider').locator('.lg-slider').first(); await s.scrollIntoViewIfNeeded();
+  const r = await s.locator('.lg-slider-rail').boundingBox(), y = r.y + r.height / 2;
+  const read = () => s.evaluate((e) => [Number(e.style.getPropertyValue('--lg-p')), parseFloat(e.style.getPropertyValue('--lg-over')) || 0]);
+  await s.evaluate((e) => { window.__seen = []; new MutationObserver(() => window.__seen.push(Number(e.style.getPropertyValue('--lg-p')))).observe(e, {attributes: true, attributeFilter: ['style']}); });
+  await page.mouse.click(r.x + 40, y); await page.waitForTimeout(900);
+  const to = (await read())[0], seen = await page.evaluate(() => window.__seen);
+  assert.ok(to < 0.2 && seen.some((p) => p > to + 0.02 && p < 0.58), `never in between: ${seen.slice(0, 8)}`);
+  await page.mouse.move(r.x + 40, y); await page.mouse.down(); await page.mouse.move(r.x - 120, y, {steps: 5}); await page.waitForTimeout(100);
+  const [p, over] = await read(); assert.equal(p, 0); assert.ok(over < -4 && over > -16, String(over));
+  await page.mouse.up(); await page.waitForTimeout(1200);
+  assert.ok(Math.abs((await read())[1]) < 0.1); assert.equal(await s.locator('.lg-slider-rail').getAttribute('data-held'), null);
+});
+await test('popover: grows out of its glass button and gives it back', async () => {
+  const b = card('Popover, Tooltip, EditMenu').getByRole('button', {name: 'Popover'}); await b.scrollIntoViewIfNeeded();
+  await b.click(); await page.waitForTimeout(900);
+  const d = page.getByRole('dialog', {name: 'Info'}); assert.ok(await d.isVisible());
+  assert.equal(await b.evaluate((e) => e.style.opacity), '0');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(1000);
+  assert.equal(await d.count(), 0); assert.equal(await b.evaluate((e) => e.style.opacity), '');
 });
 await test('time wheel: runs on past 12 and stays in its middle copy', async () => {
   const w = card('DatePicker, TimePicker').getByRole('listbox', {name: 'Hour'}).first();

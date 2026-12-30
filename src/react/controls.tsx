@@ -1,8 +1,9 @@
 import {useEffect, useId, useRef, useState, type HTMLAttributes, type KeyboardEvent, type PointerEvent, type ReactNode} from 'react';
 import {Spring} from '../core';
-import {cx, useControlled} from './context';
+import {cx, useControlled, useIsoLayoutEffect} from './context';
 import {Glass, Material} from './glass';
 import {Icons} from './icons';
+import {createStretch} from './knob';
 import {useLensTrack} from './lens';
 
 /** Segments are mostly black words, which the full spread of a tab bar's lens would turn into rainbows. */
@@ -28,12 +29,13 @@ export function Toggle({checked, defaultChecked = false, onChange, disabled, nam
   const drag = useRef<{x: number; from: number; moved: boolean} | null>(null);
   const travel = () => root.current!.clientWidth - knob.current!.offsetWidth - 4;
   useEffect(() => {
+    const stretch = createStretch(() => knob.current);
     spring.current = new Spring(on ? 1 : 0, (v) => {
-      if (knob.current && root.current) knob.current.style.transform = `translateX(${(v * travel()).toFixed(2)}px)`;
+      if (knob.current && root.current) { const x = v * travel(); knob.current.style.transform = `translateX(${x.toFixed(2)}px)`; stretch.at(x); }
       land();
     }, 0.36, 0.86, 0.002);
     spring.current.jump(on ? 1 : 0);
-    return () => spring.current?.stop();
+    return () => { spring.current?.stop(); stretch.stop(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => { if (!drag.current) spring.current?.to(on ? 1 : 0); }, [on]);
@@ -90,18 +92,66 @@ export interface SliderProps extends Base {
 export function Slider({value, defaultValue, onChange, onCommit, min = 0, max = 100, step = 1, ticks, origin, knob, minLabel, maxLabel, tint, track, disabled, name, className, style, ...rest}: SliderProps) {
   const [v, set] = useControlled(value, defaultValue ?? min, onChange);
   const [held, setHeld] = useState(false);
-  const rail = useRef<HTMLDivElement>(null);
-  const drag = useRef<{x: number; from: number} | null>(null), latest = useRef(v);
+  const root = useRef<HTMLDivElement>(null), rail = useRef<HTMLDivElement>(null), knobEl = useRef<HTMLSpanElement>(null);
+  const drag = useRef<{x: number; from: number} | null>(null), latest = useRef(v), landAfter = useRef(Infinity);
   const pos = (n: number) => Math.max(0, Math.min(1, (n - min) / (max - min || 1)));
   const snap = (n: number) => {
     const s = step > 0 ? min + Math.round((n - min) / step) * step : n;
     return Math.max(min, Math.min(max, Number(s.toFixed(6))));
   };
-  const put = (n: number) => { const s = snap(n); if (s !== latest.current) { latest.current = s; set(s); } };
+  const put = (n: number) => { const s = snap(n); if (s !== latest.current) { latest.current = s; set(s); } return s; };
   latest.current = v;
   const span = () => { const r = rail.current!; return (r.getBoundingClientRect().width || 1) * (1 - (knob === 'auto' ? 0 : 38) / r.offsetWidth); };
-  const from = pos(origin ?? min), to = pos(v);
-  const done = () => { if (drag.current) { drag.current = null; setHeld(false); onCommit?.(latest.current); } };
+
+  // Where the knob is drawn. `at` is where it belongs, `lag` how far it still is from there, `over` how far it was pulled past an end, in px.
+  const first = useRef(pos(v));
+  const move = useRef<{at: number; lag: Spring; over: Spring; stretch: ReturnType<typeof createStretch>; width: number} | null>(null);
+  const draw = () => {
+    const m = move.current, el = root.current;
+    if (!m || !el) return;
+    const p = m.at + m.lag.value, over = m.over.value;
+    el.style.setProperty('--lg-p', p.toFixed(5));
+    el.style.setProperty('--lg-over', `${over.toFixed(2)}px`);
+    el.style.setProperty('--lg-longer', (1 + Math.abs(over) / m.width).toFixed(4));
+    el.style.setProperty('--lg-thinner', (1 - Math.abs(over) / 70).toFixed(4));
+    if (el.dataset.end !== (over < 0 ? 'start' : 'end')) el.dataset.end = over < 0 ? 'start' : 'end';
+    m.stretch.at(p * m.width + over);
+    land();
+  };
+  /** The glass stays until the knob has arrived, so that a quick tap shows it on its way across. */
+  const land = () => { const m = move.current; if (m && !drag.current && performance.now() > landAfter.current && Math.abs(m.lag.value) * m.width < 3) { landAfter.current = Infinity; setHeld(false); } };
+  const place = (to: number, glide: boolean) => {
+    const m = move.current!, was = m.at + m.lag.value;
+    m.at = to;
+    if (glide && Math.abs(was - to) > 1e-4) { m.lag.value = was - to; m.lag.to(0); } else draw();
+  };
+  useIsoLayoutEffect(() => {
+    const m = move.current = {at: first.current, lag: new Spring(0, draw, 0.34, 0.8, 0.0008), over: new Spring(0, draw, 0.36, 0.6), stretch: createStretch(() => knobEl.current), width: rail.current!.offsetWidth || 1};
+    m.stretch.at(m.at * m.width, true);
+    const size = new ResizeObserver(() => { m.width = rail.current?.offsetWidth || 1; m.stretch.at((m.at + m.lag.value) * m.width, true); });
+    size.observe(rail.current!);
+    return () => { size.disconnect(); m.lag.stop(); m.over.stop(); m.stretch.stop(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Set from outside, or with the keyboard.
+  useIsoLayoutEffect(() => { if (!drag.current && move.current && Math.abs(move.current.at - pos(v)) > 1e-6) place(pos(v), true); }, [v, min, max]);
+  const follow = (raw: number) => {
+    const m = move.current!, s = put(raw), p = (raw - min) / (max - min || 1), past = (p < 0 ? p : p > 1 ? p - 1 : 0) * span();
+    // Steps far enough apart to feel pull the knob in. Finer ones only round the value, and the knob stays under the finger.
+    const coarse = (step / (max - min || 1)) * span() > 10;
+    if (coarse) { if (m.at !== pos(s)) place(pos(s), true); } else place(Math.max(0, Math.min(1, p)), false);
+    // The further past the end, the harder it pulls back.
+    const reach = Math.sign(past) * 16 * (1 - 1 / (1 + Math.abs(past) / 60));
+    if (reach !== m.over.value || m.over.target !== reach) m.over.jump(reach);
+  };
+  const done = () => {
+    if (!drag.current) return;
+    drag.current = null;
+    const m = move.current!;
+    m.over.to(0); place(pos(latest.current), true);
+    setTimeout(land, Math.max(0, landAfter.current - performance.now()) + 20);
+    onCommit?.(latest.current);
+  };
   const onKeyDown = (e: KeyboardEvent) => {
     const big = (max - min) / 10;
     const d = {ArrowRight: step, ArrowUp: step, ArrowLeft: -step, ArrowDown: -step, PageUp: big, PageDown: -big}[e.key];
@@ -110,8 +160,8 @@ export function Slider({value, defaultValue, onChange, onCommit, min = 0, max = 
     e.preventDefault(); put(n); onCommit?.(latest.current);
   };
   return (
-    <div className={cx('lg-slider', className)} data-knob={knob} data-disabled={disabled || undefined}
-      style={{...style, '--lg-p': to, '--lg-from': Math.min(from, to), '--lg-to': Math.max(from, to), ...(tint && {'--lg-control-tint': tint}), ...(track && {'--lg-track': track})} as React.CSSProperties}>
+    <div ref={root} className={cx('lg-slider', className)} data-knob={knob} data-disabled={disabled || undefined}
+      style={{...style, '--lg-p': first.current, '--lg-o': pos(origin ?? min), ...(tint && {'--lg-control-tint': tint}), ...(track && {'--lg-track': track})} as React.CSSProperties}>
       {minLabel && <span className="lg-slider-label">{minLabel}</span>}
       <div {...rest} ref={rail} className="lg-slider-rail" role="slider" tabIndex={disabled ? -1 : 0} aria-valuemin={min} aria-valuemax={max} aria-valuenow={v}
         aria-disabled={disabled} data-held={held || undefined} data-custom-track={track ? '' : undefined} onKeyDown={disabled ? undefined : onKeyDown}
@@ -123,15 +173,15 @@ export function Slider({value, defaultValue, onChange, onCommit, min = 0, max = 
           if (!(e.target as Element).closest('.lg-knob')) {
             const r = e.currentTarget.getBoundingClientRect();
             start = min + Math.max(0, Math.min(1, (e.clientX - r.left - (r.width - span()) / 2) / span())) * (max - min);
-            put(start);
           }
-          drag.current = {x: e.clientX, from: start}; setHeld(true);
+          drag.current = {x: e.clientX, from: start}; landAfter.current = performance.now() + 240; setHeld(true);
+          put(start); place(pos((step / (max - min || 1)) * span() > 10 ? snap(start) : start), true);
         }}
-        onPointerMove={(e) => { if (drag.current) put(drag.current.from + ((e.clientX - drag.current.x) / span()) * (max - min)); }}
+        onPointerMove={(e) => { if (drag.current && e.clientX !== drag.current.x) follow(drag.current.from + ((e.clientX - drag.current.x) / span()) * (max - min)); }}
         onPointerUp={done} onPointerCancel={done}>
         <span className="lg-slider-track"><i /></span>
         {ticks && <span className="lg-slider-ticks">{Array.from({length: ticks}, (_, i) => <i key={i} />)}</span>}
-        <span className="lg-knob"><span className="lg-knob-face" /><Material variant="lens" className="lg-knob-lens" /></span>
+        <span ref={knobEl} className="lg-knob"><span className="lg-knob-face" /><Material variant="lens" className="lg-knob-lens" /></span>
       </div>
       {maxLabel && <span className="lg-slider-label">{maxLabel}</span>}
       {name && <input type="hidden" name={name} value={v} />}

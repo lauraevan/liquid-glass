@@ -171,7 +171,7 @@ void main() {
     float beyond = max(d, 0.), line = min(1., mix(uEdge.z * exp(-beyond / .27), uEdge.y * exp(-beyond / .57), upright * upright));
     // The shadow of a lens falls 8px lower and is lightest right where the two touch.
     float under = field(vPos - vec2(0., 8.)) + 2.5;
-    float shade = uLens > 0. ? uLens * uShadow * exp(-under * under / 27.) : uShadow > 0. ? uShadow * (1. - smoothstep(-10., 26., field(vPos - vec2(0., 4.)))) : 0.;
+    float shade = uLens > 0. && uDispersion <= 0. ? uShadow * 1.15 * pow(1. - smoothstep(-8., 16., field(vPos - vec2(0., 5.))), 1.6) : uLens > 0. ? uLens * uShadow * exp(-under * under / 27.) : uShadow > 0. ? uShadow * (1. - smoothstep(-10., 26., field(vPos - vec2(0., 4.)))) : 0.;
     outside = vec4(0., 0., 0., (1. - (1. - line) * (1. - shade)) * uAlpha);
     if (cover <= 0.) { o = outside; return; }
   }
@@ -233,7 +233,9 @@ void main() {
 
   if (uLens > 0.) {
     float under_ = vPos.y - (uShape[0].y - uShape[0].w), side = uShape[0].z - abs(vPos.x - uShape[0].x);
-    col *= 1. - uLens * mix(.09, .16, uDark) * smoothstep(-1., 8., under_) * (1. - smoothstep(8.5, 17., under_)) * smoothstep(-4., 14., side);
+    // On a knob the shade follows the edge, so it reads as thickness.
+    if (uDispersion <= 0.) col *= 1. - mix(.1, .04, uDark) * exp(-inside / 4.5) * smoothstep(.35, -1., n.y);
+    else col *= 1. - uLens * mix(.09, .16, uDark) * smoothstep(-1., 8., under_) * (1. - smoothstep(8.5, 17., under_)) * smoothstep(-4., 14., side);
     col += (uDispersion > 0. ? .015 : mix(.035, .1, uDark)) * (1. - col);
   }
 

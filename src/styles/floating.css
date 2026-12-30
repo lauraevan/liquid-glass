@@ -9,8 +9,14 @@
 .lg-menu > *, .lg-popover > *, .lg-alert > *, .lg-action-sheet > *, .lg-spotlight > *, .lg-hud > * { opacity: 0; transition: opacity .2s; }
 .lg-menu[data-state='open'], .lg-popover[data-state='open'] { transform: none; transition: transform .6s var(--lg-ease); }
 [data-state='open']:is(.lg-menu, .lg-popover, .lg-alert, .lg-action-sheet, .lg-spotlight, .lg-hud) > * { opacity: 1; }
+/* The glass is there first and hides what lies behind before any words appear on it. On the way out the words go first. */
+[data-state='open']:is(.lg-popover, .lg-alert, .lg-action-sheet, .lg-hud) > .lg-material { transition: opacity .07s linear; }
+[data-state='open']:is(.lg-popover, .lg-alert, .lg-action-sheet, .lg-hud) > :not(.lg-material) { transition: opacity .2s ease-out .05s; }
+[data-state='closed']:is(.lg-popover, .lg-alert, .lg-action-sheet, .lg-hud) > .lg-material { transition: opacity .14s ease-in .09s; }
+[data-state='closed']:is(.lg-popover, .lg-alert, .lg-action-sheet, .lg-hud) > :not(.lg-material) { transition: opacity .1s; }
 .lg-menu { width: 238px; }
 .lg-menu-morph > .lg-morph-clip > .lg-morph-face { left: 50%; transform: translateX(-50%); }
+.lg-morph .lg-popover, .lg-morph .lg-popover[data-state] { position: static; width: max-content; max-width: min(360px, 90vw); transform: none; transition: none; } .lg-morph .lg-popover > * { opacity: 1; transition: none; }
 .lg-morph .lg-menu, .lg-morph .lg-menu[data-state] { position: static; width: auto; transform: none; transition: none; } .lg-morph .lg-menu > * { opacity: 1; transition: none; }
 .lg-menu-scroll { padding: 14px 0; max-height: min(70vh, 560px); overscroll-behavior: contain; overflow: auto; border-radius: 34px; }
 .lg-menu-item { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 14px; margin: 0 10px; border-radius: 22px; outline: none; user-select: none; }
@@ -56,8 +62,8 @@
 .lg-passkey { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 16px; background: var(--lg-fill3); color: var(--lg-accent); font-size: 40px; }
 .lg-stars { display: flex; justify-content: center; font-size: 30px; color: var(--lg-fill); } .lg-stars button { padding: 4px 5px; } .lg-stars [data-on] { color: var(--lg-blue); }
 .lg-bottom { position: absolute; inset: 0; display: grid; align-items: end; justify-items: center; padding-bottom: 34px; pointer-events: none !important; }
-.lg-action-sheet { position: relative; isolation: isolate; width: 300px; padding: 14px; display: grid; gap: 8px; outline: none; pointer-events: auto; transform: translateY(60px) scale(.9); transition: transform .3s; }
-.lg-action-sheet[data-state='open'] { transform: none; transition: transform .6s var(--lg-ease); } .lg-action-sheet[data-state='closed'] { pointer-events: none; }
+.lg-action-sheet { position: relative; isolation: isolate; width: 300px; padding: 14px; display: grid; gap: 8px; outline: none; pointer-events: auto; transform: translateY(90px) scale(.86); transition: transform .28s cubic-bezier(.4, 0, .8, .5); }
+.lg-action-sheet[data-state='open'] { transform: none; transition: transform .56s var(--lg-ease-bouncy); } .lg-action-sheet[data-state='closed'] { pointer-events: none; }
 .lg-action-sheet header { padding: 8px 14px 10px; } .lg-action-sheet h2 { font-weight: 600; } .lg-action-sheet p { font-size: 15px; line-height: 20px; color: var(--lg-label2); } .lg-action-sheet .lg-button { height: 48px; }
 
 .lg-sheet { --lg-dock: 0; position: absolute; left: calc(6px * (1 - var(--lg-dock))); right: calc(6px * (1 - var(--lg-dock))); bottom: calc(6px * (1 - var(--lg-dock))); max-width: 640px; margin: 0 auto; height: 0; display: flex; flex-direction: column; isolation: isolate; outline: none; }

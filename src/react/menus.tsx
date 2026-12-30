@@ -204,30 +204,52 @@ export interface PopoverProps {
   open?: boolean; onOpenChange?: (open: boolean) => void; side?: Side; align?: 'start' | 'center' | 'end'; label?: string; className?: string;
 }
 export function Popover({trigger, children, open, onOpenChange, side = 'bottom', align = 'center', label, className}: PopoverProps) {
-  const {platform} = useGlass();
+  const {platform, overlay} = useGlass();
   const [isOpen, set] = useControlled(open, false, onOpenChange);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const ref = useRef<HTMLDivElement>(null), wrap = useRef<HTMLSpanElement>(null);
   const {mounted, state} = usePresence(isOpen, 260);
+  // A glass button on iOS turns into the popover itself. Anything else gets one that grows next to it.
+  const [source, setSource] = useState<HTMLElement | null>(null), [kept, drop] = useLinger(isOpen ? source : null);
   // Placed before the first paint, so that it has somewhere to grow from.
-  useLayoutEffect(() => { if (isOpen) setAnchor(rectOf(wrap.current!.firstElementChild!)); }, [isOpen]);
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const el = wrap.current!.firstElementChild as HTMLElement;
+    setAnchor(rectOf(el)); setSource(platform !== 'macos' && el.matches('.lg-glass') ? el : null);
+  }, [isOpen, platform]);
   useEffect(() => {
     if (!isOpen) return;
     const before = document.activeElement as HTMLElement | null;
     const t = setTimeout(() => ref.current?.focus({preventScroll: true}), 40);
     return () => { clearTimeout(t); before?.focus?.({preventScroll: true}); };
   }, [isOpen]);
-  const placed = usePlacement(ref, mounted ? anchor : null, side, align, 10);
+  const placed = usePlacement(ref, mounted && !kept ? anchor : null, side, align, 10);
+  const inside = typeof children === 'function' ? children(() => set(false)) : children;
+  const o = kept && overlay ? overlay.getBoundingClientRect() : null;
   return (
     <>
       <span ref={wrap} style={{display: 'contents'}}>{cloneElement(trigger, {'aria-haspopup': 'dialog', 'aria-expanded': isOpen, onClick: (e: React.MouseEvent<HTMLElement>) => { trigger.props.onClick?.(e); set(!isOpen); }} as HTMLAttributes<HTMLElement>)}</span>
-      {mounted && anchor && (
+      {kept && anchor && o && (
+        <Overlay>
+          {isOpen && <div className="lg-scrim-clear" onPointerDown={() => set(false)} />}
+          <Morph swell open={isOpen} className="lg-menu-morph" width="max-content" face={<Likeness of={kept} />} onEscape={() => set(false)}
+            onProgress={(p) => { kept.style.transition = p ? 'none' : ''; kept.style.opacity = p ? '0' : ''; }} onClosed={() => { kept.style.opacity = kept.style.transition = ''; drop(); }}
+            from={() => ({x: anchor.left - o.left, y: anchor.top - o.top, w: anchor.right - anchor.left, h: anchor.bottom - anchor.top, r: Math.min(anchor.bottom - anchor.top, anchor.right - anchor.left) / 2})}
+            to={(h) => {
+              const w = ref.current?.offsetWidth || 240, l = align === 'start' ? anchor.left : align === 'end' ? anchor.right - w : (anchor.left + anchor.right - w) / 2, up = side === 'top' || anchor.top - o.top + h > o.height - 8;
+              return {x: Math.max(8, Math.min(l - o.left, o.width - w - 8)), y: up ? Math.max(8, Math.min(anchor.bottom - o.top, o.height - 8) - h) : anchor.top - o.top, w, h, r: 34};
+            }}>
+            <div ref={ref} role="dialog" aria-label={label} tabIndex={-1} className={cx('lg-popover', className)} data-state={isOpen ? 'open' : 'closed'}><div>{inside}</div></div>
+          </Morph>
+        </Overlay>
+      )}
+      {mounted && anchor && !kept && !(isOpen && source) && (
         <Overlay>
           {isOpen && <div className="lg-scrim-clear" onPointerDown={() => set(false)} />}
           <div ref={ref} role="dialog" aria-label={label} tabIndex={-1} className={cx('lg-popover', className)} data-state={state} data-side={placed.side} style={placed.style}
             onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); set(false); } }}>
             <Material thick radius={platform === 'macos' ? 18 : 34} />
-            <div>{typeof children === 'function' ? children(() => set(false)) : children}</div>
+            <div>{inside}</div>
           </div>
         </Overlay>
       )}

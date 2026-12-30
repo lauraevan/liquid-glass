@@ -54,9 +54,9 @@ export const CLEAR_OPTICS: GlassOptics = {...BASE, frost: 0.3, diffusion: 0, lig
 /** The same at the size of a panel, from Apple's own illustration. */
 export const CLEAR_PANEL: GlassOptics = {...CLEAR_OPTICS, frost: 4};
 /** The lens that the knob of a toggle or slider turns into while pressed. */
-export const LENS_OPTICS: GlassOptics = {...BASE, refraction: 16, falloff: 1.1, dispersion: 0, frost: 0, diffusion: 0, lens: 1, light: NEUTRAL, dark: NEUTRAL};
+export const LENS_OPTICS: GlassOptics = {...BASE, refraction: 14, falloff: 2.1, dispersion: 0, frost: 0, diffusion: 0, lens: 1, light: NEUTRAL, dark: NEUTRAL};
 /** The larger one that slides over segments and tabs, which also enlarges and splits colours. */
-export const TRACK_LENS_OPTICS: GlassOptics = {...LENS_OPTICS, falloff: 0.6, dispersion: 0.34, magnify: 1.12};
+export const TRACK_LENS_OPTICS: GlassOptics = {...LENS_OPTICS, refraction: 16, falloff: 0.6, dispersion: 0.34, magnify: 1.12};
 /** The mark behind the selected tab: darker than its bar, and more colourful. */
 const SELECTED: GlassTone = {gain: 1, lift: -29, saturation: 1.18};
 export const PILL_OPTICS: GlassOptics = {...BASE, refraction: 0, dispersion: 0, frost: 4, diffusion: 0, light: SELECTED, dark: SELECTED};

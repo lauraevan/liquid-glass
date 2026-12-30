@@ -87,7 +87,7 @@ export interface MorphProps {
   /** Where it grows out of, and what it looked like there. */
   from: () => Rect; face?: ReactNode;
   /** Where it ends up, given the height its content wants at `width`. */
-  to: (height: number) => Rect; width: number;
+  to: (height: number) => Rect; /** `max-content` lets the content decide. */ width: number | 'max-content';
   optics?: Partial<GlassOptics>; thick?: boolean; /** Starts out as the glass of a bar. */ swell?: boolean;
   /** 0 at the start, 1 when fully open. A little more in between. */
   onProgress?: (p: number) => void; onClosed?: () => void; /** Escape pressed inside. */ onEscape?: () => void;
