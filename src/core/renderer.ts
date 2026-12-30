@@ -22,7 +22,7 @@ export interface GlassOptions {
   /** Casts a visible shadow, as menus and alerts do. */
   raised?: boolean;
   /** Black at the top that clears towards the bottom, as on Siri's glass: where it starts to clear, and how much light passes at the bottom. Both 0 to 1. */
-  shade?: [start: number, through: number];
+  shade?: [start: number, through: number, bright?: number];
   /** Siri's orb. Centre and radius are in the element's own coordinates, `level` is how loud the voice is, 0 to 1, and `time` is in seconds. */
   orb?: () => {x: number; y: number; r: number; level: number; time: number};
 }
@@ -564,7 +564,8 @@ class Renderer {
     gl.uniform1f(u('uShadow'), flat ? 0 : lens ? mix(0.075, 0.2) : (0.006 + depth * (s.options.raised ? mix(0.044, 0.114) : 0.016)) * o.shadow);
     gl.uniform2f(u('uDepth'), flat || lens || f.colour || !o.shadow ? 0 : 1 - depth, flat || lens || !s.options.raised ? 0 : depth);
     gl.uniform1f(u('uDark'), f.dark);
-    gl.uniform2f(u('uShade'), ...(s.options.shade ?? ([0, -1] as [number, number])));
+    const shade = s.options.shade ?? [0, -1];
+    gl.uniform3f(u('uShade'), shade[0], shade[1], shade[2] ?? shade[1]);
     const orb = s.options.orb?.();
     gl.uniform4f(u('uOrb'), orb?.x ?? 0, orb?.y ?? 0, orb?.r ?? 0, orb?.level ?? 0);
     gl.uniform1f(u('uTime'), orb?.time ?? 0);

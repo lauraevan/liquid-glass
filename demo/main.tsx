@@ -173,7 +173,7 @@ function Mac({scheme: given, controls = false}: {scheme: Scheme; controls?: bool
       </Window></>}
       <Siri open={!!siri.orb} onOpenChange={(o) => setSiri({orb: o})} level={siri.speak ? voice : 0} />
       <Ask open={!!siri.ask} onOpenChange={(o) => setSiri({ask: o})} onDictate={() => setSiri({orb: true, speak: true})} said={siri.said} onShowApps={() => setSiri({apps: true})} search={(q) => TILE_LIST.filter((t) => t[0].toLowerCase().includes(q.toLowerCase())).map((t) => ({id: t[0], title: t[0], subtitle: 'Application', icon: icon(t[0], 26)}))} />
-      <AppLauncher open={!!siri.apps} onOpenChange={(o) => setSiri({apps: o})} apps={LAUNCH} recent={RECENT} categories={CATEGORIES} onBack={() => setSiri({ask: true})} onAsk={(said) => setSiri({ask: true, said})} />
+      <AppLauncher siri={siri.apps !== 'plain'} open={!!siri.apps} onOpenChange={(o) => setSiri(o ? {apps: true} : {})} apps={LAUNCH} recent={RECENT} categories={CATEGORIES} onBack={() => setSiri({ask: true})} onAsk={(said) => setSiri({ask: true, said})} />
       <Alert open={about} onOpenChange={setAbout} icon={icon('Settings', 56)} title="Liquid Glass Demo" message="Every surface here is live DOM, refracted by the engine in this package." />
       <HUD open={hud} value={Number(vals.sound)} label="Sound" />
       <MacControlCenter privacy={controls ? {label: 'FaceTime recently'} : undefined} open={cc} onOpenChange={setCc} values={vals} onValuesChange={(v) => setVals(v)} onPin={(id) => setPins((p) => (p.includes(id) ? p : [...p, id]))}
@@ -280,7 +280,7 @@ function Everything() {
   );
 }
 
-interface Asking {orb?: boolean; speak?: boolean; ask?: boolean; apps?: boolean; /** What the launcher handed to Siri. */ said?: string}
+interface Asking {orb?: boolean; speak?: boolean; ask?: boolean; apps?: boolean | 'plain'; /** What the launcher handed to Siri. */ said?: string}
 /** Stands in for a microphone: syllables of uneven loudness, then a pause. */
 const voice = () => { const t = performance.now() / 1000, said = Math.max(0, 0.45 + Math.sin(t * 1.3)) ** 0.4; return said * (0.55 + 0.3 * Math.sin(t * 9.1) + 0.2 * Math.sin(t * 14.7)); };
 /** The field and a pretend conversation. */
@@ -341,6 +341,7 @@ function Page({entry, scheme, onBack, siri, setSiri}: {entry: Entry; scheme: Sch
         <p>Siri drops in from the top edge. “Speak” plays a made-up voice.</p>
         <div><Button size="large" variant="prominent" onClick={() => setSiri(!siri.orb ? {orb: true} : {})}>{siri.orb ? 'Send Away' : 'Siri'}</Button><Button size="large" variant="bordered" onClick={() => setSiri({orb: true, speak: true})}>Speak</Button></div>
         <div><Button size="large" variant="bordered" onClick={() => setSiri({ask: true})}>Search or Ask</Button><Button size="large" variant="bordered" onClick={() => setSiri({apps: true})}>Apps</Button></div>
+        <div><Button size="large" variant="bordered" onClick={() => setSiri({apps: 'plain'})}>Apps, Siri Off</Button></div>
       </Glass></div>
       <header className="d-bar">{back}<h2>Siri</h2></header>
     </div>
@@ -393,7 +394,7 @@ function App() {
       {(shown ?? leaving) && <main key={(shown ?? leaving)!.id} className="d-detail" data-push={!wide && moving ? (shown ? 'in' : 'out') : undefined}><Page entry={(shown ?? leaving)!} scheme={scheme} siri={siri} setSiri={setSiri} onBack={wide ? undefined : () => go()} /></main>}
       <Siri open={!!siri.orb} onOpenChange={(o) => setSiri({orb: o})} level={siri.speak ? voice : 0} />
       <Ask open={!!siri.ask} onOpenChange={(o) => setSiri({ask: o})} onDictate={() => setSiri({orb: true, speak: true})} said={siri.said} onShowApps={() => setSiri({apps: true})} search={(q) => ENTRIES.filter((e) => q.toLowerCase().split(/\W+/).some((w) => w.length > 1 && e.title.toLowerCase().split(' ').some((t) => t.startsWith(w)))).sort((x, y) => Number(y.title.toLowerCase().startsWith(q.toLowerCase())) - Number(x.title.toLowerCase().startsWith(q.toLowerCase()))).map((e) => ({id: e.id, title: e.title, subtitle: 'Screen', icon: <span className="d-found" style={{background: e.colour}}>{e.icon}</span>, onSelect: () => go(e)}))} />
-      <AppLauncher open={!!siri.apps} onOpenChange={(o) => setSiri({apps: o})} apps={LAUNCH} recent={RECENT} categories={CATEGORIES} onBack={() => setSiri({ask: true})} onAsk={(said) => setSiri({ask: true, said})} />
+      <AppLauncher siri={siri.apps !== 'plain'} open={!!siri.apps} onOpenChange={(o) => setSiri(o ? {apps: true} : {})} apps={LAUNCH} recent={RECENT} categories={CATEGORIES} onBack={() => setSiri({ask: true})} onAsk={(said) => setSiri({ask: true, said})} />
     </LiquidGlassProvider>
   );
 }

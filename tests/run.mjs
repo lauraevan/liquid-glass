@@ -20,7 +20,7 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
 let failed = 0;
-const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 43;
+const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 44;
 let nth = 0;
 const test = async (name, fn) => {
   const at = nth++;
@@ -531,6 +531,21 @@ await test('App launcher: the size, grid and glass of the picture in the macOS 2
   middle.forEach((m, i) => assert.ok(Math.abs(icons[i][0] - x - m) < 1.5, `icon ${i} is ${icons[i][0] - x} in, should be ${m}`));
   assert.ok(Math.abs(icons[0][1] - y - 75.3) < 1.5, `first row ${icons[0][1] - y}`); assert.ok(Math.abs(icons[7][1] - icons[0][1] - 102.4) < 1, 'rows'); assert.equal(icons[0][2], 62);
   near(await pixels(p, [[Math.round(x + 600), Math.round(y + 400)]]), [[204, 189, 179]], 4, 'glass'); await p.context().close();
+});
+await test('App launcher with Siri on: the black field above a wider dark panel, as on a Mac with macOS 27', async () => {
+  const p = await context({viewport: {width: 1200, height: 900}}); p.on('pageerror', (e) => problems.push(e.message));
+  await p.goto(`${url}tests/launcher.html?siri&all&page=ecebea`); await p.waitForTimeout(1300);
+  const box = p.getByRole('dialog', {name: 'Applications'}), rect = (q) => box.locator(q).first().evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), field = await rect('.lg-apps-field'), [x, y, w, h] = await rect('.lg-apps-main');
+  assert.deepEqual([field[2], field[3], w, h], [520, 86, 844, 521]); assert.ok(Math.abs(y - field[1] - 97) < .1, 'the gap'); assert.ok(Math.abs(field[0] + 260 - x - 422) < .1, 'the field is not centred');
+  const chip = await rect('.lg-apps-chips button'), tile = await rect('.lg-appicon-tile'), line = await box.locator('.lg-apps-group').nth(1).boundingBox();
+  assert.deepEqual([chip[0] - x, chip[1] - y, chip[3], tile[1] - y, line.y - y].map(Math.round), [20, 21, 26, 80, 179]);
+  // Over a white window the field clears to half at most, the panel from half to nearly all.
+  const light = (await pixels(p, [[5, field[1] + 5], [5, field[1] + 43], [5, field[1] + 80]].map(([, v]) => [Math.round(x + 480), Math.round(v)]).concat([[Math.round(x + 104), Math.round(y + 60)], [Math.round(x + 104), Math.round(y + 480)]]))).map((c) => c[1]);
+  [0, 47, 106, 135, 205].forEach((v, i) => assert.ok(Math.abs(light[i] - v) < 14, `light ${light}`));
+  await p.keyboard.type('sho'); assert.match(await box.locator('.lg-ask-text > div').textContent(), /^shortcuts \u2014 Open$/); await p.keyboard.press('Enter'); assert.equal(await p.locator('output').textContent(), 'opened Shortcuts');
+  await box.waitFor({state: 'detached'}); await p.getByRole('button', {name: 'Open'}).click(); await box.getByRole('button', {name: 'Utilities'}).click(); assert.equal(await box.getByRole('option').count(), 1);
+  await p.keyboard.press('Backspace'); await box.getByRole('button', {name: 'Utilities', exact: true}).waitFor(); await p.keyboard.type('why is it'); await p.keyboard.press('Enter'); assert.equal(await p.locator('output').textContent(), 'asked why is it');
+  await p.context().close();
 });
 await test('App launcher: keyboard, categories, views, Siri and the way back', async () => {
   const p = await context({viewport: {width: 1200, height: 900}}); p.on('pageerror', (e) => problems.push(e.message));

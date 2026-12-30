@@ -1,4 +1,4 @@
-import {useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode} from 'react';
+import {useEffect, useId, useRef, useState, type AriaAttributes, type KeyboardEvent, type ReactNode, type RefObject} from 'react';
 import {attachGlass, NEUTRAL, opticsAt, Spring, type GlassHandle, type GlassOptics, type GlassShape, nextFrame} from '../core';
 import {cx, Overlay, useControlled, useIsoLayoutEffect, useModal, usePresence} from './context';
 import {Glass, Material} from './glass';
@@ -93,20 +93,39 @@ export interface SearchOrAskProps {
   onShowApps?: () => void;
   placeholder?: string;
 }
-const FIELD: Partial<GlassOptics> = {frost: 3, diffusion: 0.3, light: NEUTRAL, dark: NEUTRAL}, PANEL: Partial<GlassOptics> = {...FIELD, frost: 14, diffusion: 0.35};
+/** The black glass of the field and the dark glass of what hangs below it. The launcher in Siri's look wears the same. */
+export const FIELD: Partial<GlassOptics> = {frost: 3, diffusion: 0.3, light: NEUTRAL, dark: NEUTRAL};
+/** Black at the top. It lets less through over a bright page. */
+export const SHADE: [number, number, number] = [0.14, 0.92, 0.5];
+export const PANEL: Partial<GlassOptics> = {...FIELD, frost: 14, diffusion: 0.35};
 const DIM = {gain: 0.62, lift: 0, saturation: 1.1}, LIT = {gain: 1, lift: 20, saturation: 1};
 const PILL: Partial<GlassOptics> = {frost: 3, diffusion: 0.3, light: DIM, dark: DIM}, KNOB: Partial<GlassOptics> = {frost: 3, diffusion: 0, light: LIT, dark: LIT};
+
+/** The text of the field with its glowing caret, drawn under a text area that takes the typing. */
+export function AskText({area, value, onValue, placeholder, suffix, label = placeholder, onSize, onKeyDown, onFocus, aria}: {
+  area: RefObject<HTMLTextAreaElement | null>; value: string; onValue: (v: string) => void; placeholder?: string; suffix?: string; label?: string;
+  onSize?: (height: number) => void; onKeyDown: (e: KeyboardEvent) => void; onFocus?: () => void; aria?: AriaAttributes & {role?: string};
+}) {
+  const [range, setRange] = useState([0, 0]), lines = useRef<HTMLDivElement>(null);
+  const a = Math.min(range[0], value.length), b = Math.min(range[1], value.length);
+  useIsoLayoutEffect(() => { if (lines.current) onSize?.(lines.current.offsetHeight); }, [value, a, b]);
+  const track = (t: HTMLTextAreaElement) => setRange([t.selectionStart, t.selectionEnd]);
+  return (
+    <div className="lg-ask-text">
+      <div ref={lines} aria-hidden>{value ? <>{value.slice(0, b)}{a === b && <i key={b} />}{value.slice(b)}<span>{suffix}</span></> : <><i /><span>{placeholder}</span></>}</div>
+      <textarea ref={area} data-autofocus rows={1} value={value} aria-label={label} onChange={(e) => { onValue(e.target.value); track(e.target); }} onSelect={(e) => track(e.currentTarget)} onKeyDown={onKeyDown} onFocus={onFocus} autoComplete="off" spellCheck={false} enterKeyHint="go" {...aria} />
+    </div>
+  );
+}
 
 /** What the Mac opens with Command Space: one field to search or to ask Siri, which grows into a conversation. */
 export function SearchOrAsk({open, onOpenChange, onAsk, search, messages = [], busy, onDictate, onExpand, onAttach, onShowApps, placeholder = 'Search or Ask'}: SearchOrAskProps) {
   const {mounted, state} = usePresence(open, 260);
   const root = useRef<HTMLDivElement>(null), area = useRef<HTMLTextAreaElement>(null), log = useRef<HTMLDivElement>(null);
-  const [text, setText] = useState(''), [caret, setCaret] = useState([0, 0]), [at, setAt] = useState(0), [shown, setShown] = useState(false), [height, setHeight] = useState(27);
+  const [text, setText] = useState(''), [at, setAt] = useState(0), [shown, setShown] = useState(false), [height, setHeight] = useState(27);
   const id = useId(), chat = messages.length > 0 || !!busy;
   useModal(root, open && mounted, () => onOpenChange(false));
-  useEffect(() => { if (open) { setText(''); setCaret([0, 0]); setAt(0); setShown(false); } }, [open]);
-  const lines = useRef<HTMLDivElement>(null);
-  useIsoLayoutEffect(() => { if (lines.current) setHeight(Math.min(135, Math.max(27, lines.current.offsetHeight))); }, [text, caret, mounted, chat]);
+  useEffect(() => { if (open) { setText(''); setAt(0); setShown(false); } }, [open]);
   useEffect(() => { log.current?.scrollTo({top: log.current.scrollHeight, behavior: 'smooth'}); }, [messages.length, busy]);
   const wasChat = useRef(chat);
   useEffect(() => { if (chat !== wasChat.current) { wasChat.current = chat; root.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus({preventScroll: true}); } }, [chat]);
@@ -115,7 +134,7 @@ export function SearchOrAsk({open, onOpenChange, onAsk, search, messages = [], b
   const query = text.trim(), hits = query && search && !chat ? search(query) : [], exact = !!hits[0] && hits[0].title.toLowerCase().startsWith(query.toLowerCase());
   const listed = hits.length > 0 && (exact || shown), chosen = exact || shown ? (at < hits.length ? at : -1) : -1, hit = listed && chosen >= 0 ? hits[chosen] : undefined;
   const run = (r: SearchResult) => { onOpenChange(false); r.onSelect?.(); };
-  const ask = () => { if (query && !busy) { onAsk?.(query); setText(''); setCaret([0, 0]); setShown(false); } };
+  const ask = () => { if (query && !busy) { onAsk?.(query); setText(''); setShown(false); } };
   const change = (v: string) => { setText(v); setAt(0); setShown(false); };
   const keys = (e: KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;
@@ -126,14 +145,13 @@ export function SearchOrAsk({open, onOpenChange, onAsk, search, messages = [], b
     else if (e.key === 'Enter' && !e.shiftKey) { if (hit) run(hit); else ask(); } else return;
     e.preventDefault();
   };
-  const select = () => { const a = area.current; if (a) setCaret([a.selectionStart, a.selectionEnd]); };
   const rest = hit && chosen === 0 && exact ? hit.title.slice(query.length) : '', suffix = !text ? '' : hit ? (chosen === 0 && exact ? `${rest} \u2014 Open` : ` \u2014 ${hit.title}`) : onAsk ? ' \u2014 Ask Siri' : '';
   return (
     <Overlay>
       {!chat && <div className="lg-scrim-clear" onPointerDown={() => onOpenChange(false)} />}
       <div ref={root} role="dialog" aria-label={chat ? 'Siri' : placeholder} tabIndex={-1} className="lg-ask" data-state={state} data-chat={chat || undefined}>
-        <div className="lg-ask-body" style={chat ? undefined : {height: height + 63}}>
-          <Material thick radius={chat ? 32 : 45} smoothing={chat ? undefined : 1.4} optics={chat ? PANEL : FIELD} shade={chat ? [0.04, 0.62] : [0.14, 0.92]} />
+        <div className="lg-ask-body" style={chat ? undefined : {height: height + 59}}>
+          <Material thick radius={chat ? 32 : 43} smoothing={chat ? undefined : 1.4} optics={chat ? PANEL : FIELD} shade={chat ? [0.04, 0.62] : SHADE} />
           {chat ? (
             <div className="lg-ask-chat">
               <header><Glass as="button" type="button" interactive optics={KNOB} aria-label="Close" onClick={() => onOpenChange(false)}><Icons.close /></Glass>
@@ -150,11 +168,8 @@ export function SearchOrAsk({open, onOpenChange, onAsk, search, messages = [], b
             </div>
           ) : (
             <div className="lg-ask-field">
-              <div className="lg-ask-text">
-                <div ref={lines} aria-hidden>{text ? <>{text.slice(0, caret[1])}{caret[0] === caret[1] && <i key={caret[1]} />}{text.slice(caret[1])}<span>{suffix}</span></> : <><i /><span>{placeholder}</span></>}</div>
-                <textarea ref={area} data-autofocus rows={1} value={text} aria-label={placeholder} onChange={(e) => { change(e.target.value); setCaret([e.target.selectionStart, e.target.selectionEnd]); }} onSelect={select} onKeyDown={keys} autoComplete="off" spellCheck={false} enterKeyHint="go"
-                  aria-controls={listed ? `${id}-list` : undefined} aria-activedescendant={hit ? `${id}-${chosen}` : undefined} />
-              </div>
+              <AskText area={area} value={text} onValue={change} placeholder={placeholder} suffix={suffix} onSize={(h) => setHeight(Math.min(135, Math.max(27, h)))} onKeyDown={keys}
+                aria={{'aria-controls': listed ? `${id}-list` : undefined, 'aria-activedescendant': hit ? `${id}-${chosen}` : undefined}} />
               {onDictate && !text && <button type="button" aria-label="Dictate" onClick={onDictate}><Icons.mic strokeWidth={1.7} /></button>}
             </div>
           )}

@@ -20,7 +20,7 @@ export interface MaterialProps {
   /** No rim light, edge or shadow, for bars that meet the window edge. */
   flat?: boolean;
   /** Black at the top that clears downwards, as on Siri's glass. See `GlassOptions`. */
-  shade?: [start: number, through: number];
+  shade?: [start: number, through: number, bright?: number];
   className?: string;
   style?: CSSProperties;
 }

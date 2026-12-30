@@ -57,7 +57,7 @@ uniform vec3 uRim;          // rim light of its own, share taken from the backdr
 uniform float uShadow, uDark, uLens;
 uniform vec2 uDepth;        // how much this is a bar, how much a panel
 uniform vec4 uGlow;         // position xy, strength, and how: 0 regular glass, 1 a whole bar, 2 clear glass, 3 coloured glass
-uniform vec2 uShade;        // where the black starts to clear, light let through at the bottom (negative: none)
+uniform vec3 uShade;        // where the black starts to clear, light let through at the bottom (negative: none), and the same over a bright page
 uniform vec4 uOrb;          // Siri's orb: centre xy, radius, voice level
 uniform float uTime;
 in vec2 vPos; out vec4 o;
@@ -276,7 +276,14 @@ void main() {
   float lets = 1.;
   if (uShade.y >= 0.) {
     float down = clamp((top / (2. * uShape[0].w) - uShade.x) / (1. - uShade.x), 0., 1.);
-    col *= uShade.y * down;
+    float through = uShade.y;
+    if (uShade.z != uShade.y) {
+      // Over a white window the whole field lets less through, so its white text stays readable. Measured on macOS 27: .9 over a brown wallpaper, .5 over white.
+      float page = 0.;
+      for (int i = -2; i <= 2; i++) page += dot(scattered(uShape[0].xy + vec2(float(i) * .4 * uShape[0].z, 0.)), vec3(.2126, .7152, .0722)) / 5.;
+      through = mix(through, uShade.z, smoothstep(.62, .9, page));
+    }
+    col *= through * down;
     lets = .3 + .9 * down;
   }
 
