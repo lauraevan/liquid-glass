@@ -8,7 +8,7 @@
 .lg-button[data-icon-only] { width: var(--lg-h); padding: 0; }
 .lg-button[data-icon-only] .lg-icon { font-size: calc(var(--lg-h) * .46); }
 .lg-button[data-block] { width: 100%; }
-.lg-button[data-destructive]:not([data-variant='prominent'], [data-variant='filled']) { color: var(--lg-red); } [data-scheme='dark'] .lg-button:is([data-variant='glass'], :not([data-variant]))[data-destructive] { color: #ff7a80; } [data-scheme='dark'] :is(.lg-alert, .lg-action-sheet) .lg-button[data-destructive]:not([data-variant='prominent']) { color: #ff7a80; }
+.lg-button[data-destructive]:not([data-variant='prominent'], [data-variant='filled']) { color: var(--lg-red); } [data-scheme='dark'] .lg-button:is([data-variant='glass'], :not([data-variant]))[data-destructive] { color: #ff9499; } [data-scheme='dark'] :is(.lg-alert, .lg-action-sheet) .lg-button[data-destructive]:not([data-variant='prominent']) { color: #ff7a80; }
 .lg-button:disabled { color: var(--lg-label3); }
 .lg-button:disabled .lg-material[data-tinted] { --lg-glass-tint: var(--lg-gray3) !important; }
 .lg-button:is([data-variant='filled'], [data-variant='tinted'], [data-variant='bordered'], [data-variant='borderless']) { transition: transform .35s var(--lg-ease), filter .2s, opacity .2s; }
@@ -112,7 +112,7 @@
 .lg-popup { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 16px; border-radius: 99px; color: var(--lg-accent); }
 .lg-popup[data-variant='bordered'] { background: var(--lg-fill2); }
 .lg-popup[data-variant='inline'] { height: auto; padding: 0; color: var(--lg-label2); }
-.lg-popup svg { font-size: 14px; }
+.lg-popup svg { font-size: 14px; } [data-scheme='dark'] .lg-popup.lg-glass { color: color-mix(in srgb, #fff 42%, var(--lg-accent)); }
 .lg-popup:active { opacity: .7; }
 .lg-popup:disabled { opacity: .4; }
 
@@ -134,7 +134,7 @@
 .lg-gauge { position: relative; display: inline-grid; place-items: center; width: 62px; height: 62px; }
 .lg-gauge > i { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 225deg, var(--stops), transparent 270deg); mask: radial-gradient(farthest-side, transparent calc(100% - 6.5px), #000 calc(100% - 6px)); }
 .lg-gauge > b { position: absolute; inset: 0; transform: rotate(calc(-135deg + 270deg * var(--p))); transition: transform .5s var(--lg-ease); }
-.lg-gauge > b::after { content: ''; position: absolute; left: calc(50% - 5px); top: -2px; width: 10px; height: 10px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--lg-bg-raised), 0 1px 3px rgb(0 0 0 / .4); }
+.lg-gauge > b::after { content: ''; position: absolute; left: calc(50% - 5px); top: -2px; width: 10px; height: 10px; border-radius: 50%; background: var(--lg-label); box-shadow: 0 0 0 2px var(--lg-bg-raised); }
 .lg-gauge strong { font: 600 20px/1 var(--lg-font-rounded); }
 .lg-gauge small { position: absolute; bottom: 1px; font-size: 10px; line-height: 12px; color: var(--lg-label2); }
 .lg-level { display: inline-flex; gap: 2px; --c: var(--lg-green); } .lg-level[data-level='warning'] { --c: var(--lg-yellow); } .lg-level[data-level='critical'] { --c: var(--lg-red); }

@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type PointerEvent, type ReactNode} from 'react';
-import {cx, LiquidGlassProvider, Overlay, useControlled, usePresence, type LiquidGlassProviderProps} from './context';
+import {attachGlass, DIGIT_OPTICS, digitsMask, digitsWidth, type GlassHandle} from '../core';
+import {cx, LiquidGlassProvider, Overlay, useControlled, useIsoLayoutEffect, usePresence, type LiquidGlassProviderProps} from './context';
 import {Glass, Material} from './glass';
 import {Icons} from './icons';
 
@@ -113,9 +114,17 @@ export function HUD({open, icon = <Icons.speaker />, value, label}: {open: boole
   const {mounted, state} = usePresence(open, 300);
   return mounted ? <Overlay><div className="lg-hud" role="status" data-state={state}><Material />{label && <b>{label}</b>}<span><span className="lg-icon">{icon}</span><i><i style={{width: `${value * 100}%`}} /></i></span></div></Overlay> : null;
 }
+export interface LockClockProps {/** Digits and a colon. */ time?: string; date?: ReactNode; /** Of the digits, in px. Only their straight parts stretch. */ height?: number}
 /** Lock screen clock with digits cut from glass. */
-export function LockClock({time = '9:41', date}: {time?: string; date?: ReactNode}) {
-  return <div className="lg-lockclock">{date && <span>{date}</span>}<time>{time}</time></div>;
+export function LockClock({time = '9:41', date, height = 150}: LockClockProps) {
+  const ref = useRef<HTMLSpanElement>(null), handle = useRef<GlassHandle | null>(null);
+  useIsoLayoutEffect(() => { handle.current = attachGlass(ref.current!, {optics: DIGIT_OPTICS, mask: digitsMask(time, height)}); return () => { handle.current?.destroy(); handle.current = null; }; }, []);
+  const drawn = useRef(`${time} ${height}`);
+  useIsoLayoutEffect(() => {
+    if (drawn.current === `${time} ${height}`) return;
+    drawn.current = `${time} ${height}`; handle.current?.update({optics: DIGIT_OPTICS, mask: digitsMask(time, height)});
+  }, [time, height]);
+  return <div className="lg-lockclock">{date && <span>{date}</span>}<div className="lg-lockclock-digits" style={{width: digitsWidth(time), height}}><span ref={ref} aria-hidden className="lg-material" /><time>{time}</time></div></div>;
 }
 
 export function FaceID({state = 'scanning'}: {state?: 'scanning' | 'success' | 'failure'}) {

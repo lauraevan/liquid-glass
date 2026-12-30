@@ -62,6 +62,9 @@ const PLAIN: GlassTone = {gain: 1.02, lift: 25, saturation: 1};
 export const CLEAR_OPTICS: GlassOptics = {...BASE, refraction: 1.1, falloff: 20, share: 0.8, rim: 0.4, shadow: 0, frost: 1.2, diffusion: 0, light: PLAIN, dark: PLAIN};
 /** The same at the size of a panel. */
 export const CLEAR_PANEL: GlassOptics = {...CLEAR_OPTICS, frost: 1.4};
+/** The digits of the lock screen clock, measured on two of Apple's pictures of iOS 26. */
+const DIGITS: GlassTone = {gain: 0.5, lift: 122, saturation: 1.7};
+export const DIGIT_OPTICS: GlassOptics = {...BASE, diffusion: 0, refraction: 0.5, falloff: 7, share: 0.8, shadow: 0, frost: 5, light: DIGITS, dark: DIGITS};
 /** The lens that the knob of a toggle or slider turns into while pressed. */
 export const LENS_OPTICS: GlassOptics = {...BASE, refraction: 11, falloff: 0.75, dispersion: 0, frost: 0, diffusion: 0, lens: 1, light: NEUTRAL, dark: NEUTRAL};
 /** The larger one that slides over segments and tabs, which also enlarges and splits colours. */

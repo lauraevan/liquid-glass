@@ -17,7 +17,7 @@ body { margin: 0; }
 .d-mini { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: #fff; } .d-mini svg { width: 15px; }
 .d-albums { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 4px 16px 16px; } .d-albums button { display: grid; } .d-albums button span { aspect-ratio: 1; border-radius: 16px; margin-bottom: 7px; } .d-albums b { font-weight: 500; font-size: 15px; line-height: 20px; } .d-albums small { font-size: 13px; line-height: 18px; color: var(--lg-label2); }
 .d-player { display: grid; justify-items: center; gap: 18px; } .d-island { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; } .d-island > div { flex: 1; display: grid; font-size: 15px; } .d-island small { opacity: .6; }
-.d-lock { padding-top: 74px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; } .d-stack { display: grid; justify-items: center; gap: 10px; padding: 0 8px 124px; } .d-stack .lg-live { width: 386px; } .d-stack .lg-progress { margin-top: 10px; }
+.d-lock { padding-top: 74px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; } .d-stack { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 10px; padding: 0 8px 124px; } .d-stack .lg-live { width: min(386px, 100%); } .d-stack .lg-progress { margin-top: 10px; }
 .d-lockbar { position: absolute; bottom: 40px; left: 44px; right: 44px; display: flex; justify-content: space-between; color: #fff; --lg-tint-rgb: 90 90 98; }
 @media (max-width: 480px) {
   .d-devices { gap: 20px; padding: 48px 0; overflow: visible; }

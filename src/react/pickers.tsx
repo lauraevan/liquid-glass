@@ -165,7 +165,7 @@ export function ColorPicker({value, defaultValue = '#0088ff', onChange, opacity 
         return <label key={n}><span>{n}</span><Slider aria-label={n} max={255} value={rgb[i]} onChange={(x) => put(at(x))} track={`linear-gradient(90deg, ${at(0)}, ${at(255)})`} /><output>{rgb[i]}</output></label>;
       })}</div>}
       {opacity && <label className="lg-opacity"><span>Opacity</span><Slider aria-label="Opacity" value={Math.round(alpha * 100)} onChange={(x) => put(base, x / 100)} track={`linear-gradient(90deg, transparent, ${base}), repeating-conic-gradient(#8884 0 25%, #fff4 0 50%) 0 0 / 12px 12px`} /><output>{Math.round(alpha * 100)}%</output></label>}
-      <div className="lg-swatches"><span style={{'--c': v} as CSSProperties} />{swatches.map((s) => <button key={s} type="button" aria-label={s} style={{background: s}} onClick={() => put(s)} />)}</div>
+      <div className="lg-swatches"><span style={{'--c': v} as CSSProperties} />{swatches.map((s) => <button key={s} type="button" aria-label={s} aria-pressed={s === v} style={{background: s, '--c': s} as CSSProperties} onClick={() => put(s)} />)}</div>
     </div>
   );
 }

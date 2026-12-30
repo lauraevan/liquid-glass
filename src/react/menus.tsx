@@ -164,6 +164,8 @@ export function ContextMenu({items, preview, children, className, ...rest}: Cont
   const host = useRef<HTMLDivElement>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined), from = useRef([0, 0]);
   const show = (x: number, y: number) => { setAnchor(ios ? rectOf(host.current!) : {left: x, right: x, top: y, bottom: y}); setOpen(true); };
   const cancel = () => clearTimeout(timer.current);
+  // The menu lines up with the lifted preview, which is a little larger than what it stands for.
+  const lifted = (a: Anchor): Anchor => { const x = (a.right - a.left) * 0.015, y = (a.bottom - a.top) * 0.015; return {left: a.left - x, right: a.right + x, top: a.top - y, bottom: a.bottom + y}; };
   useEffect(() => cancel, []);
   return (
     <div {...rest} ref={host} className={cx('lg-context', className)} data-open={(open && ios) || undefined}
@@ -172,7 +174,7 @@ export function ContextMenu({items, preview, children, className, ...rest}: Cont
       onPointerMove={(e) => { if (Math.hypot(e.clientX - from.current[0], e.clientY - from.current[1]) > 10) cancel(); }}
       onPointerUp={cancel} onPointerCancel={cancel}>
       {children}
-      {anchor && <MenuPanel items={items} anchor={anchor} gap={ios ? 12 : 0} open={open} onClose={() => setOpen(false)}
+      {anchor && <MenuPanel items={items} anchor={ios ? lifted(anchor) : anchor} gap={ios ? 10 : 0} open={open} onClose={() => setOpen(false)}
         before={ios && open ? <ContextLift anchor={anchor}>{preview ?? children}</ContextLift> : undefined} />}
     </div>
   );

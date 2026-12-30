@@ -39,7 +39,8 @@ void main() {
 export const GLASS_FS = `#version 300 es
 precision highp float;
 #define MAX ${MAX_SHAPES}
-uniform sampler2D uTex, uWide;
+uniform sampler2D uTex, uWide, uMask;
+uniform vec3 uCut;          // glass px to uv of the shape it is cut to, and the margin around that; zero for none
 uniform vec4 uShape[MAX];   // centre xy, half size zw
 uniform vec2 uCorner[MAX];  // extent, exponent
 uniform int uCount;
@@ -89,6 +90,7 @@ float edge(vec2 p, vec4 s, vec2 c, out vec2 n) {
   return (f - c.x) / l;
 }
 float field(vec2 p) {
+  if (uCut.x > 0.) return texture(uMask, (p + uCut.z) * uCut.xy).r;
   float d = shape(p, uShape[0], uCorner[0]);
   for (int i = 1; i < MAX; i++) {
     if (i >= uCount) break;
@@ -156,10 +158,11 @@ vec4 orb(float d, vec2 n, float cover) {
 
 void main() {
   float d, whole = 1.; vec2 n;
-  if (uCount == 1) d = edge(vPos, uShape[0], uCorner[0], n); else d = field(vPos);
+  bool cut = uCut.x > 0.;
+  if (uCount == 1 && !cut) d = edge(vPos, uShape[0], uCorner[0], n); else d = field(vPos);
   // No shadow reaches this far.
   if (d > (uOrb.z > 0. ? 47. : 31.)) { o = vec4(0.); return; }
-  if (uCount > 1) {
+  if (uCount > 1 || cut) {
     n = vec2(field(vPos + vec2(.5, 0.)) - field(vPos - vec2(.5, 0.)), field(vPos + vec2(0., .5)) - field(vPos - vec2(0., .5)));
     // Where two pieces flow together the slope fades out instead of flipping over.
     whole = smoothstep(0., .9, length(n));
@@ -289,7 +292,9 @@ void main() {
 
   // Light falls straight down and is caught again on the way out, so top and bottom shine and the sides do not.
   float lit = whole * uEdge.x * (knob ? pow(upright, 4.) : uLens <= 0. ? (.8 * pow(upright, 5.) + .2 * smoothstep(.2, .6, upright)) * mix(upright, 1., uDark) : mix(pow(upright, 1.5), 1., uEdge.w * .5));
-  col += lets * lit * ((uRim.x + uRim.y * (knob ? .2 : 1.) * raw) * max(0., 1. - inside / 1.25) + (.035 + max(0., uRim.z - 1.) * (n.y < 0. ? .045 : .012)) * exp(-inside / (2.5 * max(1., uRim.z))));
+  // Letters are lit all the way round, and most where they face the upper left. Measured on the clock of iOS 26.
+  if (cut) col += (.15 + .17 * smoothstep(.2, 1., dot(n, vec2(-.707)))) * max(0., 1. - inside / 2.2);
+  else col += lets * lit * ((uRim.x + uRim.y * (knob ? .2 : 1.) * raw) * max(0., 1. - inside / 1.25) + (.035 + max(0., uRim.z - 1.) * (n.y < 0. ? .045 : .012)) * exp(-inside / (2.5 * max(1., uRim.z))));
   // Held glass brightens almost evenly. Clear and coloured glass gains strength instead of turning milky.
   if (uGlow.z > 0. && uGlow.w == 1.) col += uGlow.z * mix(.5, .55, uDark) * (.075 + .045 * exp(-dot(vPos - uGlow.xy, vPos - uGlow.xy) / 9000.) + .08 * exp(-inside / 3.5));
   else if (uGlow.z > 0.) {

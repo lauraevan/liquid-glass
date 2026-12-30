@@ -5,7 +5,11 @@ import {Painter} from './painter';
 import {BLUR_FS, COPY_FS, GLASS_FS, MAX_SHAPES, QUAD_VS} from './shaders';
 
 export interface GlassShape {x: number; y: number; w: number; h: number; radius: number}
+/** Any shape at all, as the distance to its edge in px: positive outside, `scale` values to a px, with a margin around the element. */
+export interface GlassMask {data: Float32Array; w: number; h: number; scale: number; margin: number; /** Half the thickness of its strokes, in px. */ half: number}
 export interface GlassOptions {
+  /** Glass cut to a shape of its own, such as letters, instead of a rounded rectangle. */
+  mask?: GlassMask;
   /** Corner radius in px, `capsule`, or `css` to follow `--lg-radius` in every frame. */
   radius?: number | 'capsule' | 'css';
   /** How far a corner reaches along the sides, in radii. 1.1 by default. */
@@ -47,6 +51,8 @@ interface Surface {
   glow: number; even: boolean; glowAt: [number, number]; at: [number, number];
   /** Where and how it was last drawn, and whether its options changed since. */
   mark: string; fresh: boolean;
+  /** The shape it is cut to, once the GPU has it. */
+  cut?: {data: Float32Array; tex: WebGLTexture};
   /** The painted page is still right around it. */
   clean: boolean;
   /** Something behind it changed, and the new picture of the page may still be on its way. */
@@ -213,6 +219,7 @@ class Renderer {
       update: (o) => { s.options = o; s.fresh = true; this.nudge(); },
       destroy: () => {
         this.surfaces.delete(el);
+        if (s.cut) this.gl.deleteTexture(s.cut.tex);
         canvas.remove();
         if (![...this.surfaces.values()].some((x) => x.host === s.host)) this.source.setHost(s.host, false);
         this.stale = true;
@@ -540,6 +547,20 @@ class Renderer {
       corner.set([c.extent, c.n], i * 2);
       half = Math.min(half, q.w / 2, q.h / 2);
     });
+    const mask = s.options.mask;
+    if (mask) {
+      half = mask.half;
+      gl.activeTexture(gl.TEXTURE2);
+      if (s.cut?.data !== mask.data) {
+        s.cut ??= {data: mask.data, tex: gl.createTexture()!}; s.cut.data = mask.data;
+        gl.bindTexture(gl.TEXTURE_2D, s.cut.tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, mask.w, mask.h, 0, gl.RED, gl.FLOAT, mask.data);
+        for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      } else gl.bindTexture(gl.TEXTURE_2D, s.cut.tex);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+    gl.uniform1i(u('uMask'), mask ? 2 : 0);
+    gl.uniform3f(u('uCut'), mask ? mask.scale / mask.w : 0, mask ? mask.scale / mask.h : 0, mask?.margin ?? 0);
     const flat = s.options.flat, mix = (a: number, b: number) => a + (b - a) * f.dark;
     // Glass too small for the full bend gets a proportionally smaller one.
     const small = Math.min(1, half / 24), tone = (k: keyof GlassTone) => mix(o.light[k], o.dark[k]);
@@ -557,7 +578,7 @@ class Renderer {
     gl.uniform3f(u('uTone'), tone('gain'), tone('lift') / 255, tone('saturation'));
     gl.uniform4f(u('uTint'), ...f.tint, o.wash);
     gl.uniform4f(u('uColour'), ...(f.colour ?? ([0, 0, 0] as RGB)), f.colour ? 0.92 : 0);
-    if (flat) gl.uniform4f(u('uEdge'), 0, 0, 0, 0);
+    if (flat || mask) gl.uniform4f(u('uEdge'), 0, 0, 0, 0);
     else gl.uniform4f(u('uEdge'), knob ? mix(0.5, 0.75) : lens ? 0.12 : f.colour ? 0.6 : 1, knob ? 0.15 : lens ? 0.24 : mix(0.21, 0) * o.shadow, knob ? mix(0.12, 0.5) : lens ? 0.6 : mix(0.95, 1.3), lens ? 1 : 0);
     gl.uniform3f(u('uRim'), mix(0.11, 0.235) * o.rim, mix(0.4, 0.16) * o.rim, o.rim);
     gl.uniform1f(u('uLens'), o.lens);

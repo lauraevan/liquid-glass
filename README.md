@@ -73,6 +73,8 @@ Not exact, or not verified:
 
 `modes` are the places it can look in. They appear below the empty field when the pointer moves over it, on a tap or on Arrow Down: Applications, Files, Actions and Clipboard on macOS 27, with Command 1 to 4. One with `search` narrows the field down to that place until Backspace, one with `onSelect` leads elsewhere.
 
+`LockClock` cuts its digits out of glass. They are drawn here rather than taken from a font, with the widths, strokes and light measured on Apple's pictures of the iOS 26 Lock Screen; `height` makes them longer without making them bolder. Those pictures show 9, 4, 1 and the colon, the other digits follow from them. `attachGlass` takes any such shape as `mask`.
+
 `AppLauncher` shows every app in one panel: what the Apps icon in the Dock opens, and Command 1 in `SearchOrAsk` through `modes`. All of it is measured on macOS 27: the size, spacing and glass from the picture in Apple's user guide, the row of categories and the recent apps from screenshots of the June beta and the September release. Secondary text there is the glass less a fixed amount and a category is the glass plus one, so both keep the hue of what lies behind. `categories` sets their order. With `siri` it takes the look macOS 27 gives it while Siri is on: the black field of `SearchOrAsk` on its own, 11 points above a wider panel of dark glass, measured on a photo of a Mac. Handing an unmatched search to Siri (`onAsk`), the highlight of the selected app and the dark version are this package's own.
 
 ### Tab bars

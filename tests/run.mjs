@@ -20,7 +20,7 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
 let failed = 0;
-const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 45;
+const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 46;
 let nth = 0;
 const test = async (name, fn) => {
   const at = nth++;
@@ -537,6 +537,27 @@ await test('Search or Ask: the places to look in, by pointer, keys and touch', a
   await b.getByRole('dialog', {name: 'Applications'}).waitFor();
   await b.getByRole('button', {name: 'More'}).click();
   assert.equal(await b.getByRole('menu', {name: 'View'}).getAttribute('data-scheme'), 'dark');
+  await p.context().close();
+});
+await test('Lock Screen: a clock of real glass, and what lies on small screens stays inside them', async () => {
+  const p = await context({viewport: {width: 400, height: 340}});
+  p.on('pageerror', (e) => problems.push(e.message));
+  await p.goto(`${url}tests/clock.html`); await p.waitForTimeout(1200);
+  // On the stem of the 1, beside it, and on its rim, as in Apple's picture of iOS 26: 220, 190 and nearly white.
+  const digits = await p.locator('body .lg-lockclock-digits').boundingBox(), right = digits.x + digits.width, y = digits.y + 100;
+  const shot = (await p.screenshot({clip: {x: Math.round(right - 30), y: Math.round(y), width: 40, height: 1}})).toString('base64');
+  const row = await p.evaluate(async (d) => { const i = new Image(); i.src = `data:image/png;base64,${d}`; await i.decode(); const c = new OffscreenCanvas(i.width, 1).getContext('2d'); c.drawImage(i, 0, 0, 40, 1); return [...c.getImageData(0, 0, 40, 1).data]; }, shot), green = (x) => row[Math.round(x) * 4 + 1];
+  const on = green(21), off = green(37), rim = Math.max(...Array.from({length: 40}, (_, x) => green(x)));
+  assert.ok(Math.abs(on - off - 28) < 9 && rim > on + 15, `glass ${on}, sky ${off}, rim ${rim}`);
+  await p.locator('body').getByRole('button', {name: 'Later'}).click(); await p.waitForTimeout(400);
+  assert.ok((await p.locator('body .lg-lockclock-digits').boundingBox()).width > digits.width + 50, 'the digits did not change');
+  await p.setViewportSize({width: 375, height: 700});
+  const inside = async (of, m) => { const b = await p.locator(of).first().boundingBox(); assert.ok(Math.abs(b.x - m) < 1 && Math.abs(375 - b.x - b.width - m) < 1, `${of} spans ${b.x} to ${b.x + b.width}`); };
+  await p.goto(`${url}#lock-screen`); await p.waitForTimeout(700); await inside('body .lg-notification', 8);
+  await p.goto(`${url}#alert`); await p.waitForTimeout(700); await p.locator('body').getByRole('button', {name: 'Banner'}).click(); await p.waitForTimeout(900); await inside('body .lg-banner .lg-notification', 8);
+  await p.goto(`${url}#menu`); await p.waitForTimeout(700); await p.locator('body .lg-context').first().click({button: 'right'}); await p.waitForTimeout(1100);
+  const lift = await p.locator('body .lg-context-lift').boundingBox(), menu = await p.locator('body .lg-menu').last().boundingBox();
+  assert.ok(Math.abs(lift.x - menu.x) < 1, `the menu starts at ${menu.x}, the preview at ${lift.x}`);
   await p.context().close();
 });
 await test('App launcher: the size, grid and glass of the picture in the macOS 27 guide', async () => {
