@@ -57,7 +57,7 @@ Not exact, or not verified:
 
 ## Components
 
-**Glass** Glass, GlassContainer, Material · **Buttons** Button, ButtonGroup, Toolbar · **Controls** Toggle, Slider, SegmentedControl, Stepper, Checkbox, RadioGroup · **Fields** TextField, SecureField, TextArea, SearchField, TokenField, ComboBox · **Menus** Menu, ContextMenu, PopUpButton, EditMenu, Popover, Tooltip · **Dialogs** alerts, action sheets, Sheet, banners · **Navigation** ScrollView, TabBar, Sidebar, PageView, PageControl · **Lists** List, ListRow, DisclosureGroup, Table · **Pickers** Calendar, DatePicker, TimePicker, ColorPicker · **Status** progress, gauges, rating, badges · **System** Keyboard, Notification, LiveActivity, Dynamic Island, Control Centre, widgets, app icons · **Siri** Siri, SearchOrAsk · **macOS** Window, MenuBar, Dock, Spotlight, MacControlCenter
+**Glass** Glass, GlassContainer, Material · **Buttons** Button, ButtonGroup, Toolbar · **Controls** Toggle, Slider, SegmentedControl, Stepper, Checkbox, RadioGroup · **Fields** TextField, SecureField, TextArea, SearchField, TokenField, ComboBox · **Menus** Menu, ContextMenu, PopUpButton, EditMenu, Popover, Tooltip · **Dialogs** alerts, action sheets, Sheet, banners · **Navigation** ScrollView, TabBar, Sidebar, PageView, PageControl · **Lists** List, ListRow, DisclosureGroup, Table · **Pickers** Calendar, DatePicker, TimePicker, ColorPicker · **Status** progress, gauges, rating, badges · **System** Keyboard, Notification, LiveActivity, Dynamic Island, ControlCenter, Player, widgets, app icons · **Siri** Siri, SearchOrAsk · **macOS** Window, MenuBar, Dock, Spotlight, MacControlCenter
 
 `npm run dev` opens a gallery app with a screen for each. Add `?everything` to see them all on one page.
 
@@ -80,6 +80,21 @@ Not exact, or not verified:
 
 `layout` is `bottom`, `compact` (landscape) or `top` (iPad), `show` is `both`, `icons` or `labels`. `fill`, `clear`, `tint` and `prominentTint` change the rest. The iPad and compact sizes come from the guidelines and by eye, not from measurements.
 
+### Control Center
+
+```tsx
+<ControlCenter open={open} onOpenChange={setOpen} onEdit={edit} leading={signal} trailing={battery} pages={[{label: 'Music', icon, content}]}>
+  <ControlModule label="Connectivity" expanded={<All />}>…</ControlModule>
+  <ControlMedia title={title} artwork={artwork} />
+  <ControlTile label="Torch" icon={<Icons.torch />} />
+  <ControlSlider label="Brightness" icon={<Icons.sunDuo />} color="var(--lg-yellow)" />
+</ControlCenter>
+```
+
+Pull it down from the top right corner of the screen, push it up or tap beside the tiles to close it, and hold a module to open it. The grid, the sizes and the tone of the glass were measured in one native 3x screenshot over a dark app. How much the page behind it is dimmed is estimated from the same picture, and the opened modules are assumptions. `Player` is the full Now Playing screen, which grows out of the mini player.
+
+Here and on the Mac, everything moves on springs that can be interrupted. No recording of the real animations was available, so their timing is by eye.
+
 ### Mac Control Center
 
 ```tsx
@@ -94,7 +109,7 @@ Works without any setup, or with your own `controls`, `layout` and `values`. Pos
 npm install
 npm run dev
 npm run build
-npm test        # runs both ways of drawing the page; needs Chromium 157 or later; set CHROMIUM_PATH to choose one
+npm test        # `node tests/run.mjs --part=1/3` runs a third; runs both ways of drawing the page; needs Chromium 157 or later; set CHROMIUM_PATH to choose one
 ```
 
 The demo shows public domain (CC0) works from the [Art Institute of Chicago](https://www.artic.edu/open-access/open-access-images).

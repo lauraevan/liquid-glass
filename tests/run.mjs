@@ -1,5 +1,6 @@
 // Drives the demo in Chromium: geometry against the reference sizes, optics, and the main interactions.
 // With --painted it runs without HTML-in-Canvas, the way Safari and Firefox do.
+// With --part=2/3 it runs the second third of the tests only.
 // Set CHROMIUM_PATH to use a browser other than the one Playwright installed.
 import assert from 'node:assert/strict';
 import {createServer} from 'vite';
@@ -19,7 +20,11 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
 let failed = 0;
+const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 25;
+let nth = 0;
 const test = async (name, fn) => {
+  const at = nth++;
+  if (name !== 'no runtime errors' && Math.floor((at * parts) / COUNT) !== part - 1) return;
   try { await fn(); console.log(`ok    ${name}`); } catch (e) { failed++; console.log(`FAIL  ${name}\n      ${e.message.split('\n').slice(0, 6).join('\n      ')}`); }
 };
 await page.goto(`${url}?everything`);
@@ -111,7 +116,7 @@ for (const [height, want, slack] of [[48, 4, 2], [62, 12, 3]]) await test(`refra
 await glass.close();
 
 await test('toggle: click, drag and keyboard', async () => {
-  const t = card('Toggle').locator('[role=switch]').first();
+  const t = card('Toggle').getByRole('switch', {name: 'On', exact: true});
   await t.scrollIntoViewIfNeeded();
   await t.click(); assert.equal(await t.getAttribute('aria-checked'), 'false');
   const b = await t.boundingBox();
@@ -180,7 +185,7 @@ await test('alert: 320 wide, traps focus, Escape closes', async () => {
 });
 await test('sheet: medium detent, drags to large, drags away', async () => {
   await phone.scrollIntoViewIfNeeded();
-  await phone.locator('.d-now b').click();
+  await phone.locator('.d-albums button').first().click();
   const s = phone.getByRole('dialog'); await s.waitFor(); await page.waitForTimeout(900);
   assert.ok(Math.abs((await size(s))[1] - 437) <= 2);
   const drag = async (dy) => { const b = await s.locator('header').boundingBox(); await page.mouse.move(b.x + 120, b.y + 8); await page.mouse.down(); await page.mouse.move(b.x + 120, b.y + 8 + dy, {steps: 12}); await page.mouse.up(); await page.waitForTimeout(900); };
@@ -207,7 +212,7 @@ await test('Mac Control Center: toggles, details, sliders, editing and dragging'
   assert.deepEqual(await Promise.all(['wifi', 'playing', 'stage', 'sound'].map((id) => size(tile(id)))), [[140, 64], [140, 140], [64, 64], [292, 64]]);
   const wifi = tile('wifi').getByRole('button', {name: 'Wi-Fi', exact: true}); await wifi.click(); assert.equal(await wifi.getAttribute('aria-pressed'), 'false');
   await cc.getByLabel('Wi-Fi details').click(); await cc.getByRole('radio', {name: 'Studio'}).click(); await page.waitForTimeout(500); await cc.getByLabel('Back').click();
-  await page.waitForTimeout(500); assert.match(await tile('wifi').innerText(), /Studio/); assert.equal(await wifi.getAttribute('aria-pressed'), 'true');
+  await tile('wifi').getByText('Studio').waitFor({timeout: 5000}); assert.equal(await wifi.getAttribute('aria-pressed'), 'true');
   const sound = cc.getByRole('slider', {name: 'Sound'}); await sound.scrollIntoViewIfNeeded(); const r = await sound.boundingBox(); await page.mouse.click(r.x + r.width * 0.25, r.y + r.height / 2);
   await page.waitForTimeout(200); const at = Number(await sound.getAttribute('aria-valuenow')); assert.ok(Math.abs(at - 0.25) <= 0.02, `${at} in ${JSON.stringify(r)}`);
   await cc.getByRole('button', {name: 'Edit Controls'}).click(); await page.waitForTimeout(500);
@@ -221,6 +226,33 @@ await test('Mac Control Center: toggles, details, sliders, editing and dragging'
   await page.mouse.move(s.x + 20, s.y + 20); await page.mouse.down(); await page.mouse.move(g.x + 60, g.y + 30, {steps: 8}); await page.mouse.up(); await page.waitForTimeout(500); assert.equal((await order()).filter((x) => x === 'calculator').length, 1);
   await tile('timer').click({button: 'right'}); await page.getByRole('menuitemcheckbox', {name: 'Medium'}).click(); await page.waitForTimeout(500); assert.deepEqual(await size(tile('timer')), [140, 64]);
   await m.getByRole('button', {name: 'Done'}).click(); await page.waitForTimeout(100); await page.keyboard.press('Escape'); await cc.waitFor({state: 'detached', timeout: 5000});
+});
+await test('Mac Control Center: a tile opens from where it stands and can be interrupted', async () => {
+  const m = page.locator('body .d-mac'); await m.scrollIntoViewIfNeeded(); await m.getByLabel('Control Center', {exact: true}).first().click();
+  const cc = m.getByRole('dialog', {name: 'Control Center'}); await cc.waitFor(); await page.waitForFunction(() => [...document.querySelectorAll('body .lg-cc .lg-cc-tile')].every((e) => !e.style.scale && !e.style.opacity && !e.style.translate), null, {timeout: 6000});
+  await cc.getByLabel('Bluetooth details').click(); const d = cc.getByRole('group', {name: 'Bluetooth'}); await d.waitFor(); await page.waitForTimeout(60);
+  await page.keyboard.press('Escape'); await d.waitFor({state: 'detached', timeout: 5000});
+  assert.deepEqual(await cc.locator('.lg-cc-grid').evaluate((e) => [e.style.opacity, e.style.visibility, e.querySelector('[data-id=bluetooth]').style.visibility]), ['', '', '']);
+  await page.keyboard.press('Escape'); await cc.waitFor({state: 'detached', timeout: 5000});
+});
+await test('Control Center on iPhone: pull down, tiles, open a module, push away', async () => {
+  const f = page.locator('body .lg-phone').nth(1); await f.scrollIntoViewIfNeeded(); const s = f.locator('.lg-phone-screen'), b = await s.boundingBox();
+  const drag = async (x, y, dy) => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + dy, {steps: 10}); await page.mouse.up(); await page.waitForTimeout(900); };
+  const cc = f.getByRole('dialog', {name: 'Control Center'});
+  await drag(b.x + 340, b.y + 14, 40); assert.equal(await cc.count(), 0);
+  await drag(b.x + 340, b.y + 14, 260); assert.equal(await cc.count(), 1);
+  const wifi = cc.getByRole('button', {name: 'Wi-Fi', exact: true}); await wifi.click(); assert.equal(await wifi.getAttribute('aria-pressed'), 'false');
+  await cc.getByRole('button', {name: 'Open Connectivity'}).focus(); await page.keyboard.press('Enter'); const g = cc.getByRole('group', {name: 'Connectivity'}); await g.waitFor(); await page.waitForTimeout(800);
+  assert.ok((await size(g))[0] >= 330); await page.keyboard.press('Escape'); await g.waitFor({state: 'detached', timeout: 5000}); assert.equal(await cc.count(), 1);
+  const v = cc.getByRole('slider', {name: 'Volume'}), r = await v.boundingBox(), was = Number(await v.getAttribute('aria-valuenow'));
+  await drag(r.x + 30, r.y + 100, -40); assert.ok(Number(await v.getAttribute('aria-valuenow')) > was + 15); assert.equal(await v.evaluate((e) => e.style.transform), '');
+  await drag(b.x + 200, b.y + 780, -240); await cc.waitFor({state: 'detached', timeout: 5000});
+});
+await test('Now Playing grows out of the mini player and goes back', async () => {
+  await phone.scrollIntoViewIfNeeded(); await phone.locator('.d-now b').click(); const p = phone.getByRole('dialog', {name: 'Now Playing'}); await p.waitFor(); await page.waitForTimeout(900);
+  assert.deepEqual(await size(p.locator('.lg-player-card')), [402, 874]); await p.getByRole('button', {name: 'Play', exact: true}).click(); await p.getByRole('button', {name: 'Pause'}).waitFor();
+  const a = await p.locator('.lg-player-art').boundingBox(); await page.mouse.move(a.x + 90, a.y + 90); await page.mouse.down(); await page.mouse.move(a.x + 90, a.y + 420, {steps: 10}); await page.mouse.up(); await p.waitFor({state: 'detached', timeout: 5000});
+  assert.equal(await phone.locator('.lg-tab-accessory').evaluate((e) => e.style.visibility), '');
 });
 await test('tab bar layouts: search field, prominent tint, sidebar', async () => {
   const c = card('TabBar layouts'); await c.scrollIntoViewIfNeeded(); const bar = c.locator('.lg-tabbar').first();

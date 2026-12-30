@@ -108,35 +108,6 @@ export function Widget({size = 'small', mode = 'full', background, className, st
   return mode === 'clear' ? <Glass {...p} radius={28}>{children}</Glass> : <div {...p}>{children}</div>;
 }
 
-export interface ControlTileProps {icon: ReactNode; label: string; detail?: ReactNode; on?: boolean; defaultOn?: boolean; onChange?: (on: boolean) => void; color?: string; wide?: boolean}
-/** A Control Center toggle: round, or a wide capsule with a label. */
-export function ControlTile({icon, label, detail, on, defaultOn = false, onChange, color = 'var(--lg-blue)', wide}: ControlTileProps) {
-  const [v, set] = useControlled(on, defaultOn, onChange);
-  return (
-    <Glass as="button" interactive optics={{frost: 10}} aria-pressed={v} aria-label={label} className="lg-tile" data-wide={wide || undefined} style={{'--c': color} as CSSProperties} onClick={() => set(!v)}>
-      <span className="lg-tile-icon">{icon}</span>{wide && <span className="lg-tile-text"><b>{label}</b><small>{detail ?? (v ? 'On' : 'Off')}</small></span>}
-    </Glass>
-  );
-}
-export interface ControlSliderProps {icon: ReactNode; label: string; value?: number; defaultValue?: number; onChange?: (v: number) => void}
-/** The tall brightness and volume control, 0 to 1. */
-export function ControlSlider({icon, label, value, defaultValue = 0.5, onChange}: ControlSliderProps) {
-  const [v, set] = useControlled(value, defaultValue, onChange);
-  const drag = useRef<{y: number; from: number} | null>(null);
-  const clamp = (n: number) => Math.max(0, Math.min(1, n));
-  const end = () => { drag.current = null; };
-  return (
-    <Glass interactive radius={36} optics={{frost: 10}} role="slider" tabIndex={0} aria-label={label} aria-orientation="vertical" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v * 100)} className="lg-control-slider" style={{'--v': v} as CSSProperties}
-      onKeyDown={(e) => { const d = {ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05}[e.key]; if (d) { e.preventDefault(); set(clamp(v + d)); } }}
-      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = {y: e.clientY, from: v}; }}
-      onPointerMove={(e) => { if (drag.current) set(clamp(drag.current.from + (drag.current.y - e.clientY) / e.currentTarget.offsetHeight)); }} onPointerUp={end} onPointerCancel={end}>
-      <span className="lg-control-fill"><i /></span><span className="lg-icon">{icon}</span>
-    </Glass>
-  );
-}
-export const ControlCenter = ({className, ...p}: HTMLAttributes<HTMLDivElement>) => <div {...p} className={cx('lg-control-center', className)} />;
-export const ControlModule = ({className, ...p}: HTMLAttributes<HTMLElement>) => <Glass {...p} radius={36} optics={{frost: 10}} className={cx('lg-module', className)} />;
-
 /** The volume and brightness read-out. */
 export function HUD({open, icon = <Icons.speaker />, value, label}: {open: boolean; icon?: ReactNode; value: number; label?: ReactNode}) {
   const {mounted, state} = usePresence(open, 300);

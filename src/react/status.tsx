@@ -18,10 +18,10 @@ export function ProgressBar({value, label, detail, className, ...rest}: Progress
 export const Spinner = ({size = 'medium', className, label = 'Loading'}: {size?: 'small' | 'medium' | 'large'; className?: string; label?: string}) => (
   <span role="status" aria-label={label} className={cx('lg-spinner', className)} data-size={size}>{Array.from({length: 8}, (_, i) => <i key={i} style={{'--i': i} as CSSProperties} />)}</span>
 );
-export function CircularProgress({value, size = 28, stroke = 4, children, label = 'Progress'}: {value: number; size?: number; stroke?: number; children?: ReactNode; label?: string}) {
+export function CircularProgress({value, size = 28, stroke = 4, children, label = 'Progress', tint}: {value: number; size?: number; stroke?: number; children?: ReactNode; label?: string; tint?: string}) {
   const r = (size - stroke) / 2, c = 2 * Math.PI * r;
   return (
-    <span className="lg-ring" role="progressbar" aria-label={label} aria-valuenow={Math.round(value * 100)} aria-valuemin={0} aria-valuemax={100} style={{width: size, height: size}}>
+    <span className="lg-ring" role="progressbar" aria-label={label} aria-valuenow={Math.round(value * 100)} aria-valuemin={0} aria-valuemax={100} style={{width: size, height: size, ...(tint && {'--lg-accent': tint})} as CSSProperties}>
       <svg width={size} height={size}><circle cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} /><circle cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, value))} /></svg>{children}
     </span>
   );

@@ -5,8 +5,8 @@ import {BLUR_FS, COPY_FS, GLASS_FS, MAX_SHAPES, QUAD_VS} from './shaders';
 
 export interface GlassShape {x: number; y: number; w: number; h: number; radius: number}
 export interface GlassOptions {
-  /** Corner radius in px, or `capsule`. */
-  radius?: number | 'capsule';
+  /** Corner radius in px, `capsule`, or `css` to follow `--lg-radius` in every frame. */
+  radius?: number | 'capsule' | 'css';
   /** How far a corner reaches along the sides, in radii. 1.1 by default. */
   smoothing?: number;
   optics?: GlassOptics;
@@ -65,6 +65,9 @@ interface Frame {
 
 /** Room around a surface for its shadow. */
 const PAD = 32;
+/** Where something changed, and which layer it lies on if that is not the page itself. */
+type Damage = Box & {order?: number};
+const within = (a: Box, b: Box) => a.x >= b.x && a.y >= b.y && a.r <= b.r && a.b <= b.b;
 const hit = (a: Box, b: Box) => a.x < b.r && b.x < a.r && a.y < b.b && b.y < a.b;
 const meet = (a: Box, b: Box): Box => ({x: Math.max(a.x, b.x), y: Math.max(a.y, b.y), r: Math.min(a.r, b.r), b: Math.min(a.b, b.b)});
 const box = (r: DOMRect): Box => ({x: r.left, y: r.top, r: r.right, b: r.bottom});
@@ -234,6 +237,8 @@ class Renderer {
   /** Something moved since everything was last drawn. */
   private owed = false;
   private known = '';
+  /** The parts of the page that the painter has up to date. */
+  private seen: Box[] = [];
   private tick = (now: number) => {
     this.raf = 0;
     const targets = new Set<Element>();
@@ -244,13 +249,16 @@ class Renderer {
     // Whenever a movement ends, one full round makes up for anything it did elsewhere.
     let full = this.all-- > 0 || this.source.hasMedia || (!busy && this.owed);
     if (!busy) this.owed = false;
-    const damage: Box[] = [];
+    const damage: Damage[] = [];
     for (const [e, h] of this.hot) {
       if (!e.isConnected || h.left-- <= 0) { this.hot.delete(e); continue; }
       const b = box(e.getBoundingClientRect()), w = (e as HTMLElement).offsetWidth ?? 0, k = (e as HTMLElement).offsetHeight ?? 0;
       // A new size moves whatever comes after it, and something without one can only be judged by its contents.
-      if (h.w >= 0 && (h.w !== w || h.h !== k) || !w || !k) full = true;
-      damage.push(b); if (h.rect) damage.push(h.rect);
+      if (h.w >= 0 && (h.w !== w || h.h !== k) && !/absolute|fixed/.test(getComputedStyle(e).position) || !w || !k) full = true;
+      // What lies on glass can only be seen by the glass above it.
+      let on: Element | null = e; while (on && !this.order.has(on)) on = on.parentElement;
+      const order = on ? this.order.get(on) : undefined;
+      damage.push({...b, order}); if (h.rect) damage.push({...h.rect, order});
       h.rect = b; h.w = w; h.h = k;
     }
     this.collect();
@@ -262,16 +270,18 @@ class Renderer {
     if (busy && !document.hidden && !this.raf) this.raf = requestAnimationFrame(this.tick);
   };
   /** Decides which glass to draw: what changed itself, what something changed behind, and all that overlaps those. */
-  private pick(full: boolean, damage: Box[]) {
+  private pick(full: boolean, damage: Damage[]) {
     const {frames} = this, known = frames.map((f) => f.order).join();
     if (known !== this.known) { this.known = known; full = true; }
+    if (full) this.seen = []; else for (const d of damage) if (d.order === undefined) this.seen = this.seen.filter((b) => !hit(b, d));
     for (const f of frames) {
       const {s} = f;
       f.go = full;
       if (!s) continue;
       const mark = JSON.stringify([f.rect, f.clip, f.w, f.h, f.alpha, f.dark, f.tint, f.colour, f.shapes]), reach = (s.options.optics?.diffusion ? 100 : 48);
-      const near = {x: f.rect.x - reach, y: f.rect.y - reach, r: f.rect.r + reach, b: f.rect.b + reach}, touched = full || damage.some((b) => hit(b, near));
-      if (touched || mark !== s.mark) { s.clean = false; s.wait = true; }
+      const near = {x: f.rect.x - reach, y: f.rect.y - reach, r: f.rect.r + reach, b: f.rect.b + reach}, touched = full || damage.some((b) => (b.order === undefined || b.order < f.order) && hit(b, near));
+      // Glass that moves over a part of the page that is painted already has what it needs.
+      if (touched || mark !== s.mark) { s.clean = !touched && this.seen.some((b) => within(meet(f.rect, f.clip), b)); s.wait = true; }
       f.go = touched || s.fresh || s.glow > 0 || s.host.dataset.pressed !== undefined || mark !== s.mark;
       s.mark = mark;
     }
@@ -336,7 +346,7 @@ class Renderer {
       const w = s.el.offsetWidth, h = s.el.offsetHeight;
       if (!w || !h) continue;
       const r = s.options.radius ?? 'capsule';
-      const shapes = s.options.shapes?.().slice(0, MAX_SHAPES) ?? [{x: 0, y: 0, w, h, radius: r === 'capsule' ? 1e4 : r}];
+      const shapes = s.options.shapes?.().slice(0, MAX_SHAPES) ?? [{x: 0, y: 0, w, h, radius: r === 'capsule' ? 1e4 : r === 'css' ? parseFloat(c.getPropertyValue('--lg-radius')) || 0 : r}];
       const tint = c.getPropertyValue('--lg-tint-rgb').trim().split(/[\s,]+/).map((n) => Number(n) / 255) as RGB;
       out.push({s, host: hosts.get(s.host) ?? {el: s.host, w, h}, ...v, w, h, scale: (v.rect.r - v.rect.x) / w, alpha, order: this.order.get(s.host) ?? 0, shapes,
         dark: Number(c.getPropertyValue('--lg-dark')) || 0, tint: tint.length === 3 ? tint : [0.98, 0.98, 0.988], colour: s.el.hasAttribute('data-tinted') ? colour(c.color) : undefined, covered: false, go: true});
@@ -395,7 +405,8 @@ class Renderer {
       // Glass that only changed itself, like Siri's wave, has the page it needs already.
       if (glass.some((f) => !f.s!.clean)) {
         for (const s of this.surfaces.values()) s.clean = false;
-        this.painter.page(ratio, glass.map((f) => meet(f.rect, f.clip)));
+        this.seen = glass.map((f) => meet(f.rect, f.clip));
+        this.painter.page(ratio, this.seen);
         this.send(this.painter.base);
         for (const f of glass) f.s!.clean = true;
       }

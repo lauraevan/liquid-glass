@@ -6,7 +6,8 @@ export type GlassVariant = 'regular' | 'clear' | 'tinted' | 'lens' | 'track-lens
 
 export interface MaterialProps {
   variant?: GlassVariant;
-  radius?: number | 'capsule';
+  /** `css` follows the custom property `--lg-radius`, for glass that changes shape as it moves. */
+  radius?: number | 'capsule' | 'css';
   /** How far the corners reach along the sides, in radii. 1.1 by default. */
   smoothing?: number;
   /** Colours the glass, as prominent buttons do. Any CSS colour. */

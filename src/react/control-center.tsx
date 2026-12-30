@@ -1,12 +1,14 @@
-import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as Press, type ReactNode} from 'react';
-import {NEUTRAL, type GlassOptics} from '../core';
+import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as Press, type ReactNode} from 'react';
+import type {GlassOptics} from '../core';
 import {Button} from './buttons';
 import {Overlay, useControlled, useGlass, useModal, usePresence} from './context';
 import {Slider, Toggle} from './controls';
 import {SearchField} from './fields';
 import {Glass, Material} from './glass';
 import {Icons} from './icons';
+import type {NowPlaying} from './media';
 import {MenuPanel} from './menus';
+import {Morph, useBounce, useLinger, usePour} from './motion';
 
 export type MacControlSize = 'small' | 'medium' | 'large';
 export interface MacControlChoice {value: string; label: string; icon?: ReactNode; detail?: ReactNode; locked?: boolean}
@@ -70,12 +72,11 @@ export const MAC_CONTROL_VALUES: MacControlValues = {wifi: true, bluetooth: true
 /* Fitted to Apple's picture of the macOS 27 panel: darker than what is behind it in light and dark mode alike, barely soft, bent harder and lit brighter at the edge than a bar in iOS. */
 const TONE = {gain: 0.68, lift: 34, saturation: 1.85};
 const TILE: Partial<GlassOptics> = {refraction: 1.7, falloff: 18, frost: 3, diffusion: 0, rim: 2.1, light: TONE, dark: TONE};
-const ON: Partial<GlassOptics> = {frost: 3.5, light: {...NEUTRAL, gain: 0.06, lift: 240}, dark: {...NEUTRAL, gain: 0.06, lift: 240}};
+const radiusOf = (c: MacControl, s: MacControlSize) => (c.kind === 'slider' ? 20 : s === 'large' ? 29 : 32);
 
 export const sizesOf = (c: MacControl): MacControlSize[] => c.sizes ?? (c.kind === 'slider' || c.kind === 'playing' ? ['medium', 'large'] : ['small', 'medium', 'large']);
 const cells = (c: MacControl | undefined, s: MacControlSize) => (s === 'small' ? 1 : s === 'medium' ? 2 : 4) * (c ? 1 : 0);
 
-export interface NowPlaying {title?: ReactNode; artist?: ReactNode; artwork?: ReactNode; playing?: boolean; onPlay?: () => void; onPrevious?: () => void; onNext?: () => void}
 export interface MacControlCenterProps {
   open: boolean; onOpenChange: (open: boolean) => void;
   controls?: MacControl[];
@@ -92,19 +93,20 @@ export interface MacControlCenterProps {
 
 interface TileProps {
   c: MacControl; size: MacControlSize; values: MacControlValues; playing?: NowPlaying; still?: boolean;
-  onValue: (id: string, v: boolean | number | string) => void; onDetail?: (id: string, el: Element) => void;
+  onValue: (id: string, v: boolean | number | string) => void; onDetail?: (id: string) => void;
 }
 /** What is on a tile, without its glass. Also used for the previews in the gallery. */
 function TileFace({c, size, values, playing, still, onValue, onDetail}: TileProps) {
   const on = c.kind !== 'button' && c.kind !== 'slider' && values[c.id] === true;
+  const glyph = useBounce<HTMLSpanElement>(c.kind === 'playing' ? !!playing?.playing : on);
   const more = !!(c.choices || c.extras) && !!onDetail;
-  const press = (el: Element) => { if (c.kind === 'button') { c.onSelect?.(); if (more) onDetail!(c.id, el.closest('.lg-cc-tile')!); } else { onValue(c.id, !on); c.onSelect?.(); } };
+  const press = () => { if (c.kind === 'button') { c.onSelect?.(); if (more) onDetail!(c.id); } else { onValue(c.id, !on); c.onSelect?.(); } };
   const tab = still ? {tabIndex: -1, 'aria-hidden': true as const} : {};
   if (c.kind === 'slider') return (
     <div className="lg-cc-slide" data-output={c.output || undefined} {...tab}>
-      {more ? <button type="button" className="lg-cc-title" tabIndex={still ? -1 : undefined} onClick={(e) => onDetail!(c.id, e.currentTarget.closest('.lg-cc-tile')!)}>{c.label}<Icons.chevronRight strokeWidth={3} /></button> : <b className="lg-cc-title">{c.label}</b>}
+      {more ? <button type="button" className="lg-cc-title" tabIndex={still ? -1 : undefined} onClick={() => onDetail!(c.id)}>{c.label}<Icons.chevronRight strokeWidth={3} /></button> : <b className="lg-cc-title">{c.label}</b>}
       <div><Slider knob="auto" aria-label={c.label} min={0} max={1} step={0.01} value={Number(values[c.id] ?? 0.5)} onChange={(v) => onValue(c.id, v)} minLabel={c.icon} maxLabel={size === 'large' ? c.maxIcon : undefined} disabled={still} />
-        {c.output && size === 'large' && <button type="button" className="lg-cc-output" aria-label="Output" tabIndex={still ? -1 : undefined} onClick={(e) => onDetail?.(c.id, e.currentTarget.closest('.lg-cc-tile')!)}><Icons.airplay /></button>}</div>
+        {c.output && size === 'large' && <button type="button" className="lg-cc-output" aria-label="Output" tabIndex={still ? -1 : undefined} onClick={() => onDetail?.(c.id)}><Icons.airplay /></button>}</div>
     </div>
   );
   if (c.kind === 'playing') {
@@ -115,20 +117,20 @@ function TileFace({c, size, values, playing, still, onValue, onDetail}: TileProp
         <div className="lg-cc-song"><b>{p.title ?? 'Not Playing'}</b>{p.artist && <small>{p.artist}</small>}</div>
         <div className="lg-cc-transport">
           <button type="button" aria-label="Previous" disabled={idle || still} onClick={p.onPrevious}><Icons.back /></button>
-          <button type="button" aria-label={p.playing ? 'Pause' : 'Play'} disabled={still} onClick={p.onPlay}>{p.playing ? <Icons.pause /> : <Icons.play />}</button>
+          <button type="button" aria-label={p.playing ? 'Pause' : 'Play'} disabled={still} onClick={p.onPlay}><span ref={glyph} className="lg-icon">{p.playing ? <Icons.pause /> : <Icons.play />}</span></button>
           <button type="button" aria-label="Next" disabled={idle || still} onClick={p.onNext}><Icons.forward /></button>
         </div>
       </div>
     );
   }
-  const icon = <span className="lg-icon" style={on ? {color: c.color ?? 'var(--lg-cc-blue)'} : undefined}>{c.icon}</span>;
-  if (size === 'small') return <button type="button" className="lg-cc-round" aria-label={c.label} aria-pressed={c.kind === 'button' ? undefined : on} title={c.label} {...tab} onClick={(e) => press(e.currentTarget)}>{icon}</button>;
+  const icon = <span ref={glyph} className="lg-icon" style={on ? {color: c.color ?? 'var(--lg-cc-blue)'} : undefined}>{c.icon}</span>;
+  if (size === 'small') return <button type="button" className="lg-cc-round" aria-label={c.label} aria-pressed={c.kind === 'button' ? undefined : on} title={c.label} {...tab} onClick={press}>{icon}</button>;
   const pick = c.choices && values[`${c.id}.choice`];
   const detail = c.kind === 'button' ? c.detail : on ? c.detail || (pick as ReactNode) || 'On' : c.id === 'focus' ? undefined : 'Off';
   return (
     <div className="lg-cc-row" {...tab}>
-      <button type="button" className="lg-cc-knob" data-on={on || undefined} aria-label={c.label} aria-pressed={c.kind === 'button' ? undefined : on} tabIndex={still ? -1 : undefined} onClick={(e) => press(e.currentTarget)}>{icon}</button>
-      <button type="button" className="lg-cc-text" aria-label={more ? `${c.label} details` : c.label} tabIndex={still ? -1 : undefined} onClick={(e) => (more ? onDetail!(c.id, e.currentTarget.closest('.lg-cc-tile')!) : press(e.currentTarget))}>
+      <button type="button" className="lg-cc-knob" data-on={on || undefined} aria-label={c.label} aria-pressed={c.kind === 'button' ? undefined : on} tabIndex={still ? -1 : undefined} onClick={press}>{icon}</button>
+      <button type="button" className="lg-cc-text" aria-label={more ? `${c.label} details` : c.label} tabIndex={still ? -1 : undefined} onClick={() => (more ? onDetail!(c.id) : press())}>
         <span><b>{c.label}</b>{detail && <small>{detail}</small>}</span>{more && <Icons.chevronRight strokeWidth={3} />}
       </button>
     </div>
@@ -195,13 +197,13 @@ function Gallery({controls, playing, values, placed, onAdd, onGrab, onPin, onDon
  * control-click to resize.
  */
 export function MacControlCenter({open, onOpenChange, controls = MAC_CONTROLS, layout, defaultLayout = MAC_CONTROL_LAYOUT, onLayoutChange, values, defaultValues = MAC_CONTROL_VALUES, onValuesChange, playing, privacy, onPin}: MacControlCenterProps) {
-  const {mounted, state} = usePresence(open, 260);
+  const {mounted, state} = usePresence(open, 360);
   const {overlay} = useGlass();
   const root = useRef<HTMLDivElement>(null), grid = useRef<HTMLDivElement>(null);
   const [tiles, setTiles] = useControlled(layout, defaultLayout, onLayoutChange);
   const [vals, setVals] = useControlled(values, defaultValues, onValuesChange);
   const [editing, setEditing] = useState(false);
-  const [detail, setDetail] = useState<{id: string; from: CSSProperties} | null>(null);
+  const [detail, setDetail] = useState<string | null>(null);
   const [menu, setMenu] = useState<{id: string; x: number; y: number} | null>(null);
   const [ghost, setGhost] = useState<{id: string; x: number; y: number} | null>(null);
   const [held, setHeld] = useState<string | null>(null);
@@ -214,20 +216,26 @@ export function MacControlCenter({open, onOpenChange, controls = MAC_CONTROLS, l
   useEffect(() => { if (!mounted) { setEditing(false); setDetail(null); } }, [mounted]);
   // Whatever had focus in the gallery or a detail view is gone once that closes, and Escape has to keep working.
   useEffect(() => { if (open && mounted && !editing && !detail && !root.current?.contains(document.activeElement)) root.current?.focus({preventScroll: true}); }, [open, mounted, editing, detail]);
-  const shown = usePresence(!!detail, 220), last = useRef(detail);
-  if (detail) last.current = detail;
+  const [shown, drop] = useLinger(detail);
+  // Everything pours out of the button in the menu bar, and runs back into it.
+  const pour = usePour(root, '.lg-cc-grid > .lg-cc-tile, .lg-cc-privacy, .lg-cc-edit', open && mounted, (el) => [el.offsetWidth * 0.62, -26], {pull: 0.6, small: 0.34, step: 6});
 
   const tileEls = () => [...(grid.current?.querySelectorAll<HTMLElement>('.lg-cc-tile') ?? [])];
   // Tiles glide to where a change of order or size puts them.
-  const spots = useRef(new Map<string, [number, number]>());
+  const spots = useRef(new Map<string, [x: number, y: number, w: number, h: number]>());
   useLayoutEffect(() => {
-    const next = new Map<string, [number, number]>();
+    const next = new Map<string, [number, number, number, number]>(), ease = getComputedStyle(grid.current ?? document.body).getPropertyValue('--lg-ease');
     for (const el of tileEls()) {
-      const id = el.dataset.id!, now: [number, number] = [el.offsetLeft, el.offsetTop], was = spots.current.get(id);
+      const id = el.dataset.id!, now: [number, number, number, number] = [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight], was = spots.current.get(id);
       next.set(id, now);
       if (was && id !== held && (was[0] !== now[0] || was[1] !== now[1])) {
         el.style.transition = 'none'; el.style.transform = `translate(${was[0] - now[0]}px, ${was[1] - now[1]}px)`;
         void el.offsetWidth; el.style.transition = ''; el.style.transform = '';
+      }
+      // A new size grows out of the old one, with the new content fading in.
+      if (was && (was[2] !== now[2] || was[3] !== now[3]) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        el.animate([{width: `${was[2]}px`, height: `${was[3]}px`}, {width: `${now[2]}px`, height: `${now[3]}px`}], {duration: 460, easing: ease || 'ease-out'});
+        el.querySelector('.lg-cc-face')?.animate([{opacity: 0}, {opacity: 0, offset: 0.2}, {opacity: 1}], {duration: 300});
       }
     }
     spots.current = next;
@@ -283,19 +291,24 @@ export function MacControlCenter({open, onOpenChange, controls = MAC_CONTROLS, l
   };
 
   if (!mounted) return null;
-  const openDetail = (id: string, el: Element) => {
-    const t = el as HTMLElement;
-    setDetail({id, from: {transformOrigin: `${t.offsetLeft + t.offsetWidth / 2}px ${t.offsetTop + t.offsetHeight / 2}px`}});
-  };
   const used = tiles.reduce((n, t) => n + cells(find(t.id), t.size), 0), rest = 4 - (used % 4);
-  const opened = shown.mounted && last.current ? find(last.current.id) : undefined;
+  const opened = shown ? find(shown) : undefined, source = tiles.find((t) => t.id === shown);
+  const tileOf = (id: string) => tileEls().find((e) => e.dataset.id === id);
+  // While a tile opens up, the others step back.
+  const recede = (p: number) => {
+    const g = grid.current, t = shown && tileOf(shown);
+    if (!g || !t) return;
+    const v = Math.max(0, Math.min(1, p));
+    t.style.visibility = v ? 'hidden' : '';
+    g.style.opacity = v ? String(Math.max(0, 1 - v / 0.6)) : ''; g.style.scale = v ? String(1 - 0.08 * v) : ''; g.style.visibility = v > 0.62 ? 'hidden' : '';
+  };
   const sizing = menu && find(menu.id);
   return (
     <Overlay>
       <div className="lg-scrim-clear" onPointerDown={() => (editing ? setEditing(false) : onOpenChange(false))} />
       {editing && <Gallery controls={controls} playing={playing} values={vals} placed={tiles.map((t) => t.id)} onPin={onPin} onDone={() => setEditing(false)}
         onGrab={(id, e) => grab(id, e, null)} onAdd={(id) => place([...live.current.tiles, {id, size: sizesOf(find(id)!)[0]}])} />}
-      <div ref={root} role="dialog" aria-label="Control Center" tabIndex={-1} className="lg-cc" data-state={state} data-editing={editing || undefined} data-detail={!!detail || undefined}>
+      <div ref={root} role="dialog" aria-label="Control Center" tabIndex={-1} className="lg-cc" data-state={open ? 'open' : state} data-editing={editing || undefined}>
         {privacy && <Glass className="lg-cc-privacy" optics={TILE}><span style={{background: privacy.color ?? 'var(--lg-green)'}}>{privacy.icon ?? <Icons.camera />}</span>{privacy.label}</Glass>}
         <div className="lg-cc-stack">
           <div ref={grid} className="lg-cc-grid" inert={!!detail}>
@@ -307,20 +320,22 @@ export function MacControlCenter({open, onOpenChange, controls = MAC_CONTROLS, l
                 <div key={id} className="lg-cc-tile" data-id={id} data-size={size} data-kind={c.kind ?? 'toggle'} data-held={held === id || undefined}
                   onContextMenu={(e) => { e.preventDefault(); setMenu({id, x: e.clientX, y: e.clientY}); }}
                   onPointerDown={(e) => { if (editing && !(e.target as Element).closest('.lg-cc-remove')) { e.preventDefault(); grab(id, e, e.currentTarget); } }}>
-                  <Glass radius={c.kind === 'slider' ? 20 : size === 'large' ? 29 : 32} optics={on ? ON : TILE} className="lg-cc-glass" data-on={on || undefined} interactive={!editing && c.kind !== 'slider' && c.kind !== 'playing'}>
-                    <div className="lg-cc-face" inert={editing}><TileFace c={c} size={size} values={vals} playing={playing} onValue={onValue} onDetail={openDetail} /></div>
+                  <Glass radius={radiusOf(c, size)} optics={TILE} className="lg-cc-glass" interactive={!editing && c.kind !== 'slider' && c.kind !== 'playing'}>
+                    {size === 'small' && <i className="lg-cc-fill" data-on={on || undefined} />}
+                    <div className="lg-cc-face" inert={editing}><TileFace c={c} size={size} values={vals} playing={playing} onValue={onValue} onDetail={setDetail} /></div>
                   </Glass>
-                  {editing && <button type="button" className="lg-cc-remove" aria-label={`Remove ${c.label}`} onClick={() => place(live.current.tiles.filter((t) => t.id !== id))}><Icons.minus strokeWidth={3} /></button>}
+                  {editing && <button type="button" className="lg-cc-remove" aria-label={`Remove ${c.label}`} onClick={() => pour.leave(tileOf(id), () => place(live.current.tiles.filter((t) => t.id !== id)))}><Icons.minus strokeWidth={3} /></button>}
                 </div>
               );
             })}
             {editing && Array.from({length: rest}, (_, i) => <i key={i} className="lg-cc-empty" />)}
           </div>
           {opened && (
-            <div className="lg-cc-detail" role="group" aria-label={opened.label} data-state={shown.state} style={last.current!.from}>
-              <Material radius={26} optics={{...TILE, frost: 16, diffusion: 0.35}} />
+            <Morph key={opened.id} open={!!detail} label={opened.label} className="lg-cc-detail" width={292} optics={{...TILE, frost: 16, diffusion: 0.35}} onProgress={recede} onClosed={drop} onEscape={() => setDetail(null)}
+              from={() => { const t = tileOf(opened.id); return {x: t?.offsetLeft ?? 0, y: t?.offsetTop ?? 0, w: t?.offsetWidth ?? 64, h: t?.offsetHeight ?? 64, r: radiusOf(opened, source?.size ?? 'small')}; }} to={(h) => ({x: 0, y: 0, w: 292, h, r: 26})}
+              face={<div className="lg-cc-tile" data-size={source?.size} data-kind={opened.kind ?? 'toggle'}><div className="lg-cc-face"><TileFace still c={opened} size={source?.size ?? 'small'} values={vals} playing={playing} onValue={onValue} onDetail={setDetail} /></div></div>}>
               <Detail c={opened} all={controls} values={vals} onValue={onValue} onBack={() => setDetail(null)} />
-            </div>
+            </Morph>
           )}
         </div>
         {!editing && <Glass as="button" interactive className="lg-cc-edit" optics={TILE} onClick={() => { setDetail(null); setEditing(true); }}>Edit Controls</Glass>}
