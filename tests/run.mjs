@@ -20,7 +20,7 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
 let failed = 0;
-const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 46;
+const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 47;
 let nth = 0;
 const test = async (name, fn) => {
   const at = nth++;
@@ -558,6 +558,47 @@ await test('Lock Screen: a clock of real glass, and what lies on small screens s
   await p.goto(`${url}#menu`); await p.waitForTimeout(700); await p.locator('body .lg-context').first().click({button: 'right'}); await p.waitForTimeout(1100);
   const lift = await p.locator('body .lg-context-lift').boundingBox(), menu = await p.locator('body .lg-menu').last().boundingBox();
   assert.ok(Math.abs(lift.x - menu.x) < 1, `the menu starts at ${menu.x}, the preview at ${lift.x}`);
+  await p.context().close();
+});
+await test('Movement: sheets slide, action sheets leave their button, a context menu lets go gradually', async () => {
+  const p = await context({viewport: {width: 393, height: 800}}), body = p.locator('body');
+  p.on('pageerror', (e) => problems.push(e.message));
+  // Every frame from the click until `ms` later: boxes and visibility of what is asked for.
+  const film = (act, of, ms) => p.evaluate(async ([act, of, ms]) => {
+    const all = (s) => [...document.querySelectorAll(s)].find((e) => !e.closest('canvas')), out = [];
+    if (act === 'Escape') document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+    else if (act) [...document.querySelectorAll('button')].find((b) => !b.closest('canvas') && b.textContent === act).click();
+    for (const t = performance.now(); performance.now() - t < ms;) {
+      await new Promise(requestAnimationFrame);
+      const e = all(of), r = e?.getBoundingClientRect();
+      out.push(e && {x: r.x, y: r.y, w: r.width, h: r.height, up: Number(getComputedStyle(e).getPropertyValue('--lg-up') || 0)});
+    }
+    return out;
+  }, [act, of, ms]);
+  await p.goto(`${url}#alert`); await p.waitForTimeout(700);
+  const button = await body.getByRole('button', {name: 'Action sheet'}).boundingBox();
+  const grown = (await film('Action sheet', '.lg-morph', 1100)).filter(Boolean), first = grown[0], last = grown.at(-1);
+  assert.ok(Math.abs(first.w - button.width) < 2 && Math.abs(first.h - button.height) < 2 && Math.abs(first.x - button.x) < 2, `starts at ${JSON.stringify(first)}, the button is ${JSON.stringify(button)}`);
+  assert.ok(Math.abs(last.w - 300) < 1 && last.x >= 8, JSON.stringify(last));
+  assert.equal(await body.getByRole('button', {name: 'Cancel'}).count(), 0, 'Cancel is for sheets without a button');
+  await film('Escape', '.lg-morph', 900);
+  assert.equal(await body.locator('.lg-morph').count(), 0);
+  assert.equal(await body.getByRole('button', {name: 'Action sheet'}).evaluate((e) => getComputedStyle(e).opacity), '1');
+  await film('Sheet', '.lg-sheet', 1100);
+  const closing = (await film('Escape', '.lg-sheet', 700)).filter(Boolean), heights = closing.map((f) => f.h);
+  assert.ok(Math.max(...heights) - Math.min(...heights) < 2 && closing.at(-1).y > closing[0].y + 100, `the sheet went from ${heights[0]} to ${heights.at(-1)} px tall`);
+  await p.goto(`${url}#menu`); await p.waitForTimeout(700); await body.locator('.lg-context').click({button: 'right'}); await p.waitForTimeout(1100);
+  assert.equal(await body.locator('.lg-context').evaluate((e) => getComputedStyle(e).visibility), 'hidden');
+  const down = await film('Escape', '.lg-context-lift', 900), seen = down.filter(Boolean).map((f) => f.up);
+  assert.ok(seen.length > 2 && seen.some((v) => v > 0.05 && v < 0.95) && !down.at(-1), `the lift went ${seen.map((v) => v.toFixed(2))}`);
+  assert.equal(await body.locator('.lg-context').evaluate((e) => getComputedStyle(e).visibility), 'visible');
+  await p.goto(`${url}#search`); await p.waitForTimeout(700);
+  const field = body.locator('.lg-search-row').first(), wide = (await field.locator('.lg-search').boundingBox()).width;
+  await field.locator('input').click(); await p.waitForTimeout(900);
+  assert.ok(Math.abs((await field.locator('.lg-search').boundingBox()).width - wide + 56) < 1);
+  await field.getByRole('button', {name: 'Cancel'}).click(); await p.waitForTimeout(700);
+  assert.equal(await field.getByRole('button', {name: 'Cancel'}).count(), 0);
+  assert.ok(Math.abs((await field.locator('.lg-search').boundingBox()).width - wide) < 1);
   await p.context().close();
 });
 await test('App launcher: the size, grid and glass of the picture in the macOS 27 guide', async () => {

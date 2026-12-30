@@ -1,9 +1,11 @@
-import {useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent, type ReactNode} from 'react';
+import {useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent, type ReactNode, type RefObject} from 'react';
 import {Spring} from '../core';
-import {cx, Overlay, useGlass, useIsoLayoutEffect, useModal, usePresence} from './context';
+import {cx, Overlay, rectOf, useGlass, useIsoLayoutEffect, useModal, usePresence} from './context';
 import {Button, CloseButton} from './buttons';
 import {Material} from './glass';
 import {Icons} from './icons';
+import {Likeness} from './menus';
+import {Morph, useLinger} from './motion';
 
 export interface AlertAction {label: ReactNode; role?: 'default' | 'cancel' | 'destructive'; onSelect?: () => void; disabled?: boolean}
 export interface AlertProps {
@@ -44,23 +46,45 @@ export function Alert({open, onOpenChange, title, message, icon, actions = [{lab
   );
 }
 
-export interface ActionSheetProps {open: boolean; onOpenChange: (open: boolean) => void; title?: ReactNode; message?: ReactNode; actions: AlertAction[]}
-export function ActionSheet({open, onOpenChange, title, message, actions}: ActionSheetProps) {
+export interface ActionSheetProps {open: boolean; onOpenChange: (open: boolean) => void; title?: ReactNode; message?: ReactNode; actions: AlertAction[];
+  /** The glass button this belongs to. On iOS the sheet grows out of it and needs no Cancel. Without one it opens in the middle. */ source?: HTMLElement | null | RefObject<HTMLElement | null>}
+export function ActionSheet({open, onOpenChange, title, message, actions, source}: ActionSheetProps) {
+  const {platform, overlay} = useGlass();
   const ref = useRef<HTMLDivElement>(null);
   const {mounted, state} = usePresence(open, 300);
-  useModal(ref, open && mounted, () => onOpenChange(false));
-  if (!mounted) return null;
+  const el = source && 'current' in source ? source.current : source ?? null;
+  const [kept, drop] = useLinger(open && platform !== 'macos' && el?.matches('.lg-glass') ? el : null);
+  const cancel = actions.find((a) => a.role === 'cancel');
+  const leave = () => { onOpenChange(false); cancel?.onSelect?.(); };
+  useModal(ref, open && mounted && !kept, leave);
+  if (!mounted && !kept) return null;
+  const list = kept ? actions.filter((a) => a !== cancel) : [...actions].sort((a, b) => Number(a.role === 'cancel') - Number(b.role === 'cancel'));
+  const label = typeof title === 'string' ? title : 'Actions';
+  const inside = (
+    <>
+      {(title || message) && <header>{title && <h2>{title}</h2>}{message && <p>{message}</p>}</header>}
+      {list.map((a, i) => <Button key={i} block size="large" variant="bordered" role={a.role} disabled={a.disabled} onClick={() => { onOpenChange(false); a.onSelect?.(); }}>{a.label}</Button>)}
+    </>
+  );
+  if (kept) {
+    const o = overlay!.getBoundingClientRect(), a = rectOf(kept), x = a.left - o.left, y = a.top - o.top, w = a.right - a.left, h = a.bottom - a.top;
+    return (
+      <Overlay>
+        {open && <div data-lg-layer className="lg-scrim-clear" onClick={leave} />}
+        <Morph swell open={open} label={label} width={300} className="lg-menu-morph" face={<Likeness of={kept} />} onEscape={leave}
+          onProgress={(p) => { kept.style.transition = p ? 'none' : ''; kept.style.opacity = p ? '0' : ''; }} onClosed={() => { kept.style.opacity = kept.style.transition = ''; drop(); }}
+          from={() => ({x, y, w, h, r: Math.min(w, h) / 2})}
+          to={(tall) => ({x: Math.max(8, Math.min(x + w / 2 - 150, o.width - 308)), y: y + tall > o.height - 8 ? Math.max(8, Math.min(y + h, o.height - 8) - tall) : y, w: 300, h: tall, r: 32})}>
+          <div ref={ref} className="lg-action-sheet" data-state={open ? 'open' : 'closed'}>{inside}</div>
+        </Morph>
+      </Overlay>
+    );
+  }
   return (
     <Overlay>
-      <div data-lg-layer className="lg-dim" data-state={state} onClick={() => onOpenChange(false)} />
-      <div className="lg-bottom">
-        <div ref={ref} role="dialog" aria-modal aria-label={typeof title === 'string' ? title : 'Actions'} tabIndex={-1} className="lg-action-sheet" data-state={state}>
-          <Material thick radius={32} />
-          {(title || message) && <header>{title && <h2>{title}</h2>}{message && <p>{message}</p>}</header>}
-          {[...actions].sort((a, b) => Number(a.role === 'cancel') - Number(b.role === 'cancel')).map((a, i) => (
-            <Button key={i} block size="large" variant="bordered" role={a.role} disabled={a.disabled} onClick={() => { onOpenChange(false); a.onSelect?.(); }}>{a.label}</Button>
-          ))}
-        </div>
+      <div data-lg-layer className="lg-dim" data-state={state} onClick={leave} />
+      <div className="lg-center">
+        <div ref={ref} role="dialog" aria-modal aria-label={label} tabIndex={-1} className="lg-action-sheet" data-state={state}><Material thick radius={32} />{inside}</div>
       </div>
     </Overlay>
   );
@@ -85,6 +109,8 @@ export function Sheet({open, onOpenChange, detents = ['large'], detent, onDetent
   const [full, setFull] = useState(false);
   const mac = platform === 'macos';
   const room = () => overlay?.clientHeight ?? 800;
+  // Taller than this it stretches, shorter it slides below the edge as it is.
+  const floor = useRef(0);
   const height = (d: Detent) => (d === 'medium' ? room() * 0.5 : d === 'large' ? room() - Math.min(60, room() * 0.08) : Math.min(d, room() - 20));
   useModal(ref, open && mounted, dismissible ? () => onOpenChange(false) : undefined);
 
@@ -95,8 +121,11 @@ export function Sheet({open, onOpenChange, detents = ['large'], detent, onDetent
       const el = ref.current;
       if (!el) return;
       // 0 while floating, 1 once docked to the edges at full height.
-      const dock = Math.max(0, Math.min(1, (h - max + 90) / 90));
-      el.style.height = `${Math.max(0, h)}px`;
+      const tall = Math.max(h, floor.current), gone = tall ? 1 - h / tall : 1;
+      const dock = Math.max(0, Math.min(1, (tall - max + 90) / 90));
+      el.style.height = `${tall}px`;
+      // A little further than its height, to take its margin and shadow along.
+      el.style.transform = gone > 0 ? `translateY(${gone * (tall + 40)}px)` : '';
       el.style.setProperty('--lg-dock', dock.toFixed(3));
       setFull(dock > 0.98);
     }, 0.42, 0.86);
@@ -104,7 +133,10 @@ export function Sheet({open, onOpenChange, detents = ['large'], detent, onDetent
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mounted, mac]);
   useEffect(() => {
-    if (mounted && !mac) spring.current?.to(state === 'open' ? height(at) : 0);
+    const s = spring.current;
+    if (!mounted || mac || !s) return;
+    if (state !== 'open') floor.current = Math.max(floor.current, s.value); else if (s.value <= 0) floor.current = height(at);
+    s.to(state === 'open' ? height(at) : 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, at, mounted, mac]);
 
@@ -122,6 +154,7 @@ export function Sheet({open, onOpenChange, detents = ['large'], detent, onDetent
     onPointerDown(e: PointerEvent<HTMLElement>) {
       if (mac || e.button || (e.target as Element).closest('button,input,a')) return;
       e.currentTarget.setPointerCapture(e.pointerId);
+      floor.current = Math.min(spring.current!.value, ...detents.map(height));
       drag.current = {y: e.clientY, h: spring.current!.value, t: performance.now(), last: e.clientY, v: 0};
     },
     onPointerMove(e: PointerEvent<HTMLElement>) {

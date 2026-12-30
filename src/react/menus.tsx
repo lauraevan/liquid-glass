@@ -1,4 +1,4 @@
-import {NEUTRAL} from '../core';
+import {NEUTRAL, Spring} from '../core';
 import {cloneElement, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode} from 'react';
 import {cx, Overlay, rectOf, useControlled, useGlass, usePlacement, usePresence, type Anchor, type Side} from './context';
 import {Glass, Material} from './glass';
@@ -27,7 +27,7 @@ export function MenuPanel({items, anchor, side = 'bottom', align = 'start', gap 
   const {platform, overlay} = useGlass();
   const mac = platform === 'macos';
   const ref = useRef<HTMLDivElement>(null);
-  const seen = usePresence(open, 260), [kept, drop] = useLinger(source && open ? source : null);
+  const seen = usePresence(open, before ? 460 : 260), [kept, drop] = useLinger(source && open ? source : null);
   const mounted = kept ? true : !source && seen.mounted, state = kept ? (open ? 'open' : 'closed') : seen.state;
   const placed = usePlacement(ref, mounted ? anchor : null, side, align, gap);
   const [sub, setSub] = useState<{key: string; items: MenuEntry[]; anchor: Anchor} | null>(null);
@@ -126,7 +126,7 @@ export function MenuPanel({items, anchor, side = 'bottom', align = 'start', gap 
 }
 
 /** A lifeless copy of what lies on a piece of glass, to fade out while that glass changes shape. */
-function Likeness({of}: {of: HTMLElement}) {
+export function Likeness({of}: {of: HTMLElement}) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const c = of.cloneNode(true) as HTMLElement;
@@ -160,29 +160,45 @@ export function ContextMenu({items, preview, children, className, ...rest}: Cont
   const {platform} = useGlass();
   const ios = platform === 'ios';
   const [anchor, setAnchor] = useState<Anchor | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false), [up, setUp] = useState(false);
   const host = useRef<HTMLDivElement>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined), from = useRef([0, 0]);
-  const show = (x: number, y: number) => { setAnchor(ios ? rectOf(host.current!) : {left: x, right: x, top: y, bottom: y}); setOpen(true); };
+  const show = (x: number, y: number) => { setAnchor(ios ? rectOf(host.current!) : {left: x, right: x, top: y, bottom: y}); setUp(ios); setOpen(true); };
   const cancel = () => clearTimeout(timer.current);
   // The menu lines up with the lifted preview, which is a little larger than what it stands for.
   const lifted = (a: Anchor): Anchor => { const x = (a.right - a.left) * 0.015, y = (a.bottom - a.top) * 0.015; return {left: a.left - x, right: a.right + x, top: a.top - y, bottom: a.bottom + y}; };
   useEffect(() => cancel, []);
   return (
-    <div {...rest} ref={host} className={cx('lg-context', className)} data-open={(open && ios) || undefined}
+    <div {...rest} ref={host} className={cx('lg-context', className)} data-open={up || undefined}
       onContextMenu={(e) => { e.preventDefault(); cancel(); show(e.clientX, e.clientY); }}
       onPointerDown={(e) => { if (e.pointerType !== 'mouse') { from.current = [e.clientX, e.clientY]; const [x, y] = from.current; timer.current = setTimeout(() => show(x, y), 450); } }}
       onPointerMove={(e) => { if (Math.hypot(e.clientX - from.current[0], e.clientY - from.current[1]) > 10) cancel(); }}
       onPointerUp={cancel} onPointerCancel={cancel}>
       {children}
       {anchor && <MenuPanel items={items} anchor={ios ? lifted(anchor) : anchor} gap={ios ? 10 : 0} open={open} onClose={() => setOpen(false)}
-        before={ios && open ? <ContextLift anchor={anchor}>{preview ?? children}</ContextLift> : undefined} />}
+        before={up && <ContextLift open={open} anchor={anchor} onDown={() => setUp(false)}>{preview ?? children}</ContextLift>} />}
     </div>
   );
 }
-function ContextLift({anchor, children}: {anchor: Anchor; children: ReactNode}) {
+function ContextLift({open, anchor, onDown, children}: {open: boolean; anchor: Anchor; onDown: () => void; children: ReactNode}) {
   const {overlay} = useGlass();
+  const box = useRef<HTMLDivElement>(null), spring = useRef<Spring | null>(null);
+  const live = useRef({open, onDown}); live.current = {open, onDown};
+  // One spring for the blur and the lift: the page goes out of focus as the preview comes up, and back.
+  useLayoutEffect(() => {
+    const draw = (v: number) => { (box.current?.firstElementChild as HTMLElement | undefined)?.style.setProperty('--lg-thick', String(Math.max(0, Math.min(1, v)))); box.current?.style.setProperty('--lg-up', String(v)); };
+    const s = spring.current = new Spring(0, (v) => { draw(v); if (!v && !live.current.open) live.current.onDown(); }, 0.4, 0.74, 0.002);
+    draw(0);
+    // What it stands for is hidden for as long as this is here.
+    return () => { s.stop(); live.current.onDown(); };
+  }, []);
+  useEffect(() => { const s = spring.current!; s.response = open ? 0.4 : 0.3; s.damping = open ? 0.74 : 1; s.to(open ? 1 : 0); }, [open]);
   const o = overlay!.getBoundingClientRect();
-  return <><div className="lg-context-dim"><Material flat radius={0} optics={{frost: 10, diffusion: 0, light: NEUTRAL, dark: NEUTRAL, wash: 0.1}} /></div><div aria-hidden inert className="lg-context-lift" style={{left: anchor.left - o.left, top: anchor.top - o.top, width: anchor.right - anchor.left, height: anchor.bottom - anchor.top}}>{children}</div></>;
+  return (
+    <div ref={box} className="lg-context-stage">
+      <div className="lg-context-dim"><Material flat radius={0} from={{frost: 0, wash: 0}} optics={{frost: 10, diffusion: 0, refraction: 0, light: NEUTRAL, dark: NEUTRAL, wash: 0.1}} /></div>
+      <div aria-hidden inert className="lg-context-lift" style={{left: anchor.left - o.left, top: anchor.top - o.top, width: anchor.right - anchor.left, height: anchor.bottom - anchor.top}}>{children}</div>
+    </div>
+  );
 }
 
 export interface PopUpButtonProps<T extends string = string> {

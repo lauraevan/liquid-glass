@@ -53,6 +53,7 @@ export interface SearchFieldProps extends InputBase {
 export function SearchField({value, defaultValue = '', onChange, onSearch, onDictate, onCancel, glass = true, scopes, scope, onScopeChange, placeholder = 'Search', className, ...rest}: SearchFieldProps) {
   const [v, set] = useControlled(value, defaultValue, onChange);
   const [focus, setFocus] = useState(false);
+  const busy = focus || !!v, cancel = usePresence(!!onCancel && busy, 320), scoped = usePresence(!!scopes && busy, 320);
   const body = (
     <>
       <span className="lg-icon"><Icons.search /></span>
@@ -66,13 +67,13 @@ export function SearchField({value, defaultValue = '', onChange, onSearch, onDic
   const row = (
     <div className={cx('lg-search-row', className)}>
       {glass ? <Glass className="lg-search">{body}</Glass> : <div className="lg-search lg-search-plain">{body}</div>}
-      {onCancel && (focus || v) && (
-        <Glass as="button" interactive className="lg-search-cancel" aria-label="Cancel" onPointerDown={(e) => e.preventDefault()}
-          onClick={() => { set(''); (document.activeElement as HTMLElement)?.blur(); onCancel(); }}><Icons.close /></Glass>
+      {cancel.mounted && (
+        <Glass as="button" interactive className="lg-search-cancel" data-state={cancel.state} inert={!busy} aria-label="Cancel" onPointerDown={(e) => e.preventDefault()}
+          onClick={() => { set(''); (document.activeElement as HTMLElement)?.blur(); onCancel?.(); }}><Icons.close /></Glass>
       )}
     </div>
   );
-  return scopes ? <div className="lg-search-scoped" onPointerDown={(e) => { if (!(e.target as Element).closest('input')) e.preventDefault(); }}>{row}{(focus || v) && <SegmentedControl options={scopes} value={scope} onChange={onScopeChange} aria-label="Scope" />}</div> : row;
+  return scopes ? <div className="lg-search-scoped" onPointerDown={(e) => { if (!(e.target as Element).closest('input')) e.preventDefault(); }}>{row}{scoped.mounted && <div className="lg-search-scope" data-state={scoped.state} inert={!busy}><div><SegmentedControl options={scopes} value={scope} onChange={onScopeChange} aria-label="Scope" /></div></div>}</div> : row;
 }
 
 export interface TokenFieldProps {value?: string[]; defaultValue?: string[]; onChange?: (v: string[]) => void; placeholder?: string; label?: ReactNode; className?: string}

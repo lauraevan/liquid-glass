@@ -101,7 +101,11 @@
 .lg-search input::placeholder { color: var(--lg-label2); font-weight: 500; } [data-scheme='light'] .lg-material + * ~ input::placeholder, [data-scheme='light'] .lg-material ~ input::placeholder { color: rgb(0 0 0 / .53); }
 .lg-search-plain { height: 44px; border-radius: 99px; background: var(--lg-fill3); }
 .lg-search-plain .lg-field-button { color: inherit; }
-.lg-search-cancel { width: 48px; height: 48px; display: grid; place-items: center; font-size: 21px; animation: lg-pop .5s var(--lg-ease-bouncy); }
+.lg-search-cancel { width: 48px; height: 48px; display: grid; place-items: center; font-size: 21px; }
+/* It parts from the end of the field, which makes room for it. */
+.lg-search-row > .lg-search-cancel { transition: margin .28s var(--lg-ease-smooth), transform .28s var(--lg-ease-smooth), opacity .14s; }
+.lg-search-row > .lg-search-cancel[data-state='closed'] { margin-left: -56px; transform: scale(.4); opacity: 0; }
+.lg-search-row > .lg-search-cancel[data-state='open']:not([data-pressed]) { transition: margin .5s var(--lg-ease), transform .5s var(--lg-ease-bouncy), opacity .2s .04s; }
 .lg-token-field { flex-wrap: wrap; padding-block: 8px; gap: 6px; } .lg-token-field .lg-field-label { min-width: 0; margin-right: 4px; color: var(--lg-label2); }
 .lg-token-field input { min-width: 80px; }
 .lg-token { display: inline-flex; align-items: center; gap: 4px; padding: 2px 5px 2px 10px; border-radius: 99px; background: color-mix(in srgb, var(--lg-accent) 18%, transparent); color: var(--lg-accent); font-size: 15px; }
@@ -161,7 +165,7 @@
 [data-platform='macos'] .lg-check { gap: 6px; } [data-platform='macos'] .lg-check-box { width: 16px; height: 16px; border-radius: 5px; font-size: 11px; } [data-platform='macos'] .lg-radio .lg-check-box { border-radius: 50%; } [data-platform='macos'] .lg-radio-group { gap: 6px; }
 [data-platform='macos'] .lg-field { min-height: 24px; padding: 0 9px; border-radius: 7px; background: var(--lg-fill4); box-shadow: inset 0 0 0 .5px var(--lg-separator); } [data-platform='macos'] .lg-field:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--lg-accent) 50%, transparent); }
 [data-platform='macos'] .lg-field input { min-height: 22px; } [data-platform='macos'] .lg-field-label { min-width: 0; color: var(--lg-label2); } [data-platform='macos'] .lg-textarea { border-radius: 9px; padding: 6px 9px; background: var(--lg-fill4); }
-[data-platform='macos'] .lg-search { height: 36px; padding: 0 11px; gap: 6px; } [data-platform='macos'] .lg-search .lg-icon { font-size: 15px; } [data-platform='macos'] .lg-search-plain { height: 28px; } [data-platform='macos'] :is(.lg-clear) { width: 14px; height: 14px; font-size: 9px; } [data-platform='macos'] .lg-search-cancel { width: 36px; height: 36px; font-size: 16px; }
+[data-platform='macos'] .lg-search { height: 36px; padding: 0 11px; gap: 6px; } [data-platform='macos'] .lg-search .lg-icon { font-size: 15px; } [data-platform='macos'] .lg-search-plain { height: 28px; } [data-platform='macos'] :is(.lg-clear) { width: 14px; height: 14px; font-size: 9px; } [data-platform='macos'] .lg-search-cancel { width: 36px; height: 36px; font-size: 16px; } [data-platform='macos'] .lg-search-row > .lg-search-cancel[data-state='closed'] { margin-left: -44px; }
 [data-platform='macos'] .lg-token { font-size: 12px; padding: 0 3px 0 8px; } [data-platform='macos'] .lg-field-button { font-size: 15px; }
 [data-platform='macos'] .lg-combo { padding-right: 3px; } [data-platform='macos'] .lg-combo-arrow { width: 18px; height: 18px; font-size: 10px; background: var(--lg-accent); color: #fff; border-radius: 5px; }
 [data-platform='macos'] .lg-popup { height: 24px; padding: 0 9px 0 12px; color: inherit; } [data-platform='macos'] .lg-popup[data-variant='inline'] { padding: 0; height: auto; } [data-platform='macos'] .lg-popup svg { font-size: 11px; }
@@ -174,4 +178,6 @@
 .lg-segmented[data-size='mini'] { font-size: 12px; } .lg-segmented[data-size='mini'] button { height: 22px; } .lg-segmented[data-tint] :is(button[aria-checked='true'], button[data-active]) { color: #fff; }
 .lg-stepper.lg-stepper-glass { overflow: visible; width: auto; height: 44px; background: none; display: inline-flex; align-items: center; } .lg-stepper-glass button { width: 44px; height: 44px; border-radius: 50%; } .lg-stepper-glass button:active { background: var(--lg-fill3); } .lg-stepper-glass output { min-width: 26px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 .lg-button[data-shape='rounded'] { border-radius: 12px; } .lg-button[data-shape='rounded'][data-size='large'] { border-radius: 16px; } .lg-button[data-loading] .lg-button-label { opacity: 0; } .lg-button[data-loading] > .lg-spinner { position: absolute; inset: 0; margin: auto; } .lg-button[data-loading] { position: relative; }
-.lg-search-scoped { display: grid; gap: 10px; width: 100%; } .lg-search-scoped > .lg-segmented { animation: lg-pop .3s var(--lg-ease); }
+.lg-search-scoped { width: 100%; } .lg-search-scope { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .28s var(--lg-ease-smooth), opacity .16s; }
+.lg-search-scope > div { min-height: 0; } .lg-search-scope .lg-segmented { margin-top: 10px; }
+.lg-search-scope[data-state='open'] { grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .45s var(--lg-ease), opacity .25s .05s; }
