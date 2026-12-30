@@ -4,7 +4,7 @@ import {cx, Overlay, useGlass, useIsoLayoutEffect, useModal, usePresence} from '
 import {Material} from './glass';
 import {Icons} from './icons';
 import {Menu} from './menus';
-import {AskText, FIELD, PANEL, SHADE} from './siri';
+import {AskText, FIELD, PANE, PANEL, SHADE} from './siri';
 
 export interface LauncherApp {
   id: string; name: string;
@@ -115,12 +115,13 @@ export function AppLauncher({open, onOpenChange, apps, recent = [], categories: 
               aria={{role: 'combobox', 'aria-expanded': true, 'aria-controls': `${id}-list`, 'aria-activedescendant': on >= 0 ? `${id}-${on}` : undefined}} />
             : <input ref={field} data-autofocus role="combobox" value={text} aria-label={placeholder} placeholder={category ? undefined : placeholder} autoComplete="off" spellCheck={false} enterKeyHint="go"
               aria-expanded aria-controls={`${id}-list`} aria-activedescendant={on >= 0 ? `${id}-${on}` : undefined} onFocus={() => { chosen.current = false; }} onChange={(e) => { setText(e.target.value); setAt(-1); }} onKeyDown={keys} />}
-            <Menu align="end" label="View" items={[{label: 'Grid', checked: !list, onSelect: () => choose(() => setView('grid'))}, {label: 'List', checked: list, onSelect: () => choose(() => setView('list'))}, ...(apps.some((a) => a.phone) ? ['-' as const, {label: 'Show iPhone Apps', checked: phones, onSelect: () => choose(() => setPhones(!phones))}] : [])]}>
+            <Menu align="end" label="View" scheme={siri ? 'dark' : undefined} items={[{label: 'Grid', checked: !list, onSelect: () => choose(() => setView('grid'))}, {label: 'List', checked: list, onSelect: () => choose(() => setView('list'))}, ...(apps.some((a) => a.phone) ? ['-' as const, {label: 'Show iPhone Apps', checked: phones, onSelect: () => choose(() => setPhones(!phones))}] : [])]}>
               <button type="button" aria-label="More" onFocus={() => { if (chosen.current) { chosen.current = false; field.current?.focus({preventScroll: true}); } }}><Icons.more /></button>
             </Menu>
           </div>
           <div className="lg-apps-main">
-          {siri && <Material thick radius={28} optics={PANEL} shade={[-1.15, 0.95]} />}
+          {siri && <Material thick className="lg-apps-glass" radius={28} optics={PANEL} shade={PANE} />}
+          <div className="lg-apps-sheet">
           {categories.length > 0 && !category && !q && <div className="lg-apps-chips" role="group" aria-label="Categories">{categories.map((c) => <button key={c} type="button" onClick={() => only(c)}><span>{c}</span></button>)}</div>}
           <div ref={setPane} className="lg-apps-pane" id={`${id}-list`} role="listbox" aria-label="Apps" data-view={view} style={{'--cols': cols} as React.CSSProperties} key={category ?? ''}>
             {groups.map((g) => (
@@ -133,6 +134,7 @@ export function AppLauncher({open, onOpenChange, apps, recent = [], categories: 
             ))}
             {!flat.length && !asks && <p className="lg-apps-none">No Apps Found</p>}
             {asks && <div id={`${id}-${n}`} role="option" aria-selected={n === on} className={cx('lg-ask-row', 'lg-apps-ask')} onClick={() => pick(flat.length)}><span className="lg-icon"><Icons.siri /></span><span>{text.trim()}</span><small>Ask Siri</small></div>}
+          </div>
           </div>
           </div>
         </div>

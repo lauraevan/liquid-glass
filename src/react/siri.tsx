@@ -73,6 +73,8 @@ export function Siri({open: given, defaultOpen = false, onOpenChange, level = 0}
 
 export interface SearchResult {id: string; title: string; subtitle?: string; icon?: ReactNode; onSelect?: () => void}
 export interface SiriMessage {from: 'user' | 'siri'; content: ReactNode}
+/** One place to look in: `search` narrows the field down to it, `onSelect` leads elsewhere, for example to an `AppLauncher`. */
+export interface SearchMode {id: string; label: string; icon?: ReactNode; search?: (query: string) => SearchResult[]; onSelect?: () => void}
 export interface SearchOrAskProps {
   open: boolean; onOpenChange: (open: boolean) => void;
   /** Called with what was asked, first in the field and then in the conversation. */
@@ -89,14 +91,16 @@ export interface SearchOrAskProps {
   onExpand?: () => void;
   /** Shows a plus button next to the field of the conversation. */
   onAttach?: () => void;
-  /** Command 1 leads here. Show an `AppLauncher`. */
-  onShowApps?: () => void;
+  /** The places to look in, listed below the empty field when the pointer moves over it, on a tap, or on Arrow Down. Command 1 leads to the first, and so on. */
+  modes?: SearchMode[];
   placeholder?: string;
 }
 /** The black glass of the field and the dark glass of what hangs below it. The launcher in Siri's look wears the same. */
 export const FIELD: Partial<GlassOptics> = {frost: 3, diffusion: 0.3, light: NEUTRAL, dark: NEUTRAL};
 /** Black at the top. It lets less through over a bright page. */
 export const SHADE: [number, number, number] = [0.14, 0.92, 0.5];
+/** What hangs below it: dark at the top and nearly clear at the bottom. */
+export const PANE: [number, number] = [-1.15, 0.95];
 export const PANEL: Partial<GlassOptics> = {...FIELD, frost: 14, diffusion: 0.35};
 const DIM = {gain: 0.62, lift: 0, saturation: 1.1}, LIT = {gain: 1, lift: 20, saturation: 1};
 const PILL: Partial<GlassOptics> = {frost: 3, diffusion: 0.3, light: DIM, dark: DIM}, KNOB: Partial<GlassOptics> = {frost: 3, diffusion: 0, light: LIT, dark: LIT};
@@ -119,28 +123,36 @@ export function AskText({area, value, onValue, placeholder, suffix, label = plac
 }
 
 /** What the Mac opens with Command Space: one field to search or to ask Siri, which grows into a conversation. */
-export function SearchOrAsk({open, onOpenChange, onAsk, search, messages = [], busy, onDictate, onExpand, onAttach, onShowApps, placeholder = 'Search or Ask'}: SearchOrAskProps) {
+export function SearchOrAsk({open, onOpenChange, onAsk, search, messages = [], busy, onDictate, onExpand, onAttach, modes = [], placeholder = 'Search or Ask'}: SearchOrAskProps) {
   const {mounted, state} = usePresence(open, 260);
   const root = useRef<HTMLDivElement>(null), area = useRef<HTMLTextAreaElement>(null), log = useRef<HTMLDivElement>(null);
-  const [text, setText] = useState(''), [at, setAt] = useState(0), [shown, setShown] = useState(false), [height, setHeight] = useState(27);
+  const [text, setText] = useState(''), [at, setAt] = useState(0), [shown, setShown] = useState(false), [height, setHeight] = useState(27), [mode, setMode] = useState<SearchMode>(), [menu, setMenu] = useState(false), [over, setOver] = useState(-1);
   const id = useId(), chat = messages.length > 0 || !!busy;
   useModal(root, open && mounted, () => onOpenChange(false));
-  useEffect(() => { if (open) { setText(''); setAt(0); setShown(false); } }, [open]);
+  useEffect(() => { if (open) { setText(''); setAt(0); setShown(false); setMode(undefined); setMenu(false); setOver(-1); } }, [open]);
   useEffect(() => { log.current?.scrollTo({top: log.current.scrollHeight, behavior: 'smooth'}); }, [messages.length, busy]);
   const wasChat = useRef(chat);
   useEffect(() => { if (chat !== wasChat.current) { wasChat.current = chat; root.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus({preventScroll: true}); } }, [chat]);
   if (!mounted) return null;
 
-  const query = text.trim(), hits = query && search && !chat ? search(query) : [], exact = !!hits[0] && hits[0].title.toLowerCase().startsWith(query.toLowerCase());
-  const listed = hits.length > 0 && (exact || shown), chosen = exact || shown ? (at < hits.length ? at : -1) : -1, hit = listed && chosen >= 0 ? hits[chosen] : undefined;
+  const query = text.trim(), hits = chat ? [] : mode?.search ? mode.search(query) : query && search ? search(query) : [], exact = !!hits[0] && hits[0].title.toLowerCase().startsWith(query.toLowerCase());
+  const listed = hits.length > 0 && (exact || shown || !!mode), chosen = exact || shown || mode ? (at < hits.length ? at : -1) : -1, hit = listed && chosen >= 0 ? hits[chosen] : undefined;
   const run = (r: SearchResult) => { onOpenChange(false); r.onSelect?.(); };
+  const asks = !!onAsk && !!query, offered = !chat && !mode && !text && menu && modes.length > 0;
+  const pick = (m: SearchMode) => { setMenu(false); setOver(-1); if (m.search) { setMode(m); setText(''); setAt(0); area.current?.focus({preventScroll: true}); } m.onSelect?.(); };
   const ask = () => { if (query && !busy) { onAsk?.(query); setText(''); setShown(false); } };
   const change = (v: string) => { setText(v); setAt(0); setShown(false); };
   const keys = (e: KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;
-    if (onShowApps && e.key === '1' && (e.metaKey || e.ctrlKey)) onShowApps();
+    const direct = (e.metaKey || e.ctrlKey) && /^[1-9]$/.test(e.key) ? modes[Number(e.key) - 1] : undefined;
+    if (direct) pick(direct);
+    else if (mode && !text && e.key === 'Backspace') { setMode(undefined); setMenu(true); }
+    else if (offered && e.key === 'ArrowDown') setOver(Math.min(modes.length - 1, over + 1));
+    else if (offered && e.key === 'ArrowUp') { if (over < 0) return; setOver(over - 1); }
+    else if (offered && over >= 0 && e.key === 'Enter') pick(modes[over]);
+    else if (!text && !mode && modes.length > 0 && e.key === 'ArrowDown') { setMenu(true); setOver(0); }
     // Asking Siri comes after the last result.
-    else if (listed && e.key === 'ArrowDown') setAt(Math.min(onAsk ? hits.length : hits.length - 1, at + 1));
+    else if (listed && e.key === 'ArrowDown') setAt(Math.min(asks ? hits.length : hits.length - 1, at + 1));
     else if (listed && e.key === 'ArrowUp') setAt(Math.max(0, at - 1));
     else if (e.key === 'Enter' && !e.shiftKey) { if (hit) run(hit); else ask(); } else return;
     e.preventDefault();
@@ -149,7 +161,8 @@ export function SearchOrAsk({open, onOpenChange, onAsk, search, messages = [], b
   return (
     <Overlay>
       {!chat && <div className="lg-scrim-clear" onPointerDown={() => onOpenChange(false)} />}
-      <div ref={root} role="dialog" aria-label={chat ? 'Siri' : placeholder} tabIndex={-1} className="lg-ask" data-state={state} data-chat={chat || undefined}>
+      <div ref={root} role="dialog" aria-label={chat ? 'Siri' : placeholder} tabIndex={-1} className="lg-ask" data-state={state} data-chat={chat || undefined}
+        onPointerMove={(e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) setMenu(true); }} onPointerDown={(e) => { if (e.pointerType !== 'mouse') setMenu(true); }}>
         <div className="lg-ask-body" style={chat ? undefined : {height: height + 59}}>
           <Material thick radius={chat ? 32 : 43} smoothing={chat ? undefined : 1.4} optics={chat ? PANEL : FIELD} shade={chat ? [0.04, 0.62] : SHADE} />
           {chat ? (
@@ -168,7 +181,8 @@ export function SearchOrAsk({open, onOpenChange, onAsk, search, messages = [], b
             </div>
           ) : (
             <div className="lg-ask-field">
-              <AskText area={area} value={text} onValue={change} placeholder={placeholder} suffix={suffix} onSize={(h) => setHeight(Math.min(135, Math.max(27, h)))} onKeyDown={keys}
+              {mode && <span className="lg-ask-mode lg-icon">{mode.icon}</span>}
+              <AskText area={area} value={text} onValue={change} label={mode?.label ?? placeholder} placeholder={mode?.label ?? (offered && over >= 0 ? modes[over].label : placeholder)} suffix={suffix} onSize={(h) => setHeight(Math.min(135, Math.max(27, h)))} onKeyDown={keys}
                 aria={{'aria-controls': listed ? `${id}-list` : undefined, 'aria-activedescendant': hit ? `${id}-${chosen}` : undefined}} />
               {onDictate && !text && <button type="button" aria-label="Dictate" onClick={onDictate}><Icons.mic strokeWidth={1.7} /></button>}
             </div>
@@ -179,11 +193,17 @@ export function SearchOrAsk({open, onOpenChange, onAsk, search, messages = [], b
             <span>{hits.slice(0, 2).map((h) => <span key={h.id} className="lg-icon">{h.icon}</span>)}</span>Show Results
           </Glass>
         )}
+        {offered && (
+          <div className="lg-ask-list" role="menu" aria-label="Look in" onPointerLeave={() => setOver(-1)}>
+            <Material thick radius={32} optics={PANEL} shade={PANE} />
+            {modes.map((m, i) => <div key={m.id} role="menuitem" aria-keyshortcuts={`Meta+${i + 1}`} data-on={i === over || undefined} className="lg-ask-row lg-ask-place" onPointerMove={() => { if (i !== over) setOver(i); }} onClick={() => pick(m)}><span className="lg-icon">{m.icon}</span><span>{m.label}</span><small aria-hidden>{'\u2318'}{i + 1}</small></div>)}
+          </div>
+        )}
         {listed && (
           <div className="lg-ask-list" id={`${id}-list`} role="listbox" aria-label="Results">
-            <Material thick radius={30} optics={PANEL} shade={[-0.35, 0.5]} />
+            <Material thick radius={32} optics={PANEL} shade={PANE} />
             {hits.slice(0, 7).map((h, i) => <Row key={h.id} id={`${id}-${i}`} on={i === chosen} onEnter={() => setAt(i)} onPick={() => run(h)} icon={h.icon} title={h.title} note={h.subtitle} />)}
-            {onAsk && <Row id={`${id}-ask`} on={chosen < 0} onEnter={() => setAt(hits.length)} onPick={ask} icon={<Icons.siri />} title={query} note="Ask Siri" />}
+            {asks && <Row id={`${id}-ask`} on={chosen < 0} onEnter={() => setAt(hits.length)} onPick={ask} icon={<Icons.siri />} title={query} note="Ask Siri" />}
           </div>
         )}
       </div>

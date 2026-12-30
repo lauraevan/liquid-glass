@@ -20,9 +20,10 @@ interface MenuPanelProps {
   items: MenuEntry[]; anchor: Anchor; side?: Side; align?: 'start' | 'center' | 'end'; gap?: number;
   open: boolean; onClose: (all?: boolean) => void; minWidth?: number; label?: string; submenu?: boolean; before?: ReactNode;
   /** Glass that the menu grows out of and shrinks back into, in its place. */ source?: HTMLElement | null;
+  scheme?: 'dark';
 }
 /** The floating list behind every menu. Usually reached through `Menu`, `ContextMenu` or `PopUpButton`. */
-export function MenuPanel({items, anchor, side = 'bottom', align = 'start', gap = 8, open, onClose, minWidth, label, submenu, before, source}: MenuPanelProps) {
+export function MenuPanel({items, anchor, side = 'bottom', align = 'start', gap = 8, open, onClose, minWidth, label, submenu, before, source, scheme}: MenuPanelProps) {
   const {platform, overlay} = useGlass();
   const mac = platform === 'macos';
   const ref = useRef<HTMLDivElement>(null);
@@ -114,11 +115,11 @@ export function MenuPanel({items, anchor, side = 'bottom', align = 'start', gap 
     <>
       {!submenu && open && <div className="lg-scrim-clear" onPointerDown={(e) => { e.preventDefault(); onClose(true); }} onContextMenu={(e) => { e.preventDefault(); onClose(true); }} />}
       {before}
-      <div ref={ref} role="menu" aria-label={label} tabIndex={-1} className="lg-menu" data-state={state} data-side={placed.side} style={{...placed.style, minWidth}} onKeyDown={onKeyDown}>
+      <div ref={ref} role="menu" aria-label={label} tabIndex={-1} className="lg-menu" data-scheme={scheme} data-state={state} data-side={placed.side} style={{...placed.style, minWidth}} onKeyDown={onKeyDown}>
         <Material thick radius={mac ? 12 : 34} />
         <div className="lg-menu-scroll" data-checks={checks || undefined}>{render(items)}</div>
       </div>
-      {mac && sub && <MenuPanel submenu open items={sub.items} anchor={sub.anchor} side="right" gap={-2} onClose={(all) => { setSub(null); if (all) onClose(true); else ref.current?.focus(); }} />}
+      {mac && sub && <MenuPanel submenu open scheme={scheme} items={sub.items} anchor={sub.anchor} side="right" gap={-2} onClose={(all) => { setSub(null); if (all) onClose(true); else ref.current?.focus(); }} />}
     </>
   );
   return submenu ? panel : <Overlay>{panel}</Overlay>;
@@ -136,9 +137,9 @@ function Likeness({of}: {of: HTMLElement}) {
   return <div ref={ref} />;
 }
 
-export interface MenuProps {items: MenuEntry[]; children: ReactElement<HTMLAttributes<HTMLElement>>; side?: Side; align?: 'start' | 'center' | 'end'; label?: string}
+export interface MenuProps {items: MenuEntry[]; children: ReactElement<HTMLAttributes<HTMLElement>>; side?: Side; align?: 'start' | 'center' | 'end'; label?: string; /** Keeps the menu dark, whatever the page is. */ scheme?: 'dark'}
 /** Pull-down menu. On iOS the glass of its trigger grows into it. */
-export function Menu({items, children, side = 'bottom', align = 'start', label}: MenuProps) {
+export function Menu({items, children, side = 'bottom', align = 'start', label, scheme}: MenuProps) {
   const {platform} = useGlass();
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const [open, setOpen] = useState(false), [source, setSource] = useState<HTMLElement | null>(null);
@@ -150,7 +151,7 @@ export function Menu({items, children, side = 'bottom', align = 'start', label}:
     'aria-haspopup': 'menu', 'aria-expanded': open,
     onClick: (e: React.MouseEvent<HTMLElement>) => { children.props.onClick?.(e); show(e.currentTarget); },
   } as HTMLAttributes<HTMLElement>);
-  return <>{trigger}{anchor && <MenuPanel items={items} anchor={anchor} side={side} align={align} gap={platform === 'macos' ? 4 : 8} source={source} open={open} label={label} onClose={() => setOpen(false)} />}</>;
+  return <>{trigger}{anchor && <MenuPanel items={items} anchor={anchor} side={side} align={align} gap={platform === 'macos' ? 4 : 8} source={source} open={open} label={label} scheme={scheme} onClose={() => setOpen(false)} />}</>;
 }
 
 export interface ContextMenuProps extends HTMLAttributes<HTMLDivElement> {items: MenuEntry[]; preview?: ReactNode}

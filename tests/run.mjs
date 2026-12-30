@@ -20,7 +20,7 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
 let failed = 0;
-const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 44;
+const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 45;
 let nth = 0;
 const test = async (name, fn) => {
   const at = nth++;
@@ -354,7 +354,7 @@ await test('menu: opens focused, arrows move, submenu unfolds, Escape restores f
   for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowRight');
   await page.getByText('Archive', {exact: true}).last().waitFor();
-  await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  await page.keyboard.press('Escape'); await page.locator('body [role=menu]').first().waitFor({state: 'detached', timeout: 1500});
   assert.equal(await page.locator('body [role=menu]').count(), 0);
   assert.ok(await b.evaluate((e) => e === document.activeElement));
   // The button turns into the menu, so it is out of sight meanwhile and has to come back.
@@ -510,6 +510,33 @@ await test('Search or Ask: completes, lists, grows, and turns into a conversatio
   await p.waitForFunction(() => document.querySelectorAll('body .lg-ask-log [data-from=siri] p').length === 4);
   await p.keyboard.press('Escape'); await p.waitForTimeout(700);
   assert.equal(await p.locator('body .lg-ask').count(), 0);
+  await p.context().close();
+});
+await test('Search or Ask: the places to look in, by pointer, keys and touch', async () => {
+  const p = await context({viewport: {width: 1100, height: 760}, hasTouch: true});
+  p.on('pageerror', (e) => problems.push(e.message));
+  await p.goto(`${url}#siri`); await p.waitForTimeout(600);
+  const b = p.locator('body'), start = b.getByRole('button', {name: 'Search or Ask'}), menu = b.getByRole('menu', {name: 'Look in'}), field = (name) => b.getByRole('textbox', {name, exact: true});
+  await start.click(); await field('Search or Ask').waitFor(); await p.waitForTimeout(400);
+  assert.equal(await menu.count(), 0, 'the menu is there before it is asked for');
+  const at = await field('Search or Ask').boundingBox();
+  await p.mouse.move(at.x + 40, at.y + 8); await p.mouse.move(at.x + 80, at.y + 10, {steps: 3}); await menu.waitFor();
+  assert.deepEqual(await menu.getByRole('menuitem').evaluateAll((l) => l.map((e) => e.getAttribute('aria-keyshortcuts'))), ['Meta+1', 'Meta+2', 'Meta+3', 'Meta+4']);
+  await menu.getByRole('menuitem', {name: 'Files'}).click(); await field('Files').waitFor();
+  assert.ok(await field('Files').evaluate((e) => e === document.activeElement), 'the field lost its focus');
+  assert.equal(await b.getByRole('option').count(), 5);
+  await p.keyboard.type('trip'); await p.waitForTimeout(200);
+  assert.match(await p.locator('body .lg-ask-text > div').textContent(), /^trip budget \u2014 Open$/i);
+  await field('Files').fill(''); await p.keyboard.press('Backspace'); await field('Search or Ask').waitFor(); await menu.waitFor();
+  await p.keyboard.type('tab'); await b.getByRole('option', {name: 'Tab Bar'}).waitFor(); assert.equal(await menu.count(), 0, 'the menu stays while typing');
+  await field('Search or Ask').fill(''); await p.keyboard.press('Control+4'); await field('Clipboard').waitFor();
+  await p.keyboard.press('Escape'); await p.waitForTimeout(700);
+  await start.click(); await field('Search or Ask').waitFor(); await p.waitForTimeout(400);
+  await field('Search or Ask').tap(); await menu.waitFor();
+  await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter');
+  await b.getByRole('dialog', {name: 'Applications'}).waitFor();
+  await b.getByRole('button', {name: 'More'}).click();
+  assert.equal(await b.getByRole('menu', {name: 'View'}).getAttribute('data-scheme'), 'dark');
   await p.context().close();
 });
 await test('App launcher: the size, grid and glass of the picture in the macOS 27 guide', async () => {

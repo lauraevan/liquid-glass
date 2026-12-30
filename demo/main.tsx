@@ -7,7 +7,7 @@ import {
   GlassContainer, GroupBox, HUD, Icons, Inspector, Keyboard, LargeTitle, LevelIndicator, LiquidGlassProvider, List, ListRow, ListSection, LiveActivity, LockClock, Menu, MenuBar, NavigationBar, NowPlayingBar,
   Notification, OutlineView, PageView, PasskeySheet, PathControl, PermissionAlert, PhoneFrame, Player, Popover, PopUpButton, ProgressBar, RadioGroup, RatingIndicator, ReviewPrompt, ScrollView,
   MacControlCenter, MAC_CONTROL_VALUES, MAC_CONTROLS, SearchField, SearchOrAsk, SecureField, SegmentedControl, Sheet, Sidebar, Siri, Slider, Spinner, Stepper, TabBar, Table, Text, TextArea, TextField, TimePicker, Toggle, TokenField, Toolbar,
-  ToolbarButton, Tooltip, Widget, Window, type MacControlValues, type MenuEntry, type PhoneFrameProps, type Scheme, type SearchResult, type SiriMessage,
+  ToolbarButton, Tooltip, Widget, Window, type MacControlValues, type MenuEntry, type PhoneFrameProps, type Scheme, type SearchMode, type SearchResult, type SiriMessage,
 } from '../src';
 import {supportsRefraction} from '../src/core';
 import {ALBUMS, walls} from './art';
@@ -283,6 +283,13 @@ function Everything() {
 interface Asking {orb?: boolean; speak?: boolean; ask?: boolean; apps?: boolean | 'plain'; /** What the launcher handed to Siri. */ said?: string}
 /** Stands in for a microphone: syllables of uneven loudness, then a pause. */
 const voice = () => { const t = performance.now() / 1000, said = Math.max(0, 0.45 + Math.sin(t * 1.3)) ** 0.4; return said * (0.55 + 0.3 * Math.sin(t * 9.1) + 0.2 * Math.sin(t * 14.7)); };
+/** Pretend files, actions and clippings for Search or Ask to look through. */
+const place = (id: string, label: string, glyph: ReactNode, note: string, titles: string[]): SearchMode => ({id, label, icon: glyph, search: (q) => titles.filter((t) => t.toLowerCase().includes(q.toLowerCase())).map((t) => ({id: t, title: t, subtitle: note, icon: glyph}))});
+const PLACES = [
+  place('files', 'Files', <Icons.files />, 'Documents', ['Harbour Notes', 'Invoice 14', 'Packing List', 'Reading Group', 'Trip Budget']),
+  place('actions', 'Actions', <Icons.actions />, 'Action', ['Create Event', 'Send Message', 'Set Timer', 'Start Playlist', 'Take Screenshot']),
+  place('clipboard', 'Clipboard', <Icons.clipboard />, 'Copied', ['14 September, 9:41', 'Meet at the north gate', 'npm run build', 'Two lemons, one basil']),
+];
 /** The field and a pretend conversation. */
 const LAUNCH = launcherApps((n) => icon(n, 62));
 function Ask({open, onOpenChange, onDictate, onShowApps, search, said}: {open: boolean; onOpenChange: (o: boolean) => void; onDictate: () => void; onShowApps: () => void; search: (q: string) => SearchResult[]; said?: string}) {
@@ -293,7 +300,7 @@ function Ask({open, onOpenChange, onDictate, onShowApps, search, said}: {open: b
     timer.current = window.setTimeout(() => { setBusy(false); setMessages((m) => [...m, {from: 'siri', content: <><p>This is where the answer to “{q}” would go.</p><p>The component brings the look and the motion. The assistant behind it is yours to connect.</p></>}]); }, 1500);
   };
   useEffect(() => { if (open && said) ask(said); }, [open, said]);
-  return <SearchOrAsk open={open} onOpenChange={close} onAsk={ask} search={search} messages={messages} busy={busy} onDictate={onDictate} onShowApps={onShowApps} onAttach={() => {}} onExpand={() => {}} />;
+  return <SearchOrAsk open={open} onOpenChange={close} onAsk={ask} search={search} messages={messages} busy={busy} onDictate={onDictate} modes={[{id: 'apps', label: 'Applications', icon: <Icons.apps />, onSelect: onShowApps}, ...PLACES]} onAttach={() => {}} onExpand={() => {}} />;
 }
 interface Entry {id: string; title: string; icon: ReactNode; colour: string; card?: string; wall?: string; album?: [index: number, colour: string]}
 /** An album page to scroll behind the glass: crisp type, strong colour and hard edges are what bring refraction out. */

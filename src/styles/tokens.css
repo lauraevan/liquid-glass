@@ -27,7 +27,9 @@
 }
 .lg-root:not([style*='--lg-accent']) { --lg-accent: var(--lg-blue); }
 .lg-root[data-scheme='light'] { color-scheme: light; }
-.lg-root[data-scheme='dark'] {
+/* Siri's surfaces and their menus are dark on any page. */
+.lg-menu[data-scheme='dark'] { color: var(--lg-label); }
+:is(.lg-root, .lg-apps, .lg-menu)[data-scheme='dark'] {
   color-scheme: dark; --lg-dark: 1;
   --lg-red: rgb(255 66 69); --lg-orange: rgb(255 146 48); --lg-yellow: rgb(255 214 0); --lg-green: rgb(48 209 88);
   --lg-mint: rgb(0 218 195); --lg-teal: rgb(0 210 224); --lg-cyan: rgb(60 211 254); --lg-blue: rgb(0 145 255);
