@@ -3,19 +3,32 @@ import type {Host} from './mirror';
 /**
  * Draws the page into canvases for browsers without HTML-in-Canvas. It reads
  * layout from the live elements and redraws what glass can sit on: backgrounds,
- * gradients, borders, images, icons, form values and text. Shadows, filters,
- * masks and rotation are left out, which refraction and blur mostly hide.
+ * gradients, borders, images, icons, form values and text. Shadows, filters
+ * and masks are left out, which refraction and blur mostly hide.
  */
 interface Rect {x: number; y: number; r: number; b: number}
 type Ctx = CanvasRenderingContext2D;
 interface Look {
   hidden: boolean; opacity: number; clips: boolean; z: number; color: string; font: string; spacing: number; upper: boolean;
-  fill: string; images: string[]; place: number[]; radius: number[]; borders: [number, string][]; svgColor: string;
+  fill: string; images: string[]; place: number[]; radius: number[]; borders: [number, string][]; svgColor: string; /** Radians it is rotated by, on top of its parent. */ turn: number;
 }
 const SKIP = new Set(['SCRIPT', 'STYLE', 'LINK', 'NOSCRIPT', 'TEMPLATE', 'IFRAME', 'OBJECT', 'EMBED', 'OPTION']);
 const CLEAR = /^(transparent|rgba\(0, 0, 0, 0\)|.*\/ 0\))$/;
 /** Furthest that blur and refraction look past the edge of the glass. */
 const REACH = 72;
+
+const spinOf = (s: CSSStyleDeclaration) => {
+  let a = ((parseFloat(s.rotate) || 0) * Math.PI) / 180;
+  const m = s.transform.match(/^matrix\(([^,]+), ([^,]+), ([^,]+), ([^,]+)/);
+  if (m && +m[1] * +m[4] - +m[2] * +m[3] > 0) a += Math.atan2(+m[2], +m[1]);
+  return Math.abs(Math.sin(a)) < 0.002 && Math.cos(a) > 0 ? 0 : a;
+};
+/** The browser only reports the upright box around something rotated. Both share a centre, so the size it really has gives the box back, unrotated. */
+function upright(r: DOMRect, w: number, h: number, turn: number): [DOMRect, number] {
+  const c = Math.abs(Math.cos(turn)), s = Math.abs(Math.sin(turn)), k = r.width / (w * c + h * s || 1);
+  return [new DOMRect(r.left + (r.width - w * k) / 2, r.top + (r.height - h * k) / 2, w * k, h * k), k];
+}
+function spin(g: Ctx, r: DOMRect, turn: number) { const x = r.left + r.width / 2, y = r.top + r.height / 2; g.translate(x, y); g.rotate(turn); g.translate(-x, -y); }
 
 /** Splits on commas outside brackets. */
 function split(s: string): string[] {
@@ -97,7 +110,7 @@ export class Painter {
       color: s.color, svgColor: s.color, font: `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`, spacing: px(s.letterSpacing), upper: s.textTransform === 'uppercase',
       fill: s.backgroundColor, place: s.backgroundPosition.split(',')[0].split(' ').map((v) => (v.endsWith('%') ? px(v) / 100 : 0.5)), images: s.backgroundImage === 'none' || s.display === 'contents' ? [] : split(s.backgroundImage),
       radius: [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map((v) => (v.includes('%') ? -px(v) : px(v))),
-      borders: [side('top'), side('right'), side('bottom'), side('left')],
+      borders: [side('top'), side('right'), side('bottom'), side('left')], turn: spinOf(s),
     };
     // Text clipped to a gradient, or outlined, still needs one colour here.
     if (CLEAR.test(l.color)) { l.color = 'rgba(255,255,255,.7)'; if (s.getPropertyValue('-webkit-background-clip') === 'text') l.images = []; }
@@ -112,32 +125,37 @@ export class Painter {
     g.roundRect(r.left, r.top, r.width, r.height, l.radius.map((v) => Math.max(0, Math.min(most, v < 0 ? (-v / 100) * r.width : v * k))));
   }
 
-  private element(g: Ctx, el: Element, root = false) {
+  private element(g: Ctx, el: Element, root = false, turned = 0) {
     if (SKIP.has(el.tagName) || el.classList.contains('lg-material') || (!root && this.hosts.has(el))) return;
     const l = this.look(el);
     if (l.hidden || (l.opacity < 0.01 && !root)) return;
-    const r = el.getBoundingClientRect(), near = this.near(r);
+    let r = el.getBoundingClientRect();
+    const near = this.near(r), turn = root ? 0 : turned + l.turn;
     if (!near && l.clips && !root) return;
-    const k = (el as HTMLElement).offsetWidth ? r.width / (el as HTMLElement).offsetWidth : 1;
+    const w = (el as HTMLElement).offsetWidth ?? el.clientWidth, h = (el as HTMLElement).offsetHeight ?? el.clientHeight;
+    let k = (el as HTMLElement).offsetWidth ? r.width / w : 1;
+    if (turn && w) [r, k] = upright(r, w, h, turn);
     g.save();
     if (!root) g.globalAlpha *= l.opacity;
     if (near && r.width && r.height) {
       // A glass host shows only its glass. A layer of the page, like a window or a dimmer, brings its own background.
       const layerRoot = root && el !== document.body && !el.hasAttribute('data-lg-layer');
+      if (turn) spin(g, r, turn);
       if (!layerRoot) this.box(g, r, l, k);
       if (el instanceof SVGSVGElement) { this.icon(g, el, r, l); g.restore(); return; }
       if (el instanceof HTMLImageElement || el instanceof HTMLCanvasElement || el instanceof HTMLVideoElement) { this.media(g, el, r, l, k); g.restore(); return; }
       if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) this.field(g, el, r, l, k);
+      if (turn) spin(g, r, -turn);
     }
-    if (l.clips && (!root || el !== document.body)) { this.path(g, r, l, k); g.clip(); }
+    if (l.clips && (!root || el !== document.body)) { if (turn) spin(g, r, turn); this.path(g, r, l, k); g.clip(); if (turn) spin(g, r, -turn); }
     const later: [number, Element][] = [];
     for (const n of el.childNodes) {
-      if (n.nodeType === 3) { if (near) this.text(g, n as Text, l, k); continue; }
+      if (n.nodeType === 3) { if (near) this.text(g, n as Text, l, k, turn); continue; }
       if (!(n instanceof Element) || SKIP.has(n.tagName)) continue;
       const z = this.look(n).z;
-      if (z > 0) later.push([z, n]); else this.element(g, n);
+      if (z > 0) later.push([z, n]); else this.element(g, n, false, turn);
     }
-    for (const [, n] of later.sort((a, b) => a[0] - b[0])) this.element(g, n);
+    for (const [, n] of later.sort((a, b) => a[0] - b[0])) this.element(g, n, false, turn);
     g.restore();
   }
 
@@ -239,7 +257,7 @@ export class Painter {
     if (i) this.raster(g, i, r, false);
   }
   private raster(g: Ctx, image: HTMLImageElement, r: DOMRect, cover: boolean, place = [0.5, 0.5]) {
-    const ratio = g.getTransform().a, w = Math.max(1, Math.round(r.width * ratio)), h = Math.max(1, Math.round(r.height * ratio));
+    const at = g.getTransform(), ratio = Math.hypot(at.a, at.b), w = Math.max(1, Math.round(r.width * ratio)), h = Math.max(1, Math.round(r.height * ratio));
     const key = `${cover && place} ${(w / h).toFixed(2)} ${image.src}`;
     let c = this.rasters.get(key);
     // Something growing or shrinking reuses what it has until that would look soft.
@@ -284,7 +302,7 @@ export class Painter {
     const line = el instanceof HTMLTextAreaElement ? parseFloat(s.lineHeight) * k + 2 * parseFloat(s.paddingTop) : r.height;
     this.write(g, (value || el.placeholder).split('\n')[0], l, k, left, r.top, undefined, line);
   }
-  private text(g: Ctx, node: Text, l: Look, k: number) {
+  private text(g: Ctx, node: Text, l: Look, k: number, turn = 0) {
     const raw = node.data;
     if (!raw.trim()) return;
     const range = document.createRange();
@@ -293,7 +311,12 @@ export class Painter {
     if (!rects.length) return;
     const show = (from: number, to: number, r: DOMRect) => {
       const t = raw.slice(from, to).replace(/\s+/g, ' ').trim();
-      if (t && this.near(r)) this.write(g, l.upper ? t.toUpperCase() : t, l, k, r.left, r.top, r.width, r.height);
+      if (!t || !this.near(r)) return;
+      const words = l.upper ? t.toUpperCase() : t;
+      if (!turn) return this.write(g, words, l, k, r.left, r.top, r.width, r.height);
+      g.font = l.font;
+      const w = g.measureText(words).width * k, box = new DOMRect(r.left + (r.width - w) / 2, r.top, w, r.height);
+      g.save(); spin(g, box, turn); this.write(g, words, l, k, box.left, box.top, w, box.height); g.restore();
     };
     if (rects.length === 1) return show(0, raw.length, rects[0]);
     // Several lines: find where each begins, once per width.

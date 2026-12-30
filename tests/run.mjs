@@ -20,7 +20,7 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
 let failed = 0;
-const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 34;
+const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 35;
 let nth = 0;
 const test = async (name, fn) => {
   const at = nth++;
@@ -160,6 +160,23 @@ await test('menu: rows, separators and colours match the reference in both schem
     }, [shot, points]), want, 19, query || 'dark');
     await p.close();
   }
+});
+await test('browser bar and mini player: places and light glass match native screenshots at three levels', async () => {
+  const p = await context({viewport: {width: 402, height: 421}, deviceScaleFactor: 1});
+  await p.goto(`${url}tests/bars.html`); await p.waitForTimeout(1800);
+  const box = async (sel, n = 0) => { const b = await p.locator(`.lg-root > div > ${sel}`).nth(n).boundingBox(); return [b.x, b.width, b.height]; };
+  assert.deepEqual([await box('.lg-address-bar > .lg-address-side'), await box('.lg-address-bar > .lg-address'), await box('.lg-address-bar > .lg-address-side', 1)], [[34, 48, 48], [90, 222, 48], [320, 48, 48]]);
+  assert.deepEqual([await box('.lg-mini-player > .lg-mini-body'), await box('.lg-mini-player > .lg-mini-play')], [[16, 298, 64], [322, 64, 64]]);
+  const shot = (await p.screenshot()).toString('base64');
+  const points = [0, 97, 194].flatMap((y) => [[43, y + 53], [139, y + 53], [269, y + 53], [346, y + 57]]).concat([[289, 351], [189, 331]]);
+  near(await p.evaluate(async ([d, ps]) => {
+    const i = new Image(); i.src = `data:image/png;base64,${d}`; await i.decode();
+    const c = document.createElement('canvas'); c.width = i.width; c.height = i.height;
+    const x = c.getContext('2d'); x.drawImage(i, 0, 0); return ps.map((q) => [...x.getImageData(...q, 1, 1).data.slice(0, 3)]);
+  }, [shot, points]), [
+    [164, 129, 135], [134, 130, 146], [140, 135, 152], [126, 123, 139], [183, 153, 157], [160, 155, 168], [164, 161, 174], [155, 151, 162],
+    [208, 190, 192], [194, 193, 200], [198, 196, 204], [192, 191, 197], [252, 252, 253], [247, 247, 247]], 14, 'glass');
+  await p.close();
 });
 await test('slider levels: grey backdrop gives the three iOS 27 tones', async () => {
   for (const [level, want] of [[0, [125, 121, 136]], [0.5, [151, 147, 159]], [1, [189, 187, 195]]]) near(await (await scene({background: '#22202d', level}))([[705, 192]]), [want], 4, `level ${level}`);

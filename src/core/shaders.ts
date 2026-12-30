@@ -263,7 +263,7 @@ void main() {
 
   // Light bars carry a faint shade under the top edge. Panels are lit there instead, and darker towards the bottom.
   float top = vPos.y - (uShape[0].y - uShape[0].w);
-  col -= uDepth.x * (1. - uDark) * mix(.01, .025, smoothstep(22.5, 23.5, uShape[0].w)) * smoothstep(2., 6., top) * (1. - smoothstep(13., 24., top));
+  col -= uDepth.x * (1. - uDark) * mix(.01, .016, smoothstep(22.5, 23.5, uShape[0].w)) * smoothstep(2., 6., top) * (1. - smoothstep(13., 24., top));
   col += uDepth.y * upright * (n.y < 0. ? .075 * exp(-inside / 4.5) : -.04 * exp(-inside / 7.));
 
   float lets = 1.;

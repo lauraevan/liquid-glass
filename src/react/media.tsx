@@ -1,6 +1,7 @@
 import {useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type PointerEvent, type ReactNode} from 'react';
 import {Spring} from '../core';
 import {cx, Overlay, useControlled, useModal} from './context';
+import {Glass} from './glass';
 import {Icons} from './icons';
 import {useBounce} from './motion';
 
@@ -161,6 +162,25 @@ export function NowPlayingBar({title, artist, artwork, playing, onPlay, onNext, 
       {onOpen ? <button type="button" className="lg-now-words" onClick={onOpen}>{words}</button> : <span className="lg-now-words">{words}</span>}
       <button type="button" className="lg-now-play" aria-label={playing ? 'Pause' : 'Play'} onClick={onPlay}>{playing ? <Icons.pause /> : <Icons.play />}</button>
       {onNext && <button type="button" className="lg-now-next" aria-label="Next" onClick={onNext}><Icons.forward /></button>}
+    </div>
+  );
+}
+
+export interface MiniPlayerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title' | 'onPlay'>, Pick<NowPlaying, 'title' | 'artwork' | 'playing' | 'onPlay'> {
+  /** The small line above the title: the show, the station, the album. */
+  overline?: ReactNode;
+  /** Pressing the title opens the full player. */
+  onOpen?: () => void;
+  /** Colour of the button while playing. The accent colour by default. */
+  tint?: string;
+}
+/** What is playing, for the bottom of an app without tabs, with the button on its own piece of glass. Goes in the `footer` of a ScrollView. */
+export function MiniPlayer({title, overline, artwork, playing, onPlay, onOpen, tint, className, style, ...rest}: MiniPlayerProps) {
+  const body = <>{artwork && <span className="lg-mini-art">{artwork}</span>}<span className="lg-mini-words">{overline && <small>{overline}</small>}<b>{title}</b></span></>;
+  return (
+    <div {...rest} className={cx('lg-mini-player', className)} style={tint ? {...style, '--lg-mini-tint': tint} as CSSProperties : style}>
+      <Glass className="lg-mini-body" interactive={!!onOpen}>{onOpen ? <button type="button" onClick={onOpen}>{body}</button> : <div>{body}</div>}</Glass>
+      <Glass as="button" interactive className="lg-mini-play" aria-label={playing ? 'Pause' : 'Play'} data-playing={playing || undefined} onClick={onPlay}>{playing ? <Icons.pause /> : <Icons.play />}</Glass>
     </div>
   );
 }

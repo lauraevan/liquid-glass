@@ -44,7 +44,7 @@ Things to know:
 
 The glass is fitted to native 3x screenshots of iOS 27: body colour in light and dark, how sharp and how scattered the backdrop is at the slider positions, rim light, hairline, and the selected tab. The bend at the edge was solved from mirrored text in two bars, 48 and 62pt high. `npm test` checks the pixel values.
 
-The lens that slides along a tab bar, its size, its flared sides and the band along its top and bottom come from a device photo taken mid-drag in dark mode. How dark glass looks over black and dark grey comes from native screenshots. The default dark look, the lit bar around a held lens and the lens itself were then solved from a native screenshot of the Music bar taken mid-drag, which `tests/music.html` rebuilds and `npm test` compares. Menus take their positions from native context menus and their colours from those and the recreation below; `tests/menu.html` holds them to it. Cards on sheets follow a native sheet. The timing of its movement, the lens on switches and sliders, and merging are matched to the rendered output of [uikit.even.how](https://uikit.even.how), a UIKit recreation and not a device. None of that site's code is used.
+The lens that slides along a tab bar, its size, its flared sides and the band along its top and bottom come from a device photo taken mid-drag in dark mode. How dark glass looks over black and dark grey comes from native screenshots. The default dark look, the lit bar around a held lens and the lens itself were then solved from a native screenshot of the Music bar taken mid-drag, which `tests/music.html` rebuilds and `npm test` compares. Menus take their positions from native context menus and their colours from those and the recreation below; `tests/menu.html` holds them to it. Cards on sheets follow a native sheet. The browser bar and the mini player follow native Safari and Podcasts (`tests/bars.html`), Safari's at three glass levels. The timing of its movement, the lens on switches and sliders, and merging are matched to the rendered output of [uikit.even.how](https://uikit.even.how), a UIKit recreation and not a device. None of that site's code is used.
 
 Siri follows published material on macOS 27 and iPadOS 27: Apple's own screenshots and press screenshots for Search or Ask and the conversation, and recordings of the orb on iPad and iPhone for its look and motion.
 
@@ -75,6 +75,8 @@ Not exact, or not verified:
 ```tsx
 <TabBar items={tabs} search={{placeholder: 'Artists, songs, lyrics'}} />   // the prominent tab opens into a field
 <TabBar items={tabs} accessory={<NowPlayingBar title="The Great Wave" artist="Hokusai" artwork={art} onNext={next} />} minimized={scrolled} />
+<ScrollView footEdge="soft" footer={<MiniPlayer overline="The Long Gallery" title="Episode 12" artwork={art} playing onPlay={toggle} />}>…</ScrollView>
+<AddressBar address="example.com" onBack={back} onPageMenu={menu} onReload={reload} onTabs={tabs} progress={loading} />
 <TabBar items={tabs} layout="top" onSidebar={showSidebar} />                // iPad
 ```
 

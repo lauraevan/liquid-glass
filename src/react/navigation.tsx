@@ -12,10 +12,12 @@ export interface ScrollViewProps extends HTMLAttributes<HTMLDivElement> {
   header?: ReactNode; footer?: ReactNode;
   /** iOS 27 defaults to `hard`: a uniform bar with a hairline. `soft` is the gradient fade of iOS 26. */
   edge?: 'hard' | 'soft' | 'none';
+  /** `soft` fades the content out behind the footer, down to the bottom edge. */
+  footEdge?: 'soft' | 'none';
   /** Called with `down` or `up` as the reader changes direction, e.g. to minimise a tab bar. */
   onDirectionChange?: (d: 'down' | 'up') => void;
 }
-export function ScrollView({header, footer, edge = 'hard', onDirectionChange, className, children, ...rest}: ScrollViewProps) {
+export function ScrollView({header, footer, edge = 'hard', footEdge = 'none', onDirectionChange, className, children, ...rest}: ScrollViewProps) {
   const root = useRef<HTMLDivElement>(null), head = useRef<HTMLDivElement>(null), foot = useRef<HTMLDivElement>(null);
   const last = useRef({y: 0, d: 'up' as 'up' | 'down'});
   useIsoLayoutEffect(() => {
@@ -45,7 +47,7 @@ export function ScrollView({header, footer, edge = 'hard', onDirectionChange, cl
         }
       }}>{children}</div>
       {header && <>{edge !== 'none' && <div aria-hidden className="lg-scroll-edge"><Material flat radius={0} optics={edge === 'hard' ? {frost: 20, diffusion: 0, light: NEUTRAL, dark: NEUTRAL, wash: 0.72} : {frost: 6, diffusion: 0, light: NEUTRAL, dark: NEUTRAL, wash: 0.5}} /></div>}<div ref={head} className="lg-scroll-head">{header}</div></>}
-      {footer && <div ref={foot} className="lg-scroll-foot">{footer}</div>}
+      {footer && <>{footEdge === 'soft' && <div aria-hidden className="lg-scroll-fade" />}<div ref={foot} className="lg-scroll-foot">{footer}</div></>}
     </div>
   );
 }
@@ -76,6 +78,31 @@ export function Toolbar({className, children, ...rest}: ToolbarProps) {
   return <div {...rest} role="toolbar" className={cx('lg-toolbar', className)}>{children}</div>;
 }
 Toolbar.Spacer = () => <span className="lg-spacer" />;
+
+export interface AddressBarProps extends HTMLAttributes<HTMLDivElement> {
+  address: ReactNode;
+  /** Pressing the address, to type another. */
+  onAddress?: () => void;
+  onBack?: () => void; onPageMenu?: () => void; onReload?: () => void; onTabs?: () => void;
+  /** 0 to 1 while a page loads. The reload button stops it then. */
+  progress?: number; onStop?: () => void;
+}
+/** The bottom bar of a browser: back, the address and the tabs, each on its own glass. Leaving out a handler leaves out its button. */
+export function AddressBar({address, onAddress, onBack, onPageMenu, onReload, onTabs, progress, onStop, className, ...rest}: AddressBarProps) {
+  const loading = progress !== undefined && progress < 1;
+  return (
+    <div {...rest} role="toolbar" className={cx('lg-address-bar', className)}>
+      {onBack && <Glass as="button" interactive className="lg-address-side" aria-label="Back" onClick={onBack}><Icons.chevronLeft /></Glass>}
+      <Glass className="lg-address" interactive>
+        {onPageMenu && <button type="button" aria-label="Page menu" onClick={onPageMenu}><Icons.pageMenu /></button>}
+        {onAddress ? <button type="button" className="lg-address-text" onClick={onAddress}>{address}</button> : <span className="lg-address-text">{address}</span>}
+        {onReload && <button type="button" aria-label={loading ? 'Stop' : 'Reload'} onClick={loading ? onStop : onReload}>{loading ? <Icons.close /> : <Icons.reload />}</button>}
+        {progress !== undefined && <span className="lg-address-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} data-done={!loading || undefined}><i style={{width: `${progress * 100}%`}} /></span>}
+      </Glass>
+      {onTabs && <Glass as="button" interactive className="lg-address-side" aria-label="Tabs" onClick={onTabs}><Icons.tabs /></Glass>}
+    </div>
+  );
+}
 
 export interface TabItem<T extends string = string> {
   value: T; label: string; icon: ReactNode; selectedIcon?: ReactNode; badge?: ReactNode;

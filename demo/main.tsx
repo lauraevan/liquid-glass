@@ -2,7 +2,7 @@ import {createContext, useContext, useEffect, useLayoutEffect, useRef, useState,
 import {createRoot} from 'react-dom/client';
 import * as L from 'lucide-react';
 import {
-  ActionSheet, ActivityView, Alert, AppIcon, Avatar, Badge, Banner, Button, ButtonGroup, Calendar, Checkbox, CircularProgress, CloseButton, ColorPicker, ColorWell, ComboBox,
+  ActionSheet, ActivityView, AddressBar, MiniPlayer, Alert, AppIcon, Avatar, Badge, Banner, Button, ButtonGroup, Calendar, Checkbox, CircularProgress, CloseButton, ColorPicker, ColorWell, ComboBox,
   ContextMenu, ControlCenter, ControlCluster, ControlMedia, ControlModule, ControlSlider, ControlTile, DatePicker, Desktop, DisclosureGroup, Dock, DynamicIsland, EditMenu, EmptyState, FaceID, Gauge, Glass,
   GlassContainer, GroupBox, HUD, Icons, Inspector, Keyboard, LargeTitle, LevelIndicator, LiquidGlassProvider, List, ListRow, ListSection, LiveActivity, LockClock, Menu, MenuBar, NavigationBar, NowPlayingBar,
   Notification, OutlineView, PageView, PasskeySheet, PathControl, PermissionAlert, PhoneFrame, Player, Popover, PopUpButton, ProgressBar, RadioGroup, RatingIndicator, ReviewPrompt, ScrollView,
@@ -64,6 +64,37 @@ function MusicPhone({scheme}: {scheme: Scheme}) {
         actions={<><button className="lg-player-round" aria-label="Favourite"><Icons.star /></button><button className="lg-player-round" aria-label="More"><Icons.more /></button></>}
         footer={<><button aria-label="Lyrics"><F.Quotes size={22} /></button><button aria-label="Output"><Icons.airplay /></button><button aria-label="Queue"><L.ListMusic size={24} /></button></>} />
       <ActivityView open={share} onOpenChange={setShare} title="Listen Now" subtitle="8 albums" preview={<Art i={2} size={40} />} people={[{name: 'Ada L'}, {name: 'Sam K'}, {name: 'Noor B'}, {name: 'Leo M'}]} apps={['Mail', 'Notes', 'Files'].map((n) => ({name: n, icon: icon(n, 60)}))} actions={[{label: 'Copy', icon: <L.Copy />}, {label: 'Add to Reading List', icon: <L.Glasses />}]} />
+    </Screen>
+  );
+}
+
+const SHOWS = ['The Long Gallery', 'Paint and Weather', 'One Picture', 'Night Shift at the Museum', 'Harbour Notes', 'The Colour Room', 'Slow Looking', 'Frame by Frame'];
+function PodcastPhone({scheme}: {scheme: Scheme}) {
+  const [play, setPlay] = useState(true), [at, setAt] = useState(0), [which, setWhich] = useState('all'), [player, setPlayer] = useState(false);
+  const art = useRef<HTMLSpanElement>(null), step = (n: number) => setAt((at + n + 8) % 8);
+  return (
+    <Screen scheme={scheme} accent="var(--lg-orange)">
+      <ScrollView className="d-plain" footEdge="soft" header={<div className="d-head"><NavigationBar trailing={<><ButtonGroup><ToolbarButton aria-label="Settings" icon={<L.Settings />} /><ToolbarButton aria-label="Downloads" icon={<L.ArrowDown />} /></ButtonGroup><ButtonGroup><ToolbarButton aria-label="Search" icon={<L.Search />} /></ButtonGroup></>} /></div>}
+        footer={<MiniPlayer overline={ALBUMS[at].artist} title={SHOWS[at]} playing={play} onPlay={() => setPlay(!play)} onOpen={() => setPlayer(true)} artwork={<span ref={art} data-artwork="" style={{background: ALBUMS[at].art}} />} />}>
+        <LargeTitle>Library</LargeTitle>
+        <div className="d-lists">{([['All Episodes', <L.LayoutList />, 'var(--lg-purple)'], ['Queue', <L.Inbox />, 'var(--lg-orange)'], ['Downloaded', <L.CircleArrowDown />, 'var(--lg-orange)'], ['In Progress', <L.Contrast />, 'var(--lg-orange)']] as const).map(([n, i, c]) => <button key={n} style={{color: c}}><i>{i}</i><small>{n}</small></button>)}</div>
+        <div className="d-shows"><header><h3>Shows</h3><SegmentedControl aria-label="Shows" value={which} onChange={setWhich} options={[{value: 'current', label: 'Current'}, {value: 'all', label: 'All'}]} /></header>
+          {SHOWS.map((n, i) => (which === 'all' || i % 2 === 0) && <button key={n} onClick={() => { setAt(i); setPlay(true); }}><span style={{background: ALBUMS[i].art}} /><div><b>{n}</b><small>{ALBUMS[i].artist}</small></div><Icons.chevronRight /></button>)}</div>
+      </ScrollView>
+      <Player open={player} onOpenChange={setPlayer} from={() => art.current} title={SHOWS[at]} artist={ALBUMS[at].artist} artwork={<Art i={at} />} duration={2460} playing={play} onPlay={() => setPlay(!play)} onPrevious={() => step(-1)} onNext={() => step(1)} color="#5b4632" />
+    </Screen>
+  );
+}
+function BrowserPhone({scheme}: {scheme: Scheme}) {
+  const [load, setLoad] = useState<number>(), [menu, setMenu] = useState(false);
+  useEffect(() => { if (load === undefined || load >= 1) return; const t = setTimeout(() => setLoad(Math.min(1, load + 0.09 + Math.random() * 0.2)), 180); return () => clearTimeout(t); }, [load]);
+  return (
+    <Screen scheme={scheme}>
+      <ScrollView className="d-plain" footer={<AddressBar address="gallery.example" onBack={() => setLoad(0.08)} onPageMenu={() => setMenu(true)} onAddress={() => setMenu(true)} progress={load} onReload={() => setLoad(0.08)} onStop={() => setLoad(undefined)} onTabs={() => setMenu(true)} />}>
+        <article className="d-article"><small>The Collection</small><h1>Eight pictures of water and weather</h1>
+          {[0, 1, 2, 3, 4].map((i) => <section key={i}><div style={{background: ALBUMS[i].art}} /><h2>{ALBUMS[i].title}</h2><p>{ALBUMS[i].artist} painted outdoors where he could, and finished the rest from memory. Stand back and the strokes settle into light; step in and they come apart again.</p></section>)}</article>
+      </ScrollView>
+      <ActionSheet open={menu} onOpenChange={setMenu} title="gallery.example" actions={[{label: 'Show Reader'}, {label: 'Find on Page'}, {label: 'Cancel', role: 'cancel'}]} />
     </Screen>
   );
 }
@@ -274,7 +305,7 @@ function Album({index, colour}: {index: number; colour: string}) {
 }
 const GALLERY: {title: string; items: Entry[]}[] = [
   {title: 'In use', items: [
-    {id: 'music', title: 'Music', icon: <F.MusicNotes />, colour: 'var(--lg-pink)'}, {id: 'lock-screen', title: 'Lock Screen', icon: <F.LockKey />, colour: 'var(--lg-indigo)'}, {id: 'ios-controls', title: 'Control Center', icon: <F.ToggleRight />, colour: 'var(--lg-gray)'}, {id: 'mac', title: 'Mac Desktop', icon: <F.Laptop />, colour: 'var(--lg-blue)'}, {id: 'control-center', title: 'Mac Control Center', icon: <F.Faders />, colour: 'var(--lg-gray)'}]},
+    {id: 'music', title: 'Music', icon: <F.MusicNotes />, colour: 'var(--lg-pink)'}, {id: 'podcasts', title: 'Podcasts', icon: <F.MusicNotes />, colour: 'var(--lg-purple)'}, {id: 'browser', title: 'Browser', icon: <F.AppWindow />, colour: 'var(--lg-blue)'}, {id: 'lock-screen', title: 'Lock Screen', icon: <F.LockKey />, colour: 'var(--lg-indigo)'}, {id: 'ios-controls', title: 'Control Center', icon: <F.ToggleRight />, colour: 'var(--lg-gray)'}, {id: 'mac', title: 'Mac Desktop', icon: <F.Laptop />, colour: 'var(--lg-blue)'}, {id: 'control-center', title: 'Mac Control Center', icon: <F.Faders />, colour: 'var(--lg-gray)'}]},
   {title: 'Glass', items: [
     {id: 'siri', title: 'Siri', icon: <F.Sparkle />, colour: 'var(--lg-purple)', wall: walls.trees},
     {id: 'glass', title: 'Glass', icon: <F.Drop />, colour: 'var(--lg-blue)', card: 'Glass', wall: walls.boat}, {id: 'merging', title: 'Glass Container', icon: <F.CirclesThree />, colour: 'var(--lg-blue)', card: 'GlassContainer', wall: walls.water}]},
@@ -310,6 +341,8 @@ function Page({entry, scheme, onBack, siri, setSiri}: {entry: Entry; scheme: Sch
       <header className="d-bar">{back}<h2>Siri</h2></header>
     </div>
   );
+  if (entry.id === 'podcasts') return <Full.Provider value><PodcastPhone scheme={scheme} />{back}</Full.Provider>;
+  if (entry.id === 'browser') return <Full.Provider value><BrowserPhone scheme={scheme} />{back}</Full.Provider>;
   if (entry.id === 'music') return <Full.Provider value><MusicPhone scheme={scheme} />{back}</Full.Provider>;
   if (entry.id === 'lock-screen' || entry.id === 'ios-controls') return <Full.Provider value><LockPhone key={entry.id} scheme="dark" controls={entry.id !== 'lock-screen'} />{back}</Full.Provider>;
   return (
