@@ -44,7 +44,7 @@ Things to know:
 
 The glass is fitted to native 3x screenshots of iOS 27: body colour in light and dark, how sharp and how scattered the backdrop is at the slider positions, rim light, hairline, and the selected tab. The bend at the edge was solved from mirrored text in two bars, 48 and 62pt high. `npm test` checks the pixel values.
 
-The lens that slides along a tab bar, its size, its flared sides and the band along its top and bottom come from a device photo taken mid-drag in dark mode, as does how dark bars lighten over black. The timing of its movement, the lens on switches and sliders, and merging are matched to the rendered output of [uikit.even.how](https://uikit.even.how), a UIKit recreation and not a device. None of that site's code is used.
+The lens that slides along a tab bar, its size, its flared sides and the band along its top and bottom come from a device photo taken mid-drag in dark mode. How dark glass looks over black and dark grey comes from native screenshots. The timing of its movement, the lens on switches and sliders, and merging are matched to the rendered output of [uikit.even.how](https://uikit.even.how), a UIKit recreation and not a device. None of that site's code is used.
 
 Siri follows published material on macOS 27 and iPadOS 27: Apple's own screenshots and press screenshots for Search or Ask and the conversation, and recordings of the orb on iPad and iPhone for its look and motion.
 

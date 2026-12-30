@@ -29,7 +29,7 @@
 .lg-menu kbd { font: inherit; color: var(--lg-label3); }
 .lg-menu-more { font-size: 14px; color: var(--lg-label2); display: grid; transition: transform .35s var(--lg-ease); } [aria-expanded='true'] > .lg-menu-more { transform: rotate(90deg); }
 .lg-menu-inline { padding-left: 18px; }
-.lg-menu-separator { height: 1px; margin: 9px 24px; background: var(--lg-separator); }
+.lg-menu-separator { height: 1px; margin: 9px 24px; background: var(--lg-separator); } [data-scheme='dark'] .lg-menu-separator { background: rgb(255 255 255 / .14); }
 .lg-menu-heading { padding: 6px 24px 2px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--lg-label2); }
 .lg-menu-section + .lg-menu-section, .lg-menu-group + .lg-menu-section { margin-top: 8px; }
 .lg-menu-row { display: flex; padding: 0 10px 6px; } .lg-menu-row button { flex: 1; display: grid; justify-items: center; gap: 3px; padding: 6px 2px; border-radius: 18px; font-size: 12px; line-height: 16px; letter-spacing: 0; } .lg-menu-row button:is(:focus, :active) { background: var(--lg-fill3); outline: none; } .lg-menu-row .lg-icon { font-size: 22px; }

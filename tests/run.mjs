@@ -20,7 +20,7 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
 let failed = 0;
-const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 29;
+const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 32;
 let nth = 0;
 const test = async (name, fn) => {
   const at = nth++;
@@ -47,8 +47,8 @@ await test('continuous corner stays within 0.35px of the iOS curve at radius 34'
 });
 
 const REFERENCE = [
-  ['Toggle', '.lg-toggle', [64, 28]], ['Toggle', '.lg-knob', [38, 24]], ['Toggle', '.lg-knob-lens', [57, 37]],
-  ['Slider', '.lg-knob', [38, 24]], ['Stepper, Checkbox, RadioGroup', '.lg-stepper', [92, 32]],
+  ['Toggle', '.lg-toggle', [63, 28]], ['Toggle', '.lg-knob', [37, 24]], ['Toggle', '.lg-knob-lens', [57, 37]],
+  ['Slider', '.lg-knob', [37, 24]], ['Stepper, Checkbox, RadioGroup', '.lg-stepper', [94, 32]],
   ['TabBar', '.lg-tabs', [, 62]], ['TabBar', '[role=tab]', [77, 54]],
   ['Button', '[data-size=small]', [, 28]], ['Button', '[data-size=medium]', [, 34]], ['Button', '[data-size=large]', [, 50]],
   ['SegmentedControl', '[data-size=small]', [, 32]], ['SegmentedControl', '[data-size=large]', [, 50]],
@@ -69,13 +69,13 @@ await test('phone chrome: 402 x 874 screen, 201 x 37 compact island', async () =
 const glass = await context({viewport: {width: 402, height: 140}, deviceScaleFactor: 3});
 await glass.goto(`${url}tests/blank.html`);
 /** Puts a 360 wide capsule at 21, 40 over `html` and returns a reader for device pixels. */
-const scene = async ({background, dark = 0, level = 0, html = '', height = 48}) => {
+const scene = async ({background, dark = 0, level = 0, html = '', height = 48, lens = false}) => {
   await glass.evaluate(async (o) => {
-    const {attachGlass, opticsAt} = await import('/src/core/index.ts');
+    const {attachGlass, opticsAt} = await import('/src/core/index.ts'), {LENS_OPTICS} = await import('/src/core/optics.ts');
     document.body.style.background = o.background;
-    document.body.innerHTML = `${o.html}<div style="position:absolute;left:21px;top:40px;width:360px;height:${o.height}px;isolation:isolate;--lg-dark:${o.dark}"><span class="lg-material" style="position:absolute;inset:0;z-index:-1"></span></div>`;
-    attachGlass(document.querySelector('body .lg-material'), {optics: opticsAt(o.level)});
-  }, {background, dark, level, html, height});
+    document.body.innerHTML = `${o.html}<div style="position:absolute;left:${o.lens ? 170 : 21}px;top:40px;width:${o.lens ? 57 : 360}px;height:${o.height}px;isolation:isolate;--lg-dark:${o.dark}"><span class="lg-material" style="position:absolute;inset:0;z-index:-1"></span></div>`;
+    attachGlass(document.querySelector('body .lg-material'), {optics: o.lens ? LENS_OPTICS : opticsAt(o.level)});
+  }, {background, dark, level, html, height, lens});
   await glass.waitForTimeout(500);
   const shot = (await glass.screenshot()).toString('base64');
   await glass.evaluate(async (d) => {
@@ -99,6 +99,25 @@ await test('dark clear glass: body and rim match iOS 27 on purple, with no hairl
   near(await at([[705, 192]]), [[83, 54, 137]], 3, 'body');
   near(await at(column(119, 1)), [[107, 55, 196]], 3, 'outside');
   near(await at(column(260, 4)), [[101, 65, 153], [117, 80, 185], [141, 100, 202], [159, 109, 245]], 26, 'rim');
+});
+await test('a button on a light page: one faint hairline, two pixels wide and darker at the sides', async () => {
+  const at = await scene({background: '#f2f2f7', height: 44}), green = (v) => v.map((g) => [g, g]), take = async (points) => (await at(points)).map((c) => [c[1], c[1]]);
+  near(await take(column(117, 3)), green([242, 229, 221]), 5, 'above');
+  near(await take([[59, 186], [60, 186], [61, 186], [62, 186], [66, 186]]), green([241, 241, 203, 159, 241]), 8, 'left');
+  near(await take([[705, 186]]), green([242]), 4, 'body');
+});
+await test('dark glass: 32 over black at every height, 58 over dark grey', async () => {
+  for (const height of [44, 48, 62]) near(await (await scene({background: '#000', dark: 1, height}))([[705, 120 + height * 1.5]]), [[32, 32, 32]], 3, `${height} high`);
+  near(await (await scene({background: '#1c1c1e', dark: 1}))([[705, 192]]), [[58, 58, 61]], 5, 'dark grey');
+});
+await test('held knob: dark ring, light along the top, shade under it, as in the slider reference', async () => {
+  const at = await scene({background: '#1c1c1e', dark: 1, height: 37, lens: true}), x = 595 + 35, take = async (ys) => (await at(ys.map((y) => [x, y]))).map((c) => [c[1]]);
+  const top = 121;
+  near(await take([top - 2]), [[18]], 10, 'ring');
+  near(await take([top + 1]), [[91]], 22, 'rim');
+  near(await take([top + 10, top + 30, top + 80]), [[50], [40], [50]], 6, 'inside');
+  // The sides are dark at the edge as well, without the light.
+  assert.ok((await at([[512, 176]]))[0][1] < 60);
 });
 await test('slider levels: grey backdrop gives the three iOS 27 tones', async () => {
   for (const [level, want] of [[0, [125, 121, 136]], [0.5, [151, 147, 159]], [1, [189, 187, 195]]]) near(await (await scene({background: '#22202d', level}))([[705, 192]]), [want], 4, `level ${level}`);

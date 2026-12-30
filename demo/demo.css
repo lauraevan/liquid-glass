@@ -48,7 +48,7 @@ html, body, #root { height: 100%; }
 .d-solo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 28px; } .d-solo > * { min-width: 0; }
 .d-bar { position: absolute; z-index: 5; inset: 0 0 auto; height: calc(76px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); display: grid; place-items: center; pointer-events: none; } .d-bar h2 { font-size: 17px; font-weight: 600; }
 .d-screen[data-wall] .d-bar h2 { color: #fff; text-shadow: 0 0 12px rgb(0 0 0 / .6); }
-.d-back { position: absolute !important; z-index: 6; left: 16px; top: calc(16px + env(safe-area-inset-top)); width: 44px; height: 44px !important; padding: 0 !important; pointer-events: auto; }
+.d-back { position: absolute !important; z-index: 6; left: 16px; top: calc(16px + env(safe-area-inset-top)); width: 44px; --lg-h: 44px !important; height: 44px !important; padding: 0 !important; pointer-events: auto; }
 .d-full .d-head { padding-top: calc(12px + env(safe-area-inset-top)); } .d-full .d-lockbar { bottom: calc(28px + env(safe-area-inset-bottom)); max-width: 360px; margin: 0 auto; } .d-full .d-stack .lg-live { width: min(386px, 100%); } .d-full .d-stack { padding-bottom: 110px; }
 .d-full .lg-tabbar { max-width: 402px; margin-inline: auto; }
 @media (min-width: 860px) { .d-full .d-albums { grid-template-columns: repeat(4, 1fr); } }
@@ -67,7 +67,7 @@ html, body, #root { height: 100%; }
 .lg-menubar-status .d-battery { width: 25px; height: 25px; }
 /* One component to a page: groups under headings, from the top like a settings screen. */
 .d-solo[data-only] { width: 100%; max-width: 560px; margin: 0 auto; } .d-solo:has(> .d-group) { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 24px; } .d-stage:has(.d-group) > .d-grid { margin: 0 auto auto; }
-.d-group { width: 100%; min-width: 0; } .d-group h3 { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--lg-label2); padding: 0 16px 8px; } .d-group > div { background: var(--lg-bg-raised); border-radius: 26px; padding: 18px 16px; display: grid; justify-items: center; }
+.d-group { width: 100%; min-width: 0; } .d-group h3 { font-size: 17px; line-height: 22px; font-weight: 600; color: var(--lg-label2); padding: 0 16px 8px; } .d-group > div { background: var(--lg-bg-raised); border-radius: 26px; padding: 18px 16px; display: grid; justify-items: center; }
 .d-group > div > :not(.lg-calendar, .lg-widget, .d-shape, .d-dot, .d-gap) { width: 100%; } .d-group > div:has(> .d-line) { padding: 0 16px; } .d-group > div > .d-line { min-height: 52px; margin: 0; } .d-group > div > .d-line + .d-line { border-top: .5px solid var(--lg-separator); }
 .d-group[data-bare] > div { background: none; padding: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; } .d-group[data-bare] > div > :not(.lg-widget, .d-shape, .d-dot, .d-gap, .lg-search-row, .lg-search-scoped) { width: auto; } .d-stage:has([data-only^='List']) > .d-grid { margin: 0 auto auto; } .d-group[data-bare] h3 { text-align: center; } .d-group[data-bare] .lg-search-scoped, .d-group[data-bare] .lg-search-row { width: 100%; }
 [data-wall] .d-group h3 { color: #fff; text-shadow: 0 1px 10px rgb(0 0 0 / .5); } [data-wall] .d-solo:has(> .d-group) { gap: 32px; padding-top: 24px; }
@@ -83,3 +83,4 @@ html, body, #root { height: 100%; }
 .d-cc-net { grid-column: 1 / -1; }
 
 .d-solo[data-only='Keyboard'] { padding: 0 6px; max-width: 460px; bottom: calc(6px + env(safe-area-inset-bottom)); } .d-solo[data-only='Glass'] .d-shape:not(.d-round) { width: 164px; height: 104px; }
+.d-screen:not([data-wall]) .d-group[data-bare] h3 { text-align: left; }

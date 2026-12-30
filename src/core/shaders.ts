@@ -180,6 +180,12 @@ void main() {
   if (cover < 1.) {
     // A dark hairline hugs the outside, strongest where the rim light is weakest.
     float beyond = max(d, 0.), line = min(1., mix(uEdge.z * exp(-beyond / .27), uEdge.y * exp(-beyond / .57), upright * upright));
+    if (uLens <= 0.) {
+      // Over something bright the hairline is fainter, and it is never more than two device pixels wide at 3x.
+      float bright = smoothstep(.35, .9, dot(behind(vPos), vec3(.2126, .7152, .0722)));
+      vec2 most = mix(vec2(uEdge.z, uEdge.y), vec2(uEdge.z * .485, uEdge.y * .54), bright), reach = mix(vec2(.27, .57), vec2(.47, .68), bright);
+      line = min(1., mix(most.x * exp(-beyond / reach.x), most.y * exp(-beyond / reach.y), upright * upright)) * (1. - smoothstep(.55, .85, beyond));
+    }
     if (knob) line = uEdge.z * (1. - smoothstep(.45, 1.15, beyond));
     // The shadow of a lens falls 8px lower and is lightest right where the two touch.
     float under = field(vPos - vec2(0., 8.)) + 2.5;
@@ -229,12 +235,8 @@ void main() {
   vec3 raw = col;
   float luma = dot(col, vec3(.2126, .7152, .0722));
   float gain = uTone.x, lift = uTone.y;
-  // Dark bars over something close to black turn lighter and more even, so they stay visible.
-  if (uDark > 0. && uDiffusion > 0. && uDepth.x > 0.) {
-    float around = dot(texture(uWide, clamp(vPos * uWideMap.xy + uWideMap.zw, uWideBounds.xy, uWideBounds.zw)).rgb, vec3(.2126, .7152, .0722));
-    float night = uDark * uDepth.x * (1. - smoothstep(.17, .29, around));
-    gain = mix(gain, .2, night); lift = mix(lift, .285, night);
-  }
+  // Dark glass over dark grey stands out more than over black or over a picture: 0 becomes 32, 28 becomes 58.
+  if (uDark > 0. && uLens <= 0.) lift += uDark * uDepth.x * .053 * smoothstep(.3, .42, gain) * smoothstep(0., .1, luma) * (1. - smoothstep(.12, .27, luma));
   float grey = gain * luma + lift;
   vec3 hue = gain * uTone.z * (col - luma);
   // Colours too strong to show give up some saturation, not only the channel that ran out.
@@ -260,7 +262,7 @@ void main() {
 
   // Light bars carry a faint shade under the top edge. Panels are lit there instead, and darker towards the bottom.
   float top = vPos.y - (uShape[0].y - uShape[0].w);
-  col -= uDepth.x * (1. - uDark) * .025 * smoothstep(2., 6., top) * (1. - smoothstep(13., 24., top));
+  col -= uDepth.x * (1. - uDark) * mix(.01, .025, smoothstep(22.5, 23.5, uShape[0].w)) * smoothstep(2., 6., top) * (1. - smoothstep(13., 24., top));
   col += uDepth.y * upright * (n.y < 0. ? .075 * exp(-inside / 4.5) : -.04 * exp(-inside / 7.));
 
   float lets = 1.;
@@ -271,7 +273,7 @@ void main() {
   }
 
   // Light falls straight down and is caught again on the way out, so top and bottom shine and the sides do not.
-  float lit = whole * uEdge.x * (knob ? pow(upright, 4.) : mix(pow(upright, 1.5), 1., uEdge.w * .5));
+  float lit = whole * uEdge.x * (knob ? pow(upright, 4.) : uLens <= 0. ? (.8 * pow(upright, 5.) + .2 * smoothstep(.2, .6, upright)) * mix(upright, 1., uDark) : mix(pow(upright, 1.5), 1., uEdge.w * .5));
   col += lets * lit * ((uRim.x + uRim.y * raw) * max(0., 1. - inside / 1.25) + (.035 + max(0., uRim.z - 1.) * (n.y < 0. ? .045 : .012)) * exp(-inside / (2.5 * max(1., uRim.z))));
   if (uGlow.z > 0.) col = mix(col, vec3(1.), uGlow.z * (.12 + .4 * exp(-dot(vPos - uGlow.xy, vPos - uGlow.xy) / 2600.)));
 

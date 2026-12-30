@@ -298,7 +298,7 @@ const GALLERY: {title: string; items: Entry[]}[] = [
 const ENTRIES = GALLERY.flatMap((g) => g.items);
 
 function Page({entry, scheme, onBack, siri, setSiri}: {entry: Entry; scheme: Scheme; onBack?: () => void; siri: Asking; setSiri: (s: Asking) => void}) {
-  const back = onBack && <Button size="large" className="d-back" aria-label="Back" icon={<L.ChevronLeft />} onClick={onBack} />;
+  const back = onBack && <Button size="large" className="d-back" aria-label="Back" icon={<Icons.chevronLeft size={21} strokeWidth={2.3} style={{marginLeft: -2}} />} onClick={onBack} />;
   const behind = entry.album && <><Album index={entry.album[0] % ALBUMS.length} colour={entry.album[1]} /><div className="d-fade" style={{background: `linear-gradient(${entry.album[1]} 45%, ${entry.album[1]}00)`}} /></>;
   if (entry.id === 'siri') return (
     <div className="d-screen" data-wall="" style={{background: entry.wall}}>

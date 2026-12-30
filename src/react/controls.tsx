@@ -101,7 +101,7 @@ export function Slider({value, defaultValue, onChange, onCommit, min = 0, max = 
   };
   const put = (n: number) => { const s = snap(n); if (s !== latest.current) { latest.current = s; set(s); } return s; };
   latest.current = v;
-  const span = () => { const r = rail.current!; return (r.getBoundingClientRect().width || 1) * (1 - (knob === 'auto' ? 0 : 38) / r.offsetWidth); };
+  const span = () => { const r = rail.current!; return (r.getBoundingClientRect().width || 1) * (1 - (knob === 'auto' ? 0 : 37) / r.offsetWidth); };
 
   // Where the knob is drawn. `at` is where it belongs, `lag` how far it still is from there, `over` how far it was pulled past an end, in px.
   const first = useRef(pos(v));
