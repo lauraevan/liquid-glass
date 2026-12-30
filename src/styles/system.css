@@ -12,7 +12,7 @@
 .lg-banner { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 8px; right: 8px; display: grid; justify-items: center; pointer-events: none !important; touch-action: none; transform: translateY(-180px); transition: transform .42s cubic-bezier(.5, 0, .8, .4); } .lg-banner > * { pointer-events: auto; } .lg-banner[data-state='open'] { transform: translateY(var(--lg-dy, 0)); transition: transform .6s var(--lg-ease); } .lg-phone .lg-banner { top: 58px; }
 .lg-live { width: 361px; max-width: 100%; padding: 14px 16px; }
 
-.lg-appicon { position: relative; display: inline-grid; justify-items: center; gap: 5px; width: var(--s); --tint: var(--lg-accent); }
+.lg-appicon { position: relative; display: inline-grid; vertical-align: top; justify-items: center; gap: 5px; width: var(--s); --tint: var(--lg-accent); }
 .lg-appicon-tile { position: relative; isolation: isolate; width: var(--s); height: var(--s); display: grid; place-items: center; color: #fff; font-size: calc(var(--s) * .56); border-radius: 22.5%; background: var(--bg); box-shadow: 0 2px 6px rgb(0 0 0 / .12); transition: filter .2s, transform .4s var(--lg-ease-bouncy); }
 .lg-appicon-tile::after { content: ''; position: absolute; inset: 0; border-radius: inherit; corner-shape: inherit; padding: max(1px, calc(var(--s) * .014)); background: linear-gradient(145deg, rgb(255 255 255 / .85), rgb(255 255 255 / .08) 35% 65%, rgb(255 255 255 / .6)); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 @supports (corner-shape: superellipse(1.163)) { .lg-appicon-tile { border-radius: 24.8%; corner-shape: superellipse(1.163); } }

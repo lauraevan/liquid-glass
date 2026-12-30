@@ -20,7 +20,7 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
 let failed = 0;
-const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 26;
+const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 27;
 let nth = 0;
 const test = async (name, fn) => {
   const at = nth++;
@@ -163,6 +163,13 @@ await test('tab bar: tap, drag, prominent tab and back', async () => {
   assert.equal(await sel(0), 'true');
   await t.locator('.lg-tab-prominent').click(); assert.equal(await sel(0), 'false');
   await tabs.nth(0).click(); assert.equal(await sel(0), 'true');
+});
+await test('window: buttons keep clear of the title when the sidebar closes', async () => {
+  const w = page.locator('body .d-mac .lg-window').last(); await w.scrollIntoViewIfNeeded();
+  const gap = () => w.evaluate((e) => e.querySelector('.lg-titlebar > *').getBoundingClientRect().left - e.querySelector('.lg-traffic').getBoundingClientRect().right);
+  await w.getByRole('button', {name: 'Sidebar'}).click(); await page.waitForTimeout(800); const shut = await gap();
+  await w.getByRole('button', {name: 'Sidebar'}).click(); await page.waitForTimeout(800);
+  assert.ok(shut > 4, `closed: ${shut}`); assert.ok(await gap() > 4);
 });
 await test('time wheel: runs on past 12 and stays in its middle copy', async () => {
   const w = card('DatePicker, TimePicker').getByRole('listbox', {name: 'Hour'}).first();
