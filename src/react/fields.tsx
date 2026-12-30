@@ -53,7 +53,7 @@ export interface SearchFieldProps extends InputBase {
 export function SearchField({value, defaultValue = '', onChange, onSearch, onDictate, onCancel, glass = true, scopes, scope, onScopeChange, placeholder = 'Search', className, ...rest}: SearchFieldProps) {
   const [v, set] = useControlled(value, defaultValue, onChange);
   const [focus, setFocus] = useState(false);
-  const busy = focus || !!v, cancel = usePresence(!!onCancel && busy, 320), scoped = usePresence(!!scopes && busy, 320);
+  const busy = focus || !!v, cancel = usePresence(!!onCancel && busy, 220), scoped = usePresence(!!scopes && busy, 220);
   const body = (
     <>
       <span className="lg-icon"><Icons.search /></span>
@@ -103,7 +103,7 @@ export function ComboBox({options, value, defaultValue = '', onChange, placehold
   const {platform} = useGlass(), mac = platform === 'macos', kept = useRef<Anchor | null>(null);
   if (anchor) kept.current = anchor;
   const shown = typed ? options.filter((o) => o.toLowerCase().includes(v.toLowerCase())) : options;
-  const {mounted, state} = usePresence(!!anchor && shown.length > 0, 220);
+  const {mounted, state} = usePresence(!!anchor && shown.length > 0, 160);
   const placed = usePlacement(list, mounted ? kept.current : null, 'bottom', 'start', mac ? 4 : 8);
   const open = () => { setTyped(false); setAt(options.indexOf(v)); setAnchor(rectOf(box.current!)); };
   const pick = (o: string) => { set(o); setAnchor(null); };

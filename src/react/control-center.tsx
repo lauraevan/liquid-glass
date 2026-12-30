@@ -197,7 +197,7 @@ function Gallery({controls, playing, values, placed, onAdd, onGrab, onPin, onDon
  * control-click to resize.
  */
 export function MacControlCenter({open, onOpenChange, controls = MAC_CONTROLS, layout, defaultLayout = MAC_CONTROL_LAYOUT, onLayoutChange, values, defaultValues = MAC_CONTROL_VALUES, onValuesChange, playing, privacy, onPin}: MacControlCenterProps) {
-  const {mounted, state} = usePresence(open, 360);
+  const {mounted, state} = usePresence(open, 280);
   const {overlay} = useGlass();
   const root = useRef<HTMLDivElement>(null), grid = useRef<HTMLDivElement>(null);
   const [tiles, setTiles] = useControlled(layout, defaultLayout, onLayoutChange);
@@ -218,7 +218,7 @@ export function MacControlCenter({open, onOpenChange, controls = MAC_CONTROLS, l
   useEffect(() => { if (open && mounted && !editing && !detail && !root.current?.contains(document.activeElement)) root.current?.focus({preventScroll: true}); }, [open, mounted, editing, detail]);
   const [shown, drop] = useLinger(detail);
   // Everything pours out of the button in the menu bar, and runs back into it.
-  const pour = usePour(root, '.lg-cc-grid > .lg-cc-tile, .lg-cc-privacy, .lg-cc-edit', open && mounted, (el) => [el.offsetWidth * 0.62, -26], {pull: 0.6, small: 0.34, step: 6});
+  const pour = usePour(root, '.lg-cc-grid > .lg-cc-tile, .lg-cc-privacy, .lg-cc-edit', open && mounted, (el) => [el.offsetWidth * 0.62, -26], {pull: 0.6, small: 0.34, step: 4});
 
   const tileEls = () => [...(grid.current?.querySelectorAll<HTMLElement>('.lg-cc-tile') ?? [])];
   // Tiles glide to where a change of order or size puts them.
@@ -234,8 +234,8 @@ export function MacControlCenter({open, onOpenChange, controls = MAC_CONTROLS, l
       }
       // A new size grows out of the old one, with the new content fading in.
       if (was && (was[2] !== now[2] || was[3] !== now[3]) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        el.animate([{width: `${was[2]}px`, height: `${was[3]}px`}, {width: `${now[2]}px`, height: `${now[3]}px`}], {duration: 460, easing: ease || 'ease-out'});
-        el.querySelector('.lg-cc-face')?.animate([{opacity: 0}, {opacity: 0, offset: 0.2}, {opacity: 1}], {duration: 300});
+        el.animate([{width: `${was[2]}px`, height: `${was[3]}px`}, {width: `${now[2]}px`, height: `${now[3]}px`}], {duration: 300, easing: ease || 'ease-out'});
+        el.querySelector('.lg-cc-face')?.animate([{opacity: 0}, {opacity: 0, offset: 0.2}, {opacity: 1}], {duration: 200});
       }
     }
     spots.current = next;

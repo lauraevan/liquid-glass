@@ -43,7 +43,7 @@ export function ControlSlider({icon, label, value, defaultValue = 0.5, onChange,
       const e = ref.current;
       if (!e) return;
       e.style.transformOrigin = o > 0 ? '50% 100%' : '50% 0'; e.style.transform = o ? `scale(${1 - Math.abs(o) / 700}, ${1 + Math.abs(o) / e.offsetHeight})` : '';
-    }, 0.4, 0.55);
+    }, 0.28, 0.62);
     return () => s.stop();
   }, []);
   const end = () => { if (drag.current) { drag.current = null; hold(false); pull.current?.to(0); } };
@@ -123,15 +123,15 @@ export function ControlCenter({open, ...p}: ControlCenterProps) {
 function Pulled({open, onOpenChange, onEdit, onPower, leading, trailing, pages, icon = <Icons.heart />, className, children, ...rest}: ControlCenterProps & {open: boolean}) {
   const [page, setPage] = useState(0);
   useEffect(() => { if (!open) return; setPage(0); }, [open]);
-  const {mounted} = usePresence(open, 380), [pulling, setPulling] = useState(false), on = mounted || pulling;
+  const {mounted} = usePresence(open, 280), [pulling, setPulling] = useState(false), on = mounted || pulling;
   const [root, setRoot] = useState<HTMLDivElement | null>(null), ref = useRef<HTMLDivElement | null>(null), grid = useRef<HTMLDivElement>(null), back = useRef<HTMLDivElement>(null);
   const haze = useRef<Spring | null>(null), drag = useRef<{y: number; at: number; v: number; last: number; t: number; moved: boolean} | null>(null);
   const [panel] = useState(() => ({grid: () => grid.current}));
-  const pour = usePour(ref, '.lg-control-center > *, .lg-cc-corners > *, .lg-cc-line, .lg-cc-rail', open, (el) => [el.offsetWidth - 40, 8], {pull: 0.34, small: 0.55, step: 6});
+  const pour = usePour(ref, '.lg-control-center > *, .lg-cc-corners > *, .lg-cc-line, .lg-cc-rail', open, (el) => [el.offsetWidth - 40, 8], {pull: 0.34, small: 0.55, step: 4});
   useModal(ref, open && mounted, () => onOpenChange?.(false));
   useEffect(() => {
     if (!on) return;
-    const s = haze.current = new Spring(0, (v) => { if (back.current) back.current.style.opacity = String(clamp(v)); }, 0.34, 1, 0.004);
+    const s = haze.current = new Spring(0, (v) => { if (back.current) back.current.style.opacity = String(clamp(v)); }, 0.23, 1, 0.004);
     s.jump(0); if (open) s.to(1);
     return () => { s.stop(); haze.current = null; };
   }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -152,7 +152,7 @@ function Pulled({open, onOpenChange, onEdit, onPower, leading, trailing, pages, 
     // A tap on nothing closes it, and one on the corner opens it.
     const to = d.moved ? (d.at ? d.v > 0.8 : d.v > 0.35) : !d.at;
     if (to !== open) onOpenChange?.(to); else { pour.settle(to ? 1 : 0); haze.current?.to(to ? 1 : 0); }
-    setTimeout(() => setPulling(false), to ? 0 : 380);
+    setTimeout(() => setPulling(false), to ? 0 : 280);
   };
   const value = root ? {root, ...panel} : null;
   return (

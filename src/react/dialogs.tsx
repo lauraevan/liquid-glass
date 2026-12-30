@@ -18,7 +18,7 @@ export interface AlertProps {
 export function Alert({open, onOpenChange, title, message, icon, actions = [{label: 'OK'}], children}: AlertProps) {
   const {platform} = useGlass();
   const ref = useRef<HTMLDivElement>(null), id = useId();
-  const {mounted, state} = usePresence(open, 240);
+  const {mounted, state} = usePresence(open, 200);
   const cancel = actions.find((a) => a.role === 'cancel');
   useModal(ref, open && mounted, () => { onOpenChange(false); cancel?.onSelect?.(); });
   if (!mounted) return null;
@@ -51,7 +51,7 @@ export interface ActionSheetProps {open: boolean; onOpenChange: (open: boolean) 
 export function ActionSheet({open, onOpenChange, title, message, actions, source}: ActionSheetProps) {
   const {platform, overlay} = useGlass();
   const ref = useRef<HTMLDivElement>(null);
-  const {mounted, state} = usePresence(open, 300);
+  const {mounted, state} = usePresence(open, 200);
   const el = source && 'current' in source ? source.current : source ?? null;
   const [kept, drop] = useLinger(open && platform !== 'macos' && el?.matches('.lg-glass') ? el : null);
   const cancel = actions.find((a) => a.role === 'cancel');
@@ -101,7 +101,7 @@ export interface SheetProps {
 /** Partial sheets float inset on glass; at full height they meet the edges and turn opaque. */
 export function Sheet({open, onOpenChange, detents = ['large'], detent, onDetentChange, title, leading, trailing, grabber = detents.length > 1, dismissible = true, children, className}: SheetProps) {
   const {overlay, platform} = useGlass();
-  const {mounted, state} = usePresence(open, 420);
+  const {mounted, state} = usePresence(open, 320);
   const ref = useRef<HTMLDivElement>(null), spring = useRef<Spring | null>(null);
   const drag = useRef<{y: number; h: number; t: number; last: number; v: number} | null>(null);
   const [inner, setInner] = useState<Detent>(detent ?? detents[0]);
@@ -128,7 +128,7 @@ export function Sheet({open, onOpenChange, detents = ['large'], detent, onDetent
       el.style.transform = gone > 0 ? `translateY(${gone * (tall + 40)}px)` : '';
       el.style.setProperty('--lg-dock', dock.toFixed(3));
       setFull(dock > 0.98);
-    }, 0.42, 0.86);
+    }, 0.28, 0.9);
     return () => spring.current?.stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mounted, mac]);

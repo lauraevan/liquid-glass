@@ -379,7 +379,7 @@ function App() {
   // The page being left slides a third of the way out underneath, and comes back the same way.
   const [leaving, setLeaving] = useState<Entry>();
   const [moving, setMoving] = useState(false);
-  useEffect(() => { if (!moving) return; const t = setTimeout(() => { setMoving(false); setLeaving(undefined); }, 520); return () => clearTimeout(t); }, [moving, entry]);
+  useEffect(() => { if (!moving) return; const t = setTimeout(() => { setMoving(false); setLeaving(undefined); }, 340); return () => clearTimeout(t); }, [moving, entry]);
   const go = (e?: Entry) => { if (!wide) { setLeaving(e ? undefined : entry); setMoving(true); } at.current = list.current?.scrollTop ?? at.current; setEntry(e); try { history.replaceState(null, '', e ? `#${e.id}` : '#'); } catch { /* the address is only a convenience */ } };
   const shown = entry ?? (wide ? ENTRIES[4] : undefined);
   useEffect(() => { if (list.current && !wide) list.current.scrollTop = at.current; }, [entry]);

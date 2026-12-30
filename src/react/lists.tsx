@@ -53,7 +53,7 @@ export function SwipeActions({actions, children}: {actions: SwipeAction[]; child
   const s = () => (spring.current ??= new Spring(0, (v) => {
     root.current?.style.setProperty('--lg-swipe', `${v}px`);
     root.current?.style.setProperty('--lg-reveal', String(Math.min(1, -v / width)));
-  }, 0.35, 0.82));
+  }, 0.24, 0.86));
   const end = (e: PointerEvent) => {
     const d = drag.current;
     drag.current = null;

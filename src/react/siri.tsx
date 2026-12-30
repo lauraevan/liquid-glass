@@ -17,12 +17,12 @@ const ORB = {width: 300, r: 52, y: 84};
  */
 export function Siri({open: given, defaultOpen = false, onOpenChange, level = 0}: SiriProps) {
   const [open, setOpen] = useControlled(given, defaultOpen, onOpenChange);
-  const {mounted} = usePresence(open, 380);
+  const {mounted} = usePresence(open, 280);
   const layer = useRef<HTMLSpanElement>(null), drop = useRef<Spring | null>(null), loud = useRef(level);
   loud.current = level;
   useIsoLayoutEffect(() => {
     if (!mounted || !layer.current) return;
-    const spring = drop.current = new Spring(0, () => {}, 0.4, 0.62, 0.001);
+    const spring = drop.current = new Spring(0, () => {}, 0.28, 0.68, 0.001);
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches, began = performance.now();
     let heard = 0, cancel = () => {}, last = began;
     const at = () => {
@@ -52,7 +52,7 @@ export function Siri({open: given, defaultOpen = false, onOpenChange, level = 0}
   useIsoLayoutEffect(() => {
     const s = drop.current;
     if (!s) return;
-    if (open) { s.response = 0.4; s.damping = 0.62; s.to(1); } else { s.response = 0.3; s.damping = 1; s.to(-0.1); }
+    if (open) { s.response = 0.28; s.damping = 0.68; s.to(1); } else { s.response = 0.2; s.damping = 1; s.to(-0.1); }
   }, [mounted, open]);
   useEffect(() => {
     if (!open) return;
@@ -124,7 +124,7 @@ export function AskText({area, value, onValue, placeholder, suffix, label = plac
 
 /** What the Mac opens with Command Space: one field to search or to ask Siri, which grows into a conversation. */
 export function SearchOrAsk({open, onOpenChange, onAsk, search, messages = [], busy, onDictate, onExpand, onAttach, modes = [], placeholder = 'Search or Ask'}: SearchOrAskProps) {
-  const {mounted, state} = usePresence(open, 260);
+  const {mounted, state} = usePresence(open, 190);
   const root = useRef<HTMLDivElement>(null), area = useRef<HTMLTextAreaElement>(null), log = useRef<HTMLDivElement>(null);
   const [text, setText] = useState(''), [at, setAt] = useState(0), [shown, setShown] = useState(false), [height, setHeight] = useState(27), [mode, setMode] = useState<SearchMode>(), [menu, setMenu] = useState(false), [over, setOver] = useState(-1);
   const id = useId(), chat = messages.length > 0 || !!busy;

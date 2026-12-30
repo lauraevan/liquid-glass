@@ -73,7 +73,7 @@ export function Notification({icon, title, body, time, thumbnail, stack = 1, cla
 export interface BannerProps extends NotificationProps {open: boolean; onOpenChange: (o: boolean) => void; duration?: number}
 /** A notification that drops in from the top. Flick it up to dismiss. */
 export function Banner({open, onOpenChange, duration = 5000, ...p}: BannerProps) {
-  const {mounted, state} = usePresence(open, 420);
+  const {mounted, state} = usePresence(open, 280);
   const from = useRef<number | null>(null), el = useRef<HTMLDivElement>(null);
   const close = useRef(onOpenChange);
   close.current = onOpenChange;
@@ -111,7 +111,7 @@ export function Widget({size = 'small', mode = 'full', background, className, st
 
 /** The volume and brightness read-out. */
 export function HUD({open, icon = <Icons.speaker />, value, label}: {open: boolean; icon?: ReactNode; value: number; label?: ReactNode}) {
-  const {mounted, state} = usePresence(open, 300);
+  const {mounted, state} = usePresence(open, 220);
   return mounted ? <Overlay><div className="lg-hud" role="status" data-state={state}><Material />{label && <b>{label}</b>}<span><span className="lg-icon">{icon}</span><i><i style={{width: `${value * 100}%`}} /></i></span></div></Overlay> : null;
 }
 export interface LockClockProps {/** Digits and a colon. */ time?: string; date?: ReactNode; /** Of the digits, in px. Only their straight parts stretch. */ height?: number}

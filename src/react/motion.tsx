@@ -14,7 +14,7 @@ interface Piece {spring: Spring; at: [number, number]; timer: number}
  * its own, so opening, closing and dragging can interrupt each other at any moment. It writes to
  * `translate`, `scale` and `opacity`, which leaves `transform` to whoever else moves the piece.
  */
-export function usePour(root: RefObject<HTMLElement | null>, selector: string, open: boolean, origin: (el: HTMLElement) => [number, number], {pull = 0.5, small = 0.35, step = 16}: {pull?: number; small?: number; step?: number} = {}) {
+export function usePour(root: RefObject<HTMLElement | null>, selector: string, open: boolean, origin: (el: HTMLElement) => [number, number], {pull = 0.5, small = 0.35, step = 9}: {pull?: number; small?: number; step?: number} = {}) {
   const pieces = useRef(new Map<HTMLElement, Piece>());
   const was = useRef(false);
   const at = useRef(origin); at.current = origin;
@@ -25,7 +25,7 @@ export function usePour(root: RefObject<HTMLElement | null>, selector: string, o
       s.scale = rest ? '' : String(Math.max(0.01, mix(small, 1, v)));
       // Not quite 0: glass that cannot be seen is not drawn, and would lag behind once it can.
       s.opacity = v >= 0.5 ? '' : String(clamp(v * 2, 0.012));
-    }, 0.42, 0.74, 0.002)};
+    }, 0.28, 0.8, 0.002)};
     return p;
   };
   const measure = () => {
@@ -45,7 +45,7 @@ export function usePour(root: RefObject<HTMLElement | null>, selector: string, o
     const list = [...pieces.current].filter(([el]) => !only || only.includes(el)).sort(([, a], [, b]) => Math.hypot(...a.at) - Math.hypot(...b.at));
     list.forEach(([, p], i) => {
       clearTimeout(p.timer);
-      p.spring.response = to ? 0.42 : 0.26; p.spring.damping = to ? 0.74 : 1;
+      p.spring.response = to ? 0.28 : 0.18; p.spring.damping = to ? 0.8 : 1;
       const wait = to && p.spring.value < 0.02 ? i * step : 0;
       if (wait) p.timer = window.setTimeout(() => p.spring.to(to), wait); else p.spring.to(to);
     });
@@ -65,7 +65,7 @@ export function usePour(root: RefObject<HTMLElement | null>, selector: string, o
     hold: useCallback((v: number) => { measure(); [...pieces.current.values()].sort((a, b) => Math.hypot(...a.at) - Math.hypot(...b.at)).forEach((p, i, l) => { clearTimeout(p.timer); p.spring.jump(clamp(v * 1.35 - (0.35 * i) / l.length)); }); }, []), // eslint-disable-line react-hooks/exhaustive-deps
     settle: (v: 0 | 1) => { was.current = v === 1; go(v); },
     /** Shrinks one piece away before it is taken out. */
-    leave: (el: HTMLElement | undefined, done: () => void) => { const p = el && pieces.current.get(el); if (!p) return done(); p.at = [0, 0]; p.spring.response = 0.2; p.spring.damping = 1; p.spring.to(0); setTimeout(done, 170); },
+    leave: (el: HTMLElement | undefined, done: () => void) => { const p = el && pieces.current.get(el); if (!p) return done(); p.at = [0, 0]; p.spring.response = 0.14; p.spring.damping = 1; p.spring.to(0); setTimeout(done, 120); },
   };
 }
 
@@ -76,7 +76,7 @@ export function useBounce<T extends HTMLElement>(value: unknown) {
     if (was.current === value) return;
     was.current = value;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    ref.current?.animate?.([{scale: 0.78}, {scale: 1.12, offset: 0.4}, {scale: 0.97, offset: 0.72}, {scale: 1}], {duration: 460, easing: 'ease-out'});
+    ref.current?.animate?.([{scale: 0.78}, {scale: 1.12, offset: 0.4}, {scale: 0.97, offset: 0.72}, {scale: 1}], {duration: 300, easing: 'ease-out'});
   }, [value]);
   return ref;
 }
@@ -112,10 +112,10 @@ export function Morph({open, from, face, to, width, optics, thick = true, swell,
     live.current.onProgress?.(p);
   };
   useLayoutEffect(() => {
-    const s = spring.current = new Spring(0, (v) => { draw(v); if (!v && !live.current.open) live.current.onClosed?.(); }, 0.44, 0.78, 0.002);
+    const s = spring.current = new Spring(0, (v) => { draw(v); if (!v && !live.current.open) live.current.onClosed?.(); }, 0.28, 0.84, 0.002);
     draw(0);
     // Content that changes height while open takes the glass along.
-    const grow = new Spring(body.current!.offsetHeight, (v) => { tall.current = v; if (s.value === 1) draw(1); }, 0.38, 0.85);
+    const grow = new Spring(body.current!.offsetHeight, (v) => { tall.current = v; if (s.value === 1) draw(1); }, 0.25, 0.88);
     const size = new ResizeObserver(() => { const h = body.current?.offsetHeight; if (!h) return; if (s.value === 1) grow.to(h); else grow.jump(h); });
     size.observe(body.current!);
     return () => { size.disconnect(); s.stop(); grow.stop(); };
@@ -133,9 +133,9 @@ export function Morph({open, from, face, to, width, optics, thick = true, swell,
   }, [open]);
   useEffect(() => {
     const s = spring.current!;
-    if (!open) { s.response = 0.34; s.damping = 0.92; if (s.value === 0) live.current.onClosed?.(); else s.to(0); return; }
+    if (!open) { s.response = 0.22; s.damping = 0.95; if (s.value === 0) live.current.onClosed?.(); else s.to(0); return; }
     // The glass has to be there before what it grows out of goes.
-    let b = 0; const a = requestAnimationFrame(() => { b = requestAnimationFrame(() => { s.response = 0.44; s.damping = 0.78; s.to(1); }); });
+    let b = 0; const a = requestAnimationFrame(() => { b = requestAnimationFrame(() => { s.response = 0.28; s.damping = 0.84; s.to(1); }); });
     return () => { cancelAnimationFrame(a); cancelAnimationFrame(b); };
   }, [open]);
   return (

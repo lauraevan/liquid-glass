@@ -9,19 +9,19 @@ liquid-glass.lg-glass { display: inline-block; }
 .lg-mirror * { animation: none !important; caret-color: transparent !important; }
 .lg-glass[data-tinted] { color: #fff; }
 
-.lg-interactive { transition: transform .95s var(--lg-ease-release); transform: translate(var(--lg-dx, 0), var(--lg-dy, 0)) scale(var(--lg-sx, 1), var(--lg-sy, 1)); touch-action: none; }
+.lg-interactive { transition: transform .7s var(--lg-ease-release); transform: translate(var(--lg-dx, 0), var(--lg-dy, 0)) scale(var(--lg-sx, 1), var(--lg-sy, 1)); touch-action: none; }
 .lg-interactive[data-pressed] { transform: translate(var(--lg-dx, 0), var(--lg-dy, 0)) scale(calc(var(--lg-sx, 1) * var(--lg-press, var(--lg-grow, 1.1))), calc(var(--lg-sy, 1) * var(--lg-press, var(--lg-grow, 1.1)))); transition: transform .42s var(--lg-ease-press); }
-.lg-interactive[data-dragged] { transition: transform .16s ease-out; }
+.lg-interactive[data-dragged] { transition: transform .10s ease-out; }
 
 .lg-container { position: relative; isolation: isolate; }
 
 /* Knob that turns from a white pill into a lens. Shared by toggles and sliders. */
 .lg-knob { position: absolute; width: 37px; height: 24px; isolation: isolate; }
 /* The white lies on top of the lens: it drains away to show the glass, and fills it again before the glass goes. */
-.lg-knob-face { position: absolute; z-index: 2; inset: 0; border-radius: 99px; background: #fff; box-shadow: 0 .5px 1px rgb(0 0 0 / .08), 0 3px 8px rgb(0 0 0 / .12); transition: transform .42s var(--lg-ease-bouncy), opacity .1s; }
-.lg-knob .lg-knob-lens { inset: -6.8px -11px; z-index: 1; opacity: 0; transform: scale(.655, .63); transition: transform .42s var(--lg-ease-bouncy), opacity .08s .12s; }
-[data-held] > .lg-knob > .lg-knob-face { opacity: 0; transform: scale(1.526, 1.583); transition: transform .42s var(--lg-ease-bouncy), opacity .2s ease-out; }
-[data-held] > .lg-knob > .lg-knob-lens { opacity: 1; transform: none; transition: transform .42s var(--lg-ease-bouncy), opacity .04s; }
+.lg-knob-face { position: absolute; z-index: 2; inset: 0; border-radius: 99px; background: #fff; box-shadow: 0 .5px 1px rgb(0 0 0 / .08), 0 3px 8px rgb(0 0 0 / .12); transition: transform .27s var(--lg-ease-bouncy), opacity .1s; }
+.lg-knob .lg-knob-lens { inset: -6.8px -11px; z-index: 1; opacity: 0; transform: scale(.655, .63); transition: transform .27s var(--lg-ease-bouncy), opacity .08s .08s; }
+[data-held] > .lg-knob > .lg-knob-face { opacity: 0; transform: scale(1.526, 1.583); transition: transform .27s var(--lg-ease-bouncy), opacity .13s ease-out; }
+[data-held] > .lg-knob > .lg-knob-lens { opacity: 1; transform: none; transition: transform .27s var(--lg-ease-bouncy), opacity .04s; }
 
 /* Selection that slides under labels, and the lens that replaces it while held. */
 .lg-pill, .lg-lens, .lg-tint { position: absolute; left: 0; top: 0; width: var(--lg-w, 0); height: var(--lg-h, 100%); pointer-events: none; transform: translate(var(--lg-x, 0), var(--lg-y, 0)); }

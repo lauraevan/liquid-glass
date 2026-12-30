@@ -24,7 +24,7 @@ export function Scrubber({label, value, onChange, onCommit, min, max, inline, va
   const [held, hold] = useState(false), rail = useRef<HTMLDivElement>(null), drag = useRef<{x: number; from: number; v: number} | null>(null);
   const pull = useRef<Spring | null>(null);
   useEffect(() => {
-    const s = pull.current = new Spring(0, (v) => { const e = rail.current; if (e) { e.style.scale = v ? `${1 + Math.abs(v) / 260} ${1 - Math.abs(v) / 60}` : ''; e.style.transformOrigin = v < 0 ? '100% 50%' : '0 50%'; } }, 0.35, 0.6);
+    const s = pull.current = new Spring(0, (v) => { const e = rail.current; if (e) { e.style.scale = v ? `${1 + Math.abs(v) / 260} ${1 - Math.abs(v) / 60}` : ''; e.style.transformOrigin = v < 0 ? '100% 50%' : '0 50%'; } }, 0.25, 0.65);
     return () => s.stop();
   }, []);
   const end = () => { if (!drag.current) return; onCommit?.(drag.current.v); drag.current = null; hold(false); pull.current?.to(0); };
@@ -102,7 +102,7 @@ export function Player({open, onOpenChange, from, actions, footer, color = '#3a3
   };
   useLayoutEffect(() => {
     if (!mounted) return;
-    const s = spring.current = new Spring(0, (v) => { draw(v); if (!v && !live.current.open) setMounted(false); }, 0.46, 0.84, 0.001);
+    const s = spring.current = new Spring(0, (v) => { draw(v); if (!v && !live.current.open) setMounted(false); }, 0.31, 0.88, 0.001);
     draw(0);
     const again = () => { if (s.value === 1) draw(1); };
     addEventListener('resize', again);
@@ -112,7 +112,7 @@ export function Player({open, onOpenChange, from, actions, footer, color = '#3a3
     const s = spring.current;
     if (!mounted || !s) return;
     if (!open && s.value === 0) { setMounted(false); return; }
-    s.damping = open ? 0.84 : 0.95; s.to(open ? 1 : 0);
+    s.damping = open ? 0.88 : 0.96; s.to(open ? 1 : 0);
   }, [open, mounted]);
   const move = (e: PointerEvent) => {
     const d = drag.current;

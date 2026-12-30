@@ -38,7 +38,7 @@ const byName = (a: LauncherApp, b: LauncherApp) => a.name.localeCompare(b.name);
 
 /** Every app on the Mac in one panel of glass: what the Apps icon in the Dock opens, and Command 1 in Search or Ask. */
 export function AppLauncher({open, onOpenChange, apps, recent = [], categories: order = [], defaultView = 'grid', onAsk, onBack, placeholder = 'Applications', siri = false}: AppLauncherProps) {
-  const {mounted, state} = usePresence(open, 240), {level} = useGlass();
+  const {mounted, state} = usePresence(open, 190), {level} = useGlass();
   const root = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement & HTMLTextAreaElement>(null), [pane, setPane] = useState<HTMLDivElement | null>(null);
   const [text, setText] = useState(''), [category, setCategory] = useState<string>(), [view, setView] = useState(defaultView), [phones, setPhones] = useState(true), [at, setAt] = useState(-1), [cols, setCols] = useState(7);
   const id = useId(), chosen = useRef(false);

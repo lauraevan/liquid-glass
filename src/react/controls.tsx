@@ -33,7 +33,7 @@ export function Toggle({checked, defaultChecked = false, onChange, disabled, nam
     spring.current = new Spring(on ? 1 : 0, (v) => {
       if (knob.current && root.current) { const x = v * travel(); knob.current.style.transform = `translateX(${x.toFixed(2)}px)`; stretch.at(x); }
       land();
-    }, 0.36, 0.86, 0.002);
+    }, 0.25, 0.88, 0.002);
     spring.current.jump(on ? 1 : 0);
     return () => { spring.current?.stop(); stretch.stop(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -59,7 +59,7 @@ export function Toggle({checked, defaultChecked = false, onChange, disabled, nam
         if (e.button) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         drag.current = {x: e.clientX, from: on ? 1 : 0, moved: false};
-        landAfter.current = performance.now() + 240;
+        landAfter.current = performance.now() + 160;
         setHeld(true);
       }}
       onPointerMove={(e) => {
@@ -126,7 +126,7 @@ export function Slider({value, defaultValue, onChange, onCommit, min = 0, max = 
     if (glide && Math.abs(was - to) > 1e-4) { m.lag.value = was - to; m.lag.to(0); } else draw();
   };
   useIsoLayoutEffect(() => {
-    const m = move.current = {at: first.current, lag: new Spring(0, draw, 0.34, 0.8, 0.0008), over: new Spring(0, draw, 0.36, 0.6), stretch: createStretch(() => knobEl.current), width: rail.current!.offsetWidth || 1};
+    const m = move.current = {at: first.current, lag: new Spring(0, draw, 0.24, 0.84, 0.0008), over: new Spring(0, draw, 0.26, 0.66), stretch: createStretch(() => knobEl.current), width: rail.current!.offsetWidth || 1};
     m.stretch.at(m.at * m.width, true);
     const size = new ResizeObserver(() => { m.width = rail.current?.offsetWidth || 1; m.stretch.at((m.at + m.lag.value) * m.width, true); });
     size.observe(rail.current!);
@@ -174,7 +174,7 @@ export function Slider({value, defaultValue, onChange, onCommit, min = 0, max = 
             const r = e.currentTarget.getBoundingClientRect();
             start = min + Math.max(0, Math.min(1, (e.clientX - r.left - (r.width - span()) / 2) / span())) * (max - min);
           }
-          drag.current = {x: e.clientX, from: start}; landAfter.current = performance.now() + 240; setHeld(true);
+          drag.current = {x: e.clientX, from: start}; landAfter.current = performance.now() + 160; setHeld(true);
           put(start); place(pos((step / (max - min || 1)) * span() > 10 ? snap(start) : start), true);
         }}
         onPointerMove={(e) => { if (drag.current && e.clientX !== drag.current.x) follow(drag.current.from + ((e.clientX - drag.current.x) / span()) * (max - min)); }}

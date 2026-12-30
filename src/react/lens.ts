@@ -44,13 +44,13 @@ export function useLensTrack(track: RefObject<HTMLElement | null>, index: number
     // Measured beforehand: reading layout here would force it again on every frame.
     items().forEach((el, i) => { const lit = Math.abs(size.current.centres[i] - x.value) < w / 2 - 26; if (lit !== el.hasAttribute('data-lit')) el.toggleAttribute('data-lit', lit); });
   };
-  const raise = () => { landAfter.current = performance.now() + 220; lift.current!.to(1); };
+  const raise = () => { landAfter.current = performance.now() + 140; lift.current!.to(1); };
   const centreOf = (i: number) => { const el = items()[i]; return el ? el.offsetLeft + el.offsetWidth / 2 : 0; };
 
   useIsoLayoutEffect(() => {
     const t = track.current!;
-    spring.current = new Spring(centreOf(index), draw, 0.4, 0.84);
-    lift.current = new Spring(0, draw, 0.3, 0.68, 0.003);
+    spring.current = new Spring(centreOf(index), draw, 0.27, 0.86);
+    lift.current = new Spring(0, draw, 0.21, 0.72, 0.003);
     const measure = () => {
       const el = items()[index] ?? items()[0];
       const css = getComputedStyle(t), px = (k: string) => parseFloat(css.getPropertyValue(k)) || 0;

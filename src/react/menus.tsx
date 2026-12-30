@@ -27,7 +27,7 @@ export function MenuPanel({items, anchor, side = 'bottom', align = 'start', gap 
   const {platform, overlay} = useGlass();
   const mac = platform === 'macos';
   const ref = useRef<HTMLDivElement>(null);
-  const seen = usePresence(open, before ? 460 : 260), [kept, drop] = useLinger(source && open ? source : null);
+  const seen = usePresence(open, before ? 340 : 210), [kept, drop] = useLinger(source && open ? source : null);
   const mounted = kept ? true : !source && seen.mounted, state = kept ? (open ? 'open' : 'closed') : seen.state;
   const placed = usePlacement(ref, mounted ? anchor : null, side, align, gap);
   const [sub, setSub] = useState<{key: string; items: MenuEntry[]; anchor: Anchor} | null>(null);
@@ -186,12 +186,12 @@ function ContextLift({open, anchor, onDown, children}: {open: boolean; anchor: A
   // One spring for the blur and the lift: the page goes out of focus as the preview comes up, and back.
   useLayoutEffect(() => {
     const draw = (v: number) => { (box.current?.firstElementChild as HTMLElement | undefined)?.style.setProperty('--lg-thick', String(Math.max(0, Math.min(1, v)))); box.current?.style.setProperty('--lg-up', String(v)); };
-    const s = spring.current = new Spring(0, (v) => { draw(v); if (!v && !live.current.open) live.current.onDown(); }, 0.4, 0.74, 0.002);
+    const s = spring.current = new Spring(0, (v) => { draw(v); if (!v && !live.current.open) live.current.onDown(); }, 0.26, 0.82, 0.002);
     draw(0);
     // What it stands for is hidden for as long as this is here.
     return () => { s.stop(); live.current.onDown(); };
   }, []);
-  useEffect(() => { const s = spring.current!; s.response = open ? 0.4 : 0.3; s.damping = open ? 0.74 : 1; s.to(open ? 1 : 0); }, [open]);
+  useEffect(() => { const s = spring.current!; s.response = open ? 0.26 : 0.2; s.damping = open ? 0.82 : 1; s.to(open ? 1 : 0); }, [open]);
   const o = overlay!.getBoundingClientRect();
   return (
     <div ref={box} className="lg-context-stage">
@@ -227,7 +227,7 @@ export function Popover({trigger, children, open, onOpenChange, side = 'bottom',
   const [isOpen, set] = useControlled(open, false, onOpenChange);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const ref = useRef<HTMLDivElement>(null), wrap = useRef<HTMLSpanElement>(null);
-  const {mounted, state} = usePresence(isOpen, 260);
+  const {mounted, state} = usePresence(isOpen, 210);
   // A glass button on iOS turns into the popover itself. Anything else gets one that grows next to it.
   const [source, setSource] = useState<HTMLElement | null>(null), [kept, drop] = useLinger(isOpen ? source : null);
   // Placed before the first paint, so that it has somewhere to grow from.

@@ -77,7 +77,7 @@ export function Dock({items, size = 52, magnify = 84, className}: DockProps) {
 export interface SpotlightResult {id: string; title: string; subtitle?: string; icon?: ReactNode; onSelect?: () => void}
 export interface SpotlightProps {open: boolean; onOpenChange: (o: boolean) => void; search: (query: string) => SpotlightResult[]; placeholder?: string}
 export function Spotlight({open, onOpenChange, search, placeholder = 'Spotlight Search'}: SpotlightProps) {
-  const {mounted, state} = usePresence(open, 240);
+  const {mounted, state} = usePresence(open, 190);
   const ref = useRef<HTMLDivElement>(null);
   const [q, setQ] = useState(''), [at, setAt] = useState(0);
   useModal(ref, open && mounted, () => onOpenChange(false));
