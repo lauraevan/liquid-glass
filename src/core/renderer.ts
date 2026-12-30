@@ -541,7 +541,7 @@ class Renderer {
     gl.uniform4f(u('uColour'), ...(f.colour ?? ([0, 0, 0] as RGB)), f.colour ? 0.92 : 0);
     if (flat) gl.uniform4f(u('uEdge'), 0, 0, 0, 0);
     else gl.uniform4f(u('uEdge'), lens ? 0.12 : f.colour ? 0.6 : 1, lens ? 0.24 : mix(0.21, 0), lens ? 0.6 : mix(0.95, 1.3), lens ? 1 : 0);
-    gl.uniform2f(u('uRim'), mix(0.11, 0.235) * o.rim, mix(0.4, 0.16) * o.rim);
+    gl.uniform3f(u('uRim'), mix(0.11, 0.235) * o.rim, mix(0.4, 0.16) * o.rim, o.rim);
     gl.uniform1f(u('uLens'), o.lens);
     gl.uniform1f(u('uShadow'), flat ? 0 : lens ? mix(0.075, 0.2) : 0.006 + depth * mix(0.044, 0.114));
     gl.uniform2f(u('uDepth'), flat || lens || f.colour ? 0 : 1 - depth, flat || lens ? 0 : depth);

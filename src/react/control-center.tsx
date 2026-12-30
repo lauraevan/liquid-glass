@@ -67,9 +67,9 @@ export const MAC_CONTROL_LAYOUT: MacControlPlacement[] = [
 ];
 export const MAC_CONTROL_VALUES: MacControlValues = {wifi: true, bluetooth: true, airdrop: true, display: 0.48, sound: 0.55, keys: 0.3, truetone: true, 'wifi.choice': 'Home', 'airdrop.choice': 'Everyone', 'sound.choice': 'Mac Speakers', 'focus.choice': 'Do Not Disturb'};
 
-/* Fitted to Apple's picture of the macOS 27 panel: darker than what is behind it in light and dark mode alike, and only slightly soft. */
-const TONE = {gain: 0.6, lift: 38, saturation: 1.15};
-const TILE: Partial<GlassOptics> = {frost: 3.5, diffusion: 0.06, light: TONE, dark: TONE};
+/* Fitted to Apple's picture of the macOS 27 panel: darker than what is behind it in light and dark mode alike, barely soft, bent harder and lit brighter at the edge than a bar in iOS. */
+const TONE = {gain: 0.68, lift: 34, saturation: 1.85};
+const TILE: Partial<GlassOptics> = {refraction: 1.7, falloff: 18, frost: 3, diffusion: 0, rim: 2.1, light: TONE, dark: TONE};
 const ON: Partial<GlassOptics> = {frost: 3.5, light: {...NEUTRAL, gain: 0.06, lift: 240}, dark: {...NEUTRAL, gain: 0.06, lift: 240}};
 
 export const sizesOf = (c: MacControl): MacControlSize[] => c.sizes ?? (c.kind === 'slider' || c.kind === 'playing' ? ['medium', 'large'] : ['small', 'medium', 'large']);

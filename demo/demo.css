@@ -65,3 +65,4 @@ html, body, #root { height: 100%; }
 .d-bars { display: grid; gap: 22px; width: min(402px, 100%); } .d-bar-row { display: grid; gap: 7px; min-width: 0; } .d-bar-row > span { font-size: 13px; line-height: 16px; padding-left: 12px; color: #fff; text-shadow: 0 0 8px rgb(0 0 0 / .5); } .d-bar-row .lg-tabbar { padding: 0; }
 .d-ipadside { padding: 12px; display: grid; width: 230px; justify-self: start; } .d-ipadside > button { height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 14px; font-size: 16px; } .d-ipadside > button[data-on] { background: var(--lg-fill); } .d-ipadside svg { width: 20px; height: 20px; } .d-ipadside > .d-ipadtoggle { justify-self: end; padding: 0 8px; }
 .d-ccbutton { height: 24px; padding: 0 14px; margin: 0 -14px; display: grid; place-items: center; }
+.lg-menubar-status .d-battery { width: 25px; height: 25px; }

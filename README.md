@@ -86,7 +86,7 @@ Not exact, or not verified:
 <MacControlCenter open={open} onOpenChange={setOpen} values={values} onValuesChange={setValues} playing={{title, artist, artwork}} />
 ```
 
-Works without any setup, or with your own `controls`, `layout` and `values`. Positions, sizes and the tone of the glass were measured in the picture of the macOS 27 panel in Apple's user guide. Edit Controls follows screenshots of macOS 26. What the detail views look like, how the slider knob appears under the pointer, and the motion are assumptions, as no picture of them on macOS 27 was available.
+Works without any setup, or with your own `controls`, `layout` and `values`. Positions, sizes, glyphs, the tone of the glass, its bend and its edge light were fitted to the picture of the macOS 27 panel in Apple's user guide. Edit Controls follows screenshots of macOS 26. What the detail views look like, how the slider knob appears under the pointer, and the motion are assumptions, as no picture of them on macOS 27 was available.
 
 ## Development
 

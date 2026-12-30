@@ -53,7 +53,7 @@ uniform vec3 uTone;         // gain, lift, saturation
 uniform vec4 uTint;         // surface colour, coverage in a
 uniform vec4 uColour;       // prominent colour, coverage in a
 uniform vec4 uEdge;         // rim light, hairline on top and bottom, hairline on the sides, lens
-uniform vec2 uRim;          // rim light of its own, and share taken from the backdrop
+uniform vec3 uRim;          // rim light of its own, share taken from the backdrop, and its strength
 uniform float uShadow, uDark, uLens;
 uniform vec2 uDepth;        // how much this is a bar, how much a panel
 uniform vec3 uGlow;         // position xy, strength
@@ -241,7 +241,7 @@ void main() {
 
   // Light falls straight down and is caught again on the way out, so top and bottom shine and the sides do not.
   float lit = whole * uEdge.x * mix(pow(upright, 1.5), 1., uEdge.w * .5);
-  col += lets * lit * ((uRim.x + uRim.y * raw) * max(0., 1. - inside / 1.25) + .035 * exp(-inside / 2.5));
+  col += lets * lit * ((uRim.x + uRim.y * raw) * max(0., 1. - inside / 1.25) + (.035 + max(0., uRim.z - 1.) * (n.y < 0. ? .045 : .012)) * exp(-inside / (2.5 * max(1., uRim.z))));
   if (uGlow.z > 0.) col = mix(col, vec3(1.), uGlow.z * (.12 + .4 * exp(-dot(vPos - uGlow.xy, vPos - uGlow.xy) / 2600.)));
 
   float a = cover * uAlpha;

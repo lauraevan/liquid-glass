@@ -31,16 +31,16 @@ export function Window({title, subtitle, toolbar, leading, sidebar, inspector, a
   );
 }
 
-export interface MenuBarProps {menus: {label: ReactNode; bold?: boolean; items: MenuEntry[]}[]; status?: ReactNode; className?: string}
+export interface MenuBarProps {menus: {label: ReactNode; bold?: boolean; items: MenuEntry[]}[]; status?: ReactNode; /** Colour of the text, to suit the wallpaper. Follows light and dark mode by default. */ tone?: 'light' | 'dark'; className?: string}
 /** Transparent menu bar. Once one menu is open, moving across the bar opens the others. */
-export function MenuBar({menus, status, className}: MenuBarProps) {
+export function MenuBar({menus, status, tone, className}: MenuBarProps) {
   const [open, setOpen] = useState(-1);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const bar = useRef<HTMLDivElement>(null);
   const show = (i: number, el: Element) => { setAnchor(rectOf(el)); setOpen(i); };
   const near = (d: number) => { const i = (open + d + menus.length) % menus.length; show(i, bar.current!.querySelectorAll('[role=menuitem]')[i]); };
   return (
-    <div className={cx('lg-menubar', className)} data-open={open >= 0 || undefined} onKeyDown={(e) => { if (open < 0) return; if (e.key === 'ArrowRight') near(1); if (e.key === 'ArrowLeft') near(-1); }}>
+    <div className={cx('lg-menubar', className)} data-tone={tone} data-open={open >= 0 || undefined} onKeyDown={(e) => { if (open < 0) return; if (e.key === 'ArrowRight') near(1); if (e.key === 'ArrowLeft') near(-1); }}>
       <div ref={bar} role="menubar">
         {menus.map((m, i) => <button key={i} type="button" role="menuitem" aria-haspopup="menu" aria-expanded={open === i} data-bold={m.bold || undefined}
           onClick={(e) => (open === i ? setOpen(-1) : show(i, e.currentTarget))} onPointerEnter={(e) => { if (open >= 0 && open !== i) show(i, e.currentTarget); }}>{m.label}</button>)}

@@ -5,7 +5,7 @@ export interface GlassOptics {
   refraction: number;
   /** Width of that bevel in px. For a lens, the px over which its displacement falls to 1/e. */
   falloff: number;
-  /** Strength of the light caught by the rim, 0 to 1. */
+  /** Strength of the light caught by the rim. 1 is what iOS does. */
   rim: number;
   /** Chromatic separation, 0 to 1. */
   dispersion: number;
