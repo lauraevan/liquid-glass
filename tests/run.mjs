@@ -20,7 +20,7 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
 let failed = 0;
-const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 35;
+const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 38;
 let nth = 0;
 const test = async (name, fn) => {
   const at = nth++;
@@ -47,7 +47,7 @@ await test('continuous corner stays within 0.35px of the iOS curve at radius 34'
 });
 
 const REFERENCE = [
-  ['Toggle', '.lg-toggle', [63, 28]], ['Toggle', '.lg-knob', [37, 24]], ['Toggle', '.lg-knob-lens', [57, 37]],
+  ['Toggle', '.lg-toggle', [63, 28]], ['Toggle', '.lg-knob', [37, 24]], ['Toggle', '.lg-knob-lens', [59, 38]],
   ['Slider', '.lg-knob', [37, 24]], ['Stepper, Checkbox, RadioGroup', '.lg-stepper', [94, 32]],
   ['TabBar', '.lg-tabs', [, 62]], ['TabBar', '[role=tab]', [77, 54]],
   ['Button', '[data-size=small]', [, 28]], ['Button', '[data-size=medium]', [, 34]], ['Button', '[data-size=large]', [, 50]],
@@ -104,11 +104,15 @@ await test('a button on a light page: one faint hairline, two pixels wide and da
   const at = await scene({background: '#f2f2f7', height: 44}), green = (v) => v.map((g) => [g, g]), take = async (points) => (await at(points)).map((c) => [c[1], c[1]]);
   near(await take(column(117, 3)), green([242, 229, 221]), 5, 'above');
   near(await take([[59, 186], [60, 186], [61, 186], [62, 186], [66, 186]]), green([241, 241, 203, 159, 241]), 8, 'left');
-  near(await take([[705, 186]]), green([242]), 4, 'body');
+  near(await take([[705, 186]]), green([245]), 3, 'body');
 });
 await test('dark glass: 32 over black at every height, 58 over dark grey', async () => {
   for (const height of [44, 48, 62]) near(await (await scene({background: '#000', dark: 1, height}))([[705, 120 + height * 1.5]]), [[32, 32, 32]], 3, `${height} high`);
   near(await (await scene({background: '#1c1c1e', dark: 1}))([[705, 192]]), [[58, 58, 61]], 5, 'dark grey');
+});
+await test('dark glass over strong colours: as bright and as colourful as native Music in red and yellow', async () => {
+  for (const [page, want] of [['rgb(181 50 22)', [223, 68, 34]], ['rgb(196 24 0)', [251, 42, 12]], ['rgb(229 163 24)', [215, 150, 18]]])
+    near(await (await scene({background: page, dark: 1, level: 0.5, height: 62}))([[705, 213]]), [want], 9, page);
 });
 await test('held knob: dark ring, light along the top, shade under it, as in the slider reference', async () => {
   const at = await scene({background: '#1c1c1e', dark: 1, height: 37, lens: true}), x = 595 + 35, take = async (ys) => (await at(ys.map((y) => [x, y]))).map((c) => [c[1]]);
@@ -177,6 +181,42 @@ await test('browser bar and mini player: places and light glass match native scr
     [164, 129, 135], [134, 130, 146], [140, 135, 152], [126, 123, 139], [183, 153, 157], [160, 155, 168], [164, 161, 174], [155, 151, 162],
     [208, 190, 192], [194, 193, 200], [198, 196, 204], [192, 191, 197], [252, 252, 253], [247, 247, 247]], 14, 'glass');
   await p.close();
+});
+const pixels = async (p, points) => {
+  const shot = (await p.screenshot()).toString('base64');
+  return p.evaluate(async ([d, ps]) => {
+    const i = new Image(); i.src = `data:image/png;base64,${d}`; await i.decode();
+    const c = document.createElement('canvas'); c.width = i.width; c.height = i.height;
+    const x = c.getContext('2d'); x.drawImage(i, 0, 0); return ps.map((q) => [...x.getImageData(...q.map(Math.round), 1, 1).data.slice(0, 3)]);
+  }, [shot, points]);
+};
+await test('clear glass over words: faint, without colour fringes, and bent only near the rim, as in Settings', async () => {
+  const p = await context({viewport: {width: 402, height: 233}, deviceScaleFactor: 3});
+  await p.goto(`${url}tests/search.html`); await p.waitForTimeout(1500);
+  near(await pixels(p, [[900, 300], [1000, 240], [1000, 355], [190, 350]]), [[242, 238, 231], [242, 238, 231], [242, 239, 232], [242, 238, 231]], 6, 'body');
+  const band = await pixels(p, Array.from({length: 60}, (_, i) => [460 + i * 5, 290]));
+  const darkest = Math.min(...band.map((c) => c[1])); assert.ok(darkest < 215, `words ${darkest}`);
+  const faint = await pixels(p, Array.from({length: 60}, (_, i) => [640 + i * 2, 290])), least = Math.min(...faint.map((c) => c[1]));
+  assert.ok(least > 185 && least < 215, `words behind are ${least}, iOS has about 203`);
+  for (const c of await pixels(p, Array.from({length: 40}, (_, i) => [340 + i * 2, 250]))) assert.ok(Math.abs((c[0] - c[2]) - 11) < 9, `fringe ${c}`);
+  await p.close();
+});
+await test('held switch: ring, shade and colours match the reference, light and dark', async () => {
+  for (const [scheme, want] of [['light', {ring: 178, side: 232, top: 239, track: 203, low: 255}], ['dark', {ring: 7, side: 41, top: 47, track: 106, low: 52}]]) {
+    const p = await context({viewport: {width: 402, height: 874}, deviceScaleFactor: 3});
+    await p.goto(`${url}#switch`); await p.waitForTimeout(900);
+    if (scheme === 'dark') { await p.evaluate(() => { location.hash = ''; }); await p.waitForTimeout(500); await p.getByText('Dark', {exact: true}).filter({visible: true}).first().click(); await p.evaluate(() => { location.hash = 'switch'; }); await p.waitForTimeout(900); }
+    const b = await p.locator('.lg-toggle').filter({visible: true}).first().boundingBox(), y = b.y + 14;
+    await p.mouse.move(b.x + 19, y); await p.mouse.down(); await p.waitForTimeout(1100);
+    const lens = await p.locator('.lg-toggle .lg-knob-lens').filter({visible: true}).first().boundingBox();
+    assert.ok(Math.abs(lens.width - 59) < 0.6 && Math.abs(lens.height - 37.6) < 0.6, `lens ${lens.width} x ${lens.height}`);
+    const x = lens.x * 3, cx = x + 88, top = lens.y * 3, m = y * 3;
+    const strip = (await pixels(p, Array.from({length: 7}, (_, i) => [x - 3 + i, m]))).map((c) => c[1]);
+    assert.ok(Math.abs(Math.min(...strip) - want.ring) < 20, `ring ${strip}`);
+    const [side, high, track, low] = (await pixels(p, [[x + 12, m], [cx, top + 16], [cx, m + 6], [cx, top + 100]])).map((c) => c[1]);
+    for (const [got, to, what] of [[side, want.side, 'side'], [high, want.top, 'top'], [track, want.track, 'track'], [low, want.low, 'bottom']]) assert.ok(Math.abs(got - to) <= 8, `${scheme} ${what} is ${got}, should be ${to}`);
+    await p.mouse.up(); await p.close();
+  }
 });
 await test('slider levels: grey backdrop gives the three iOS 27 tones', async () => {
   for (const [level, want] of [[0, [125, 121, 136]], [0.5, [151, 147, 159]], [1, [189, 187, 195]]]) near(await (await scene({background: '#22202d', level}))([[705, 192]]), [want], 4, `level ${level}`);

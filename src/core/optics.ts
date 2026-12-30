@@ -32,10 +32,10 @@ export interface GlassOptics {
  * menus, and glass the size of a panel that is not a menu.
  */
 export const NEUTRAL: GlassTone = {gain: 1, lift: 0, saturation: 1};
-const BASE = {refraction: 1, falloff: 14, rim: 1, dispersion: 0.04, vivid: 0, magnify: 1, lens: 0, wash: 0};
+const BASE = {refraction: 1, falloff: 14, rim: 1, dispersion: 0, vivid: 0, magnify: 1, lens: 0, wash: 0};
 export const GLASS_STOPS: readonly GlassOptics[] = [
-  {...BASE, frost: 0.3, diffusion: 0, light: {gain: 0.567, lift: 104, saturation: 2.06}, dark: {gain: 0.446, lift: 32, saturation: 1.3}},
-  {...BASE, frost: 0.4, diffusion: 0.33, vivid: 1, light: {gain: 0.465, lift: 133.5, saturation: 2.06}, dark: {gain: 0.446, lift: 32, saturation: 1.3}},
+  {...BASE, frost: 0.3, diffusion: 0.4, light: {gain: 0.599, lift: 102, saturation: 2.06}, dark: {gain: 0.446, lift: 32, saturation: 1.3}},
+  {...BASE, frost: 0.4, diffusion: 0.5, vivid: 1, light: {gain: 0.465, lift: 133.5, saturation: 2.06}, dark: {gain: 0.446, lift: 32, saturation: 1.3}},
   {...BASE, frost: 12, diffusion: 0.35, light: {gain: 0.284, lift: 179, saturation: 2.06}, dark: {gain: 0.25, lift: 32, saturation: 1.3}},
 ];
 /** What that glass becomes at the size of a panel: the same colour, softer. */
@@ -56,7 +56,7 @@ export const CLEAR_OPTICS: GlassOptics = {...BASE, frost: 0.3, diffusion: 0, lig
 /** The same at the size of a panel, from Apple's own illustration. */
 export const CLEAR_PANEL: GlassOptics = {...CLEAR_OPTICS, frost: 4};
 /** The lens that the knob of a toggle or slider turns into while pressed. */
-export const LENS_OPTICS: GlassOptics = {...BASE, refraction: 11, falloff: 2.1, dispersion: 0, frost: 0, diffusion: 0, lens: 1, light: NEUTRAL, dark: NEUTRAL};
+export const LENS_OPTICS: GlassOptics = {...BASE, refraction: 11, falloff: 0.75, dispersion: 0, frost: 0, diffusion: 0, lens: 1, light: NEUTRAL, dark: NEUTRAL};
 /** The larger one that slides over segments and tabs, which also enlarges and splits colours. */
 export const TRACK_LENS_OPTICS: GlassOptics = {...LENS_OPTICS, refraction: 16, falloff: 0.6, dispersion: 0.34, magnify: 1.02};
 /** The mark behind the selected tab: darker than its bar, and more colourful. */

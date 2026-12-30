@@ -11,7 +11,7 @@ const Safari = ({level}: {level: number}) => (
       {at(-45, -46, 91, 88, 'radial-gradient(circle at 45% 60%, rgb(255 178 150), rgb(238 128 108))', {borderRadius: '50%'})}
       {at(152, 7, 34, 34, 'rgb(196 184 200)', {borderRadius: 6, rotate: '-12deg'})}{at(161, 10, 20, 24, 'rgb(28 98 190)', {rotate: '-12deg'})}
       {at(204, -8, 146, 22, 'rgb(168 164 194)', {rotate: '-9deg'})}
-      {at(198, 24, 46, 36, 'rgb(206 128 112)', {borderRadius: 18})}{at(186, 20, 40, 9, 'rgb(206 128 112)', {borderRadius: 5, rotate: '14deg'})}{at(224, 60, 60, 44, 'rgb(132 112 102)', {rotate: '40deg'})}
+      {at(198, 24, 46, 36, 'rgb(134 100 100)', {borderRadius: 18})}{at(186, 20, 40, 9, 'rgb(134 100 100)', {borderRadius: 5, rotate: '14deg'})}{at(224, 60, 60, 44, 'rgb(132 112 102)', {rotate: '40deg'})}
       <AddressBar style={{position: 'absolute', left: 0, right: 0, top: 7}} address="macstories.net" onBack={none} onPageMenu={none} onAddress={none} onReload={none} onTabs={none} />
     </div>
   </LiquidGlassProvider>);

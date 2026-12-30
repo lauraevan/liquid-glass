@@ -36,8 +36,8 @@ interface Stage extends HTMLCanvasElement {
   getElementImageDefaultSize(el: Element): {width: number; height: number};
   onpaint: ((e: Event & {changedElements?: Element[]}) => void) | null;
 }
-/** How far the rim of glass this high looks inwards, in px: 22 at 48 and 34 at 62 and above. */
-const bevel = (height: number) => Math.min(34, Math.max(0.42 * height, 0.857 * height - 19));
+/** How far the rim of glass this high looks inwards, in px: 24 at 48 and 34 at 60 and above. */
+const bevel = (height: number) => Math.min(34, Math.max(0.42 * height, 0.857 * height - 17));
 /** Reach of the fully scattered light. The screenshots only show that it is at least this wide. */
 const SCATTER = 32;
 type RGB = [number, number, number];
@@ -549,7 +549,7 @@ class Renderer {
     gl.uniform1f(u('uMerge'), (s.options.spacing ?? 0) * 1.25);
     gl.uniform2f(u('uCentre'), f.w / 2, f.h / 2);
     if (lens) gl.uniform2f(u('uBend'), o.refraction * small, Math.max(0.01, o.falloff * small));
-    else gl.uniform2f(u('uBend'), flat ? 0 : o.refraction * bevel(half * 2), Math.max(0.01, Math.min(half * 0.7, o.falloff)));
+    else gl.uniform2f(u('uBend'), flat ? 0 : o.refraction * bevel(half * 2), Math.max(0.01, Math.min(half * 0.44, o.falloff)));
     gl.uniform1f(u('uDiffusion'), wide ? o.diffusion : 0);
     gl.uniform1f(u('uDispersion'), o.dispersion);
     gl.uniform1f(u('uVivid'), wide ? vivid : 0);

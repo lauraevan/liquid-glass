@@ -181,7 +181,7 @@ void main() {
       line = min(1., mix(most.x * exp(-beyond / reach.x), most.y * exp(-beyond / reach.y), upright * upright)) * (1. - smoothstep(.55, .85, beyond));
     }
     else if (!knob) line = max(line, .8 * uDark * uLens * (1. - smoothstep(.25, .75, beyond)));
-    if (knob) line = uEdge.z * (1. - smoothstep(.45, 1.15, beyond));
+    if (knob) line = .57 * (.8 - .5 * dot(behind(vPos), vec3(.2126, .7152, .0722))) * upright * upright * (1. - smoothstep(.45, 1.15, beyond));
     // The shadow of a lens falls 8px lower and is lightest right where the two touch.
     float under = field(vPos - vec2(0., 8.)) + 2.5;
     vec2 m;
@@ -198,7 +198,7 @@ void main() {
   vec2 pull = n * out_;
   pull.y *= mix(1., smoothstep(3., 11., abs(vPos.y - uShape[0].y)), uLens);
   float rise = clamp(1. - inside / uBend.y, 0., 1.);
-  float amount = uLens > 0. ? exp(-inside / uBend.y) : (1. - sqrt(1. - rise * rise)) * whole;
+  float amount = uLens > 0. ? exp(-inside / (uBend.y * (knob ? mix(3.6, 1., smoothstep(.75, .97, upright)) : 1.))) : (1. - sqrt(1. - rise * rise)) * whole;
   vec2 bend = -n * uBend.x * amount + pull, base = vPos + (vPos - uCentre) * (1. / uMagnify - 1.);
   if (uLens > 0. && uDispersion > 0.) {
     // The lens over tabs and segments. Along its flat top and bottom it shows a band of what lies outside the bar.
@@ -240,8 +240,13 @@ void main() {
   col = clamp(grey + hue * mix(1., max(fits, 0.), .5), 0., 1.);
   if (uVivid > 0.) {
     // The default look in the dark, solved from a native screenshot of the Music bar. Greys level off, which makes words behind the glass flat and dim,
-    // colours keep a third of their strength, and scattered light comes on top.
-    vec3 lit_ = .125 + .13 * (1. - exp(-luma * luma / (luma + .06) / .2)) + .35 * (raw - luma) + .55 * scattered(vPos);
+    // colours keep a third of their strength, and scattered light comes on top. Over one even colour the two add up to more colour than the page
+    // has: red bars glow. That eases off over bright pages. Checked against Music in red and yellow.
+    vec3 far_ = scattered(vPos);
+    float farLuma = dot(far_, vec3(.2126, .7152, .0722));
+    vec3 near_ = raw - luma; far_ -= farLuma;
+    float same = clamp(dot(near_, far_) / max(1e-4, dot(near_, near_)), 0., 1.);
+    vec3 lit_ = .125 + .13 * (1. - exp(-luma * luma / (luma + .06) / .2)) + .55 * farLuma + (.35 + mix(.31, .08, smoothstep(.3, .65, farLuma)) * same * same) * near_ + .55 * far_;
     col = mix(col, clamp(lit_, 0., 1.), uVivid);
   }
   col = mix(col, uTint.rgb, uTint.a);
@@ -253,8 +258,10 @@ void main() {
     // A knob shades itself in a soft arc some way in from the edge, deepest under the top and gone at the bottom, and glows a little right at the edge.
     if (knob) {
       vec2 m; float in_ = -edge(vPos - vec2(0., 6.), uShape[0], uCorner[0], m) - 3.5, low = (vPos.y - uShape[0].y) / uShape[0].w;
-      shadeIn = 1. - mix(.045, .2, uDark) * exp(-in_ * in_ / 24.) * (1. - smoothstep(.25, .85, low));
-      col += mix(.02, .05, uDark) * exp(-inside / 2.5);
+      shadeIn = 1. - mix(.088, .2, uDark) * exp(-in_ * in_ / mix(80., 24., uDark)) * (1. - smoothstep(.25, .85, low));
+      col += .05 * uDark * upright * exp(-inside / 2.5);
+      // Its ring lies inside the edge at the sides, sharp on the outside, and is fainter over something bright.
+      shadeIn *= 1. - (.88 - .53 * dot(raw, vec3(.2126, .7152, .0722))) * (1. - upright * upright) * max(0., 1. - inside / 1.6) * step(inside, 1.1);
     }
     else col *= 1. - uLens * mix(.09, .16, uDark) * smoothstep(-1., 8., under_) * (1. - smoothstep(8.5, 17., under_)) * smoothstep(-4., 14., side);
     col += (uDispersion > 0. ? .015 : mix(.035, .1, uDark)) * (1. - col);
@@ -275,7 +282,7 @@ void main() {
 
   // Light falls straight down and is caught again on the way out, so top and bottom shine and the sides do not.
   float lit = whole * uEdge.x * (knob ? pow(upright, 4.) : uLens <= 0. ? (.8 * pow(upright, 5.) + .2 * smoothstep(.2, .6, upright)) * mix(upright, 1., uDark) : mix(pow(upright, 1.5), 1., uEdge.w * .5));
-  col += lets * lit * ((uRim.x + uRim.y * raw) * max(0., 1. - inside / 1.25) + (.035 + max(0., uRim.z - 1.) * (n.y < 0. ? .045 : .012)) * exp(-inside / (2.5 * max(1., uRim.z))));
+  col += lets * lit * ((uRim.x + uRim.y * (knob ? .2 : 1.) * raw) * max(0., 1. - inside / 1.25) + (.035 + max(0., uRim.z - 1.) * (n.y < 0. ? .045 : .012)) * exp(-inside / (2.5 * max(1., uRim.z))));
   if (uGlow.z > 0. && uGlow.w > 0.) col += uGlow.z * mix(.5, 1., uDark) * (.075 + .045 * exp(-dot(vPos - uGlow.xy, vPos - uGlow.xy) / 9000.) + .08 * exp(-inside / 3.5));
   else if (uGlow.z > 0.) col = mix(col, vec3(1.), uGlow.z * (.12 + .4 * exp(-dot(vPos - uGlow.xy, vPos - uGlow.xy) / 2600.)));
 
