@@ -20,7 +20,7 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
 let failed = 0;
-const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 41;
+const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 43;
 let nth = 0;
 const test = async (name, fn) => {
   const at = nth++;
@@ -511,6 +511,40 @@ await test('Search or Ask: completes, lists, grows, and turns into a conversatio
   await p.keyboard.press('Escape'); await p.waitForTimeout(700);
   assert.equal(await p.locator('body .lg-ask').count(), 0);
   await p.context().close();
+});
+await test('App launcher: the size, grid and glass of the picture in the macOS 27 guide', async () => {
+  // The bench is laid out by `#app { height: 100% }`, as many pages are. The glass has to see through to it all the same.
+  const p = await context({viewport: {width: 1512, height: 987}});
+  await p.goto(`${url}tests/launcher.html`); await p.getByRole('button', {name: 'Productivity & Finance'}).click(); await p.waitForTimeout(1200);
+  const at = (q) => p.locator(q).evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), [x, y, w, h] = await at('.lg-apps');
+  assert.ok(Math.abs(w - 844) < 1 && Math.abs(h - 578) < 1, `${w} x ${h}`);
+  const icons = await p.locator('.lg-apps-item .lg-appicon-tile').evaluateAll((a) => a.map((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y, r.width]; }));
+  const middle = [77.3, 192.1, 306.7, 421.7, 536.7, 651.7, 766.3];
+  middle.forEach((m, i) => assert.ok(Math.abs(icons[i][0] - x - m) < 1.5, `icon ${i} is ${icons[i][0] - x} in, should be ${m}`));
+  assert.ok(Math.abs(icons[0][1] - y - 75.3) < 1.5, `first row ${icons[0][1] - y}`); assert.ok(Math.abs(icons[7][1] - icons[0][1] - 102.4) < 1, 'rows'); assert.equal(icons[0][2], 62);
+  near(await pixels(p, [[Math.round(x + 600), Math.round(y + 400)]]), [[204, 189, 179]], 4, 'glass'); await p.context().close();
+});
+await test('App launcher: keyboard, categories, views, Siri and the way back', async () => {
+  const p = await context({viewport: {width: 1200, height: 900}}); p.on('pageerror', (e) => problems.push(e.message));
+  await p.goto(`${url}tests/launcher.html`);
+  const box = p.getByRole('dialog', {name: 'Applications'}), field = box.getByRole('combobox'), said = () => p.locator('output').textContent(), on = () => box.locator('[aria-selected=true]').getAttribute('aria-label');
+  const again = async () => { await box.waitFor({state: 'detached'}); await p.getByRole('button', {name: 'Open'}).click(); await box.waitFor(); await p.waitForTimeout(300); };
+  await box.waitFor(); await p.waitForTimeout(400);
+  assert.ok(await field.evaluate((e) => e === document.activeElement), 'the field has no focus');
+  await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowRight'); assert.equal(await on(), 'Calendar');
+  await p.keyboard.press('ArrowDown'); assert.equal(await on(), 'Contacts', 'below Calendar in the next group');
+  await p.keyboard.type('sho'); assert.equal(await on(), 'Shortcuts'); await p.keyboard.press('Enter'); assert.equal(await said(), 'opened Shortcuts');
+  await again(); await p.keyboard.type('ma'); assert.deepEqual(await box.getByRole('option').evaluateAll((a) => a.map((e) => e.getAttribute('aria-label'))), ['Mail', 'Time Machine', null]);
+  await field.fill('why is the sky blue'); await p.keyboard.press('Enter'); assert.equal(await said(), 'asked why is the sky blue');
+  await again(); await box.getByRole('button', {name: 'Utilities'}).click(); assert.equal(await box.getByRole('option').count(), 1);
+  await p.keyboard.press('Backspace'); await box.getByRole('button', {name: 'Utilities', exact: true}).waitFor();
+  assert.equal(await box.getByRole('option', {name: 'Health'}).count(), 1);
+  await box.getByRole('button', {name: 'More'}).click(); await p.getByRole('menu').getByText('Show iPhone Apps').click(); await p.waitForTimeout(500);
+  assert.equal(await box.getByRole('option', {name: 'Health'}).count(), 0);
+  await box.getByRole('button', {name: 'More'}).click(); await p.getByRole('menu').getByText('List', {exact: true}).click(); await p.waitForTimeout(500);
+  await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); assert.equal(await on(), 'Calendar', 'typing does not go on after the menu');
+  await p.keyboard.press('Backspace'); assert.equal(await said(), 'back');
+  await again(); await p.keyboard.press('Escape'); await box.waitFor({state: 'detached'}); await p.context().close();
 });
 await test('no CSS filters stand in for the shader', async () => {
   assert.equal(await page.evaluate(() => [...document.body.querySelectorAll('*')].filter((e) => { const s = getComputedStyle(e); return s.backdropFilter !== 'none' || /url/.test(s.filter); }).length), 0);

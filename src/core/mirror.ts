@@ -14,6 +14,23 @@ const force = (el: Styled, css: Record<string, string>) => { for (const k in css
 
 export interface Host {el: HTMLElement; w: number; h: number; layer?: HTMLElement}
 
+/** The rules that go by an id, once more for the copy, which cannot have ids of its own: `getElementById` might find it. */
+function idRules(rules: CSSRuleList): string {
+  let out = '';
+  for (const r of rules) {
+    if (r instanceof CSSStyleRule) {
+      if (!r.selectorText.includes('#')) continue;
+      // `:is` with an id in it keeps the rule as strong as it was.
+      const to = r.selectorText.replace(/"[^"]*"|'[^']*'|#((?:[\w-]|[^\0-\x7f]|\\.)+)/g, (all, id?: string) => (id ? `:is([data-lg-id="${id}"], #lg-none)` : all));
+      if (to !== r.selectorText) out += to + r.cssText.slice(r.selectorText.length);
+    } else if ('cssRules' in r && !(r instanceof CSSKeyframesRule)) {
+      const inner = idRules((r as CSSGroupingRule).cssRules);
+      if (inner) out += `${r.cssText.slice(0, r.cssText.indexOf('{'))}{${inner}}`;
+    }
+  }
+  return out;
+}
+
 export class Mirror {
   readonly base = document.createElement('div');
   readonly hosts = new Map<Element, Host>();
@@ -23,6 +40,8 @@ export class Mirror {
   private chains = new Map<Element, Set<Styled>>();
   private media = new Map<HTMLCanvasElement | HTMLVideoElement, HTMLCanvasElement>();
   private scrolls = new Set<Element>();
+  private ids = document.createElement('style');
+  private sheets = -1;
 
   constructor(private stage: HTMLCanvasElement) {
     this.drawable(this.base);
@@ -39,6 +58,7 @@ export class Mirror {
   private copyAttributes(from: Element, to: Element) {
     for (const a of [...to.attributes]) if (!from.hasAttribute(a.name)) to.removeAttribute(a.name);
     for (const a of from.attributes) if (!DROP.test(a.name) && to.getAttribute(a.name) !== a.value) to.setAttribute(a.name, a.value);
+    if (from.id) to.setAttribute('data-lg-id', from.id); else to.removeAttribute('data-lg-id');
   }
 
   private shell(el: Element): Element {
@@ -190,11 +210,19 @@ export class Mirror {
 
   /** Brings sizes, scroll positions and media up to date. Runs once per rendered frame. */
   measure() {
+    if (document.styleSheets.length !== this.sheets) {
+      let text = '';
+      for (const sheet of document.styleSheets) if (sheet.ownerNode !== this.ids) try { text += idRules(sheet.cssRules); } catch { /* from another site, so it cannot be read */ }
+      if (text !== this.ids.textContent) this.ids.textContent = text;
+      if (text && !this.ids.isConnected) document.head.append(this.ids);
+      this.sheets = document.styleSheets.length;
+    }
     const b = document.body, r = b.getBoundingClientRect(), s = getComputedStyle(b), root = getComputedStyle(document.documentElement);
     const clear = 'rgba(0, 0, 0, 0)';
     const paint = s.backgroundColor !== clear ? s.backgroundColor : root.backgroundColor !== clear ? root.backgroundColor : '#fff';
     force(this.base, {width: `${innerWidth}px`, height: `${innerHeight}px`, background: paint});
-    force(this.body, {position: 'absolute', margin: '0', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, 'min-height': `${r.height}px`, font: s.font, color: s.color, 'letter-spacing': s.letterSpacing});
+    // A definite height, or `height: 100%` further in comes to nothing.
+    force(this.body, {position: 'absolute', margin: '0', left: `${r.left}px`, top: `${r.top}px`, 'box-sizing': 'border-box', width: `${r.width}px`, height: `${r.height}px`, font: s.font, color: s.color, 'letter-spacing': s.letterSpacing});
     for (const h of this.hosts.values()) {
       const w = h.el.offsetWidth, k = h.el.offsetHeight;
       if (w === h.w && k === h.h) continue;

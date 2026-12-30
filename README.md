@@ -57,7 +57,7 @@ Not exact, or not verified:
 
 ## Components
 
-**Glass** Glass, GlassContainer, Material · **Buttons** Button, ButtonGroup, Toolbar · **Controls** Toggle, Slider, SegmentedControl, Stepper, Checkbox, RadioGroup · **Fields** TextField, SecureField, TextArea, SearchField, TokenField, ComboBox · **Menus** Menu, ContextMenu, PopUpButton, EditMenu, Popover, Tooltip · **Dialogs** alerts, action sheets, Sheet, banners · **Navigation** ScrollView, TabBar, Sidebar, PageView, PageControl · **Lists** List, ListRow, DisclosureGroup, Table · **Pickers** Calendar, DatePicker, TimePicker, ColorPicker · **Status** progress, gauges, rating, badges · **System** Keyboard, Notification, LiveActivity, Dynamic Island, ControlCenter, Player, widgets, app icons · **Siri** Siri, SearchOrAsk · **macOS** Window, MenuBar, Dock, Spotlight, MacControlCenter
+**Glass** Glass, GlassContainer, Material · **Buttons** Button, ButtonGroup, Toolbar · **Controls** Toggle, Slider, SegmentedControl, Stepper, Checkbox, RadioGroup · **Fields** TextField, SecureField, TextArea, SearchField, TokenField, ComboBox · **Menus** Menu, ContextMenu, PopUpButton, EditMenu, Popover, Tooltip · **Dialogs** alerts, action sheets, Sheet, banners · **Navigation** ScrollView, TabBar, Sidebar, PageView, PageControl · **Lists** List, ListRow, DisclosureGroup, Table · **Pickers** Calendar, DatePicker, TimePicker, ColorPicker · **Status** progress, gauges, rating, badges · **System** Keyboard, Notification, LiveActivity, Dynamic Island, ControlCenter, Player, widgets, app icons · **Siri** Siri, SearchOrAsk, AppLauncher · **macOS** Window, MenuBar, Dock, Spotlight, MacControlCenter
 
 `npm run dev` opens a gallery app with a screen for each. Add `?everything` to see them all on one page.
 
@@ -65,10 +65,13 @@ Not exact, or not verified:
 
 ```tsx
 <Siri open={listening} onOpenChange={setListening} level={() => microphone.level} />
-<SearchOrAsk open={open} onOpenChange={setOpen} search={find} onAsk={ask} messages={messages} busy={busy} />
+<SearchOrAsk open={open} onOpenChange={setOpen} search={find} onAsk={ask} messages={messages} busy={busy} onShowApps={showApps} />
+<AppLauncher open={browsing} onOpenChange={setBrowsing} apps={apps} recent={['mail', 'notes']} onAsk={ask} onBack={search} />
 ```
 
 `Siri` is the orb: it drips out of the top edge as liquid, black above and clear glass below, with a wave of light that follows `level` (0 to 1). `SearchOrAsk` is what Command Space opens on the Mac. It completes and lists what `search` returns, and offers everything else to Siri. Once there are `messages` it becomes a conversation. Browsers never see Command Space on a Mac, so open it with a shortcut of your own. Both bring the look only: hearing and answering are yours to supply.
+
+`AppLauncher` shows every app in one panel: what the Apps icon in the Dock opens, and Command 1 in `SearchOrAsk` through `onShowApps`. Its size, spacing and glass are measured from the picture in Apple's macOS 27 user guide, which shows one category in light mode. The row of categories and the recent apps follow macOS 26 screenshots. Handing an unmatched search to Siri (`onAsk`), the highlight of the selected app and the dark version are this package's own.
 
 ### Tab bars
 

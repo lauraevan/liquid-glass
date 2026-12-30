@@ -89,6 +89,8 @@ export interface SearchOrAskProps {
   onExpand?: () => void;
   /** Shows a plus button next to the field of the conversation. */
   onAttach?: () => void;
+  /** Command 1 leads here. Show an `AppLauncher`. */
+  onShowApps?: () => void;
   placeholder?: string;
 }
 const FIELD: Partial<GlassOptics> = {frost: 3, diffusion: 0.3, light: NEUTRAL, dark: NEUTRAL}, PANEL: Partial<GlassOptics> = {...FIELD, frost: 14, diffusion: 0.35};
@@ -96,7 +98,7 @@ const DIM = {gain: 0.62, lift: 0, saturation: 1.1}, LIT = {gain: 1, lift: 20, sa
 const PILL: Partial<GlassOptics> = {frost: 3, diffusion: 0.3, light: DIM, dark: DIM}, KNOB: Partial<GlassOptics> = {frost: 3, diffusion: 0, light: LIT, dark: LIT};
 
 /** What the Mac opens with Command Space: one field to search or to ask Siri, which grows into a conversation. */
-export function SearchOrAsk({open, onOpenChange, onAsk, search, messages = [], busy, onDictate, onExpand, onAttach, placeholder = 'Search or Ask'}: SearchOrAskProps) {
+export function SearchOrAsk({open, onOpenChange, onAsk, search, messages = [], busy, onDictate, onExpand, onAttach, onShowApps, placeholder = 'Search or Ask'}: SearchOrAskProps) {
   const {mounted, state} = usePresence(open, 260);
   const root = useRef<HTMLDivElement>(null), area = useRef<HTMLTextAreaElement>(null), log = useRef<HTMLDivElement>(null);
   const [text, setText] = useState(''), [caret, setCaret] = useState([0, 0]), [at, setAt] = useState(0), [shown, setShown] = useState(false), [height, setHeight] = useState(27);
@@ -117,8 +119,9 @@ export function SearchOrAsk({open, onOpenChange, onAsk, search, messages = [], b
   const change = (v: string) => { setText(v); setAt(0); setShown(false); };
   const keys = (e: KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;
+    if (onShowApps && e.key === '1' && (e.metaKey || e.ctrlKey)) onShowApps();
     // Asking Siri comes after the last result.
-    if (listed && e.key === 'ArrowDown') setAt(Math.min(onAsk ? hits.length : hits.length - 1, at + 1));
+    else if (listed && e.key === 'ArrowDown') setAt(Math.min(onAsk ? hits.length : hits.length - 1, at + 1));
     else if (listed && e.key === 'ArrowUp') setAt(Math.max(0, at - 1));
     else if (e.key === 'Enter' && !e.shiftKey) { if (hit) run(hit); else ask(); } else return;
     e.preventDefault();
