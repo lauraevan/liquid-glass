@@ -56,7 +56,7 @@ uniform vec4 uEdge;         // rim light, hairline on top and bottom, hairline o
 uniform vec3 uRim;          // rim light of its own, share taken from the backdrop, and its strength
 uniform float uShadow, uDark, uLens;
 uniform vec2 uDepth;        // how much this is a bar, how much a panel
-uniform vec4 uGlow;         // position xy, strength, and 1 to light the whole bar
+uniform vec4 uGlow;         // position xy, strength, and how: 0 regular glass, 1 a whole bar, 2 clear glass, 3 coloured glass
 uniform vec2 uShade;        // where the black starts to clear, light let through at the bottom (negative: none)
 uniform vec4 uOrb;          // Siri's orb: centre xy, radius, voice level
 uniform float uTime;
@@ -283,8 +283,12 @@ void main() {
   // Light falls straight down and is caught again on the way out, so top and bottom shine and the sides do not.
   float lit = whole * uEdge.x * (knob ? pow(upright, 4.) : uLens <= 0. ? (.8 * pow(upright, 5.) + .2 * smoothstep(.2, .6, upright)) * mix(upright, 1., uDark) : mix(pow(upright, 1.5), 1., uEdge.w * .5));
   col += lets * lit * ((uRim.x + uRim.y * (knob ? .2 : 1.) * raw) * max(0., 1. - inside / 1.25) + (.035 + max(0., uRim.z - 1.) * (n.y < 0. ? .045 : .012)) * exp(-inside / (2.5 * max(1., uRim.z))));
-  if (uGlow.z > 0. && uGlow.w > 0.) col += uGlow.z * mix(.5, 1., uDark) * (.075 + .045 * exp(-dot(vPos - uGlow.xy, vPos - uGlow.xy) / 9000.) + .08 * exp(-inside / 3.5));
-  else if (uGlow.z > 0.) col = mix(col, vec3(1.), uGlow.z * (.12 + .4 * exp(-dot(vPos - uGlow.xy, vPos - uGlow.xy) / 2600.)));
+  // Held glass brightens almost evenly. Clear and coloured glass gains strength instead of turning milky.
+  if (uGlow.z > 0. && uGlow.w == 1.) col += uGlow.z * mix(.5, .55, uDark) * (.075 + .045 * exp(-dot(vPos - uGlow.xy, vPos - uGlow.xy) / 9000.) + .08 * exp(-inside / 3.5));
+  else if (uGlow.z > 0.) {
+    vec3 more = uGlow.w == 0. ? vec3(mix(.047, .087, uDark)) : uGlow.w == 2. ? .48 * col * (1. - col) - .03 + .02 * uDark : .8 * col * (1. - col) - .07;
+    col += uGlow.z * exp(-dot(vPos - uGlow.xy, vPos - uGlow.xy) / 22000.) * more;
+  }
 
   float a = cover * uAlpha;
   o = vec4(clamp(col, 0., 1.) * a, a) + outside * (1. - cover);

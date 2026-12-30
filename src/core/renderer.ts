@@ -36,8 +36,8 @@ interface Stage extends HTMLCanvasElement {
   getElementImageDefaultSize(el: Element): {width: number; height: number};
   onpaint: ((e: Event & {changedElements?: Element[]}) => void) | null;
 }
-/** How far the rim of glass this high looks inwards, in px: 24 at 48 and 34 at 60 and above. */
-const bevel = (height: number) => Math.min(34, Math.max(0.42 * height, 0.857 * height - 17));
+/** How far the rim of glass this high looks inwards, in px: 24 at 48, 34 at 60 and 51 at 88. */
+const bevel = (height: number) => Math.min(60, 0.58 * height, Math.max(0.42 * height, 0.857 * height - 17));
 /** Reach of the fully scattered light. The screenshots only show that it is at least this wide. */
 const SCATTER = 32;
 type RGB = [number, number, number];
@@ -516,7 +516,7 @@ class Renderer {
 
   private surface(f: Frame, s: Surface, dpr: number, dt: number) {
     const {gl, stage, W, H} = this, side = f.shapes.length ? Math.max(...f.shapes.map((q) => Math.min(q.w, q.h))) : 0;
-    const big = Math.min(1, Math.max(0, (side - 64) / 76)), depth = f.thick !== undefined ? f.thick : s.options.raised ? 1 : s.options.grown ? big * big * (3 - 2 * big) : 0;
+    const big = Math.min(1, Math.max(0, (side - 64) / 40)), depth = f.thick !== undefined ? f.thick : s.options.raised ? 1 : s.options.grown ? big * big * (3 - 2 * big) : 0;
     const thin = s.options.optics ?? opticsAt(0.5), o = s.options.grown && depth ? mixOptics(thin, s.options.grown, depth) : thin;
     const inside = meet(f.rect, f.clip);
     const region = {x: inside.x * dpr, y: inside.y * dpr, r: inside.r * dpr, b: inside.b * dpr};
@@ -526,7 +526,7 @@ class Renderer {
     const all = s.host.dataset.glow !== undefined, pressed = all || s.host.dataset.pressed !== undefined;
     if (pressed) s.even = all;
     if (pressed) s.glowAt = [parseFloat(s.host.style.getPropertyValue('--lg-px')) || f.w / 2, parseFloat(s.host.style.getPropertyValue('--lg-py')) || f.h / 2];
-    s.glow += ((pressed ? 1 : 0) - s.glow) * (1 - Math.exp(-dt * (pressed ? 18 : 7)));
+    s.glow += ((pressed ? 1 : 0) - s.glow) * (1 - Math.exp(-dt * (pressed ? 35 : 8)));
     if (s.glow > 0.004 && !pressed) this.nudge(); else if (!pressed) s.glow = 0;
 
     const u = this.use('glass');
@@ -546,10 +546,10 @@ class Renderer {
     gl.uniform4fv(u('uShape'), box4);
     gl.uniform2fv(u('uCorner'), corner);
     gl.uniform1i(u('uCount'), shapes.length);
-    gl.uniform1f(u('uMerge'), (s.options.spacing ?? 0) * 1.25);
+    gl.uniform1f(u('uMerge'), 4.35 * Math.sqrt(s.options.spacing ?? 0));
     gl.uniform2f(u('uCentre'), f.w / 2, f.h / 2);
     if (lens) gl.uniform2f(u('uBend'), o.refraction * small, Math.max(0.01, o.falloff * small));
-    else gl.uniform2f(u('uBend'), flat ? 0 : o.refraction * bevel(half * 2), Math.max(0.01, Math.min(half * 0.44, o.falloff)));
+    else gl.uniform2f(u('uBend'), flat ? 0 : o.refraction * bevel(half * 2), Math.max(0.01, Math.min(half * o.share, o.falloff)));
     gl.uniform1f(u('uDiffusion'), wide ? o.diffusion : 0);
     gl.uniform1f(u('uDispersion'), o.dispersion);
     gl.uniform1f(u('uVivid'), wide ? vivid : 0);
@@ -558,17 +558,17 @@ class Renderer {
     gl.uniform4f(u('uTint'), ...f.tint, o.wash);
     gl.uniform4f(u('uColour'), ...(f.colour ?? ([0, 0, 0] as RGB)), f.colour ? 0.92 : 0);
     if (flat) gl.uniform4f(u('uEdge'), 0, 0, 0, 0);
-    else gl.uniform4f(u('uEdge'), knob ? mix(0.5, 0.75) : lens ? 0.12 : f.colour ? 0.6 : 1, knob ? 0.15 : lens ? 0.24 : mix(0.21, 0), knob ? mix(0.12, 0.5) : lens ? 0.6 : mix(0.95, 1.3), lens ? 1 : 0);
+    else gl.uniform4f(u('uEdge'), knob ? mix(0.5, 0.75) : lens ? 0.12 : f.colour ? 0.6 : 1, knob ? 0.15 : lens ? 0.24 : mix(0.21, 0) * o.shadow, knob ? mix(0.12, 0.5) : lens ? 0.6 : mix(0.95, 1.3), lens ? 1 : 0);
     gl.uniform3f(u('uRim'), mix(0.11, 0.235) * o.rim, mix(0.4, 0.16) * o.rim, o.rim);
     gl.uniform1f(u('uLens'), o.lens);
-    gl.uniform1f(u('uShadow'), flat ? 0 : lens ? mix(0.075, 0.2) : 0.006 + depth * mix(0.044, 0.114));
-    gl.uniform2f(u('uDepth'), flat || lens || f.colour ? 0 : 1 - depth, flat || lens ? 0 : depth);
+    gl.uniform1f(u('uShadow'), flat ? 0 : lens ? mix(0.075, 0.2) : (0.006 + depth * (s.options.raised ? mix(0.044, 0.114) : 0.016)) * o.shadow);
+    gl.uniform2f(u('uDepth'), flat || lens || f.colour || !o.shadow ? 0 : 1 - depth, flat || lens || !s.options.raised ? 0 : depth);
     gl.uniform1f(u('uDark'), f.dark);
     gl.uniform2f(u('uShade'), ...(s.options.shade ?? ([0, -1] as [number, number])));
     const orb = s.options.orb?.();
     gl.uniform4f(u('uOrb'), orb?.x ?? 0, orb?.y ?? 0, orb?.r ?? 0, orb?.level ?? 0);
     gl.uniform1f(u('uTime'), orb?.time ?? 0);
-    gl.uniform4f(u('uGlow'), s.glowAt[0], s.glowAt[1], s.glow * mix(1, 0.55), s.even ? 1 : 0);
+    gl.uniform4f(u('uGlow'), s.glowAt[0], s.glowAt[1], s.glow, s.even ? 1 : f.colour ? 3 : o.shadow ? 0 : 2);
     gl.uniform1i(u('uTex'), 0);
     gl.uniform1i(u('uWide'), 1);
     const place = (b: NonNullable<typeof back>, map: string, bounds: string) => {

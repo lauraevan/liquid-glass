@@ -1,4 +1,4 @@
-import {createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ElementType, type HTMLAttributes, type PointerEvent, type ReactNode, type Ref} from 'react';
+import {createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ElementType, type HTMLAttributes, type PointerEvent, type ReactNode, type Ref} from 'react';
 import {attachGlass, CLEAR_OPTICS, CLEAR_PANEL, LENS_OPTICS, opticsAt, PILL_OPTICS, refreshGlass, TRACK_LENS_OPTICS, type GlassHandle, type GlassOptics, type GlassShape} from '../core';
 import {cx, useGlass, useIsoLayoutEffect} from './context';
 
@@ -52,43 +52,48 @@ export function Material({variant = 'regular', radius = 'capsule', smoothing, ti
     style={{...style, ...(tint && {'--lg-glass-tint': tint})} as CSSProperties} />;
 }
 
-/** Press feedback for interactive glass: it swells, glows under the finger and leans towards a drag. */
+/** How much glass this size swells under a finger: small pieces a lot, large ones hardly. Measured from 90 x 70 to 338 x 170. */
+export const pressGrowth = (w: number, h: number) => 1 + Math.min(0.18, 6920 / Math.pow(Math.max(1, w * h), 1.21));
+
+/** Press feedback for interactive glass: it swells, glows, and leans and stretches towards a drag, also once the finger has left it. */
 export function useGlassPress(enabled: boolean) {
-  const start = useRef<{x: number; y: number} | null>(null);
+  const release = useRef<(() => void) | null>(null);
+  useEffect(() => () => release.current?.(), []);
   if (!enabled) return {};
-  const end = (e: PointerEvent<HTMLElement>) => {
-    start.current = null;
-    const el = e.currentTarget;
-    delete el.dataset.pressed;
-    el.style.removeProperty('--lg-dx'); el.style.removeProperty('--lg-dy');
-    el.style.removeProperty('--lg-sx'); el.style.removeProperty('--lg-sy');
-  };
   return {
     onPointerDown(e: PointerEvent<HTMLElement>) {
       if (e.button) return;
-      const el = e.currentTarget, r = el.getBoundingClientRect();
-      start.current = {x: e.clientX, y: e.clientY};
+      release.current?.();
+      const el = e.currentTarget, id = e.pointerId, r = el.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, grow = pressGrowth(el.offsetWidth, el.offsetHeight);
+      const set = (k: string, v: string) => el.style.setProperty(k, v);
+      set('--lg-grow', grow.toFixed(4));
+      set('--lg-px', `${x0 - r.left}px`); set('--lg-py', `${y0 - r.top}px`);
       el.dataset.pressed = '';
-      el.style.setProperty('--lg-px', `${e.clientX - r.left}px`);
-      el.style.setProperty('--lg-py', `${e.clientY - r.top}px`);
+      const move = (m: globalThis.PointerEvent) => {
+        if (m.pointerId !== id) return;
+        const dx = m.clientX - x0, dy = m.clientY - y0, far = Math.hypot(dx, dy) || 1;
+        // Nothing happens at first, then it follows by a small share of the way.
+        const lean = 14 * (1 - Math.exp((-0.28 * (grow - 1) * Math.max(0, far - 28)) / 14)), x = (dx / far) * lean, y = (dy / far) * lean, stretch = (Math.abs(x) - Math.abs(y)) * 0.008;
+        if (lean) el.dataset.dragged = '';
+        set('--lg-dx', `${x.toFixed(2)}px`); set('--lg-dy', `${y.toFixed(2)}px`);
+        set('--lg-sx', (1 + stretch).toFixed(4)); set('--lg-sy', (1 - stretch).toFixed(4));
+        const b = el.getBoundingClientRect();
+        set('--lg-px', `${m.clientX - b.left}px`); set('--lg-py', `${m.clientY - b.top}px`);
+      };
+      const end = (m?: Event) => {
+        if (m && 'pointerId' in m && m.pointerId !== id) return;
+        window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); window.removeEventListener('blur', end);
+        release.current = null;
+        delete el.dataset.pressed; delete el.dataset.dragged;
+        for (const k of ['--lg-dx', '--lg-dy', '--lg-sx', '--lg-sy']) el.style.removeProperty(k);
+      };
+      release.current = () => end();
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end); window.addEventListener('blur', end);
     },
-    onPointerMove(e: PointerEvent<HTMLElement>) {
-      if (!start.current) return;
-      const el = e.currentTarget, r = el.getBoundingClientRect();
-      const soft = (v: number) => Math.sign(v) * 10 * (1 - Math.exp(-Math.abs(v) / 60));
-      const dx = soft(e.clientX - start.current.x), dy = soft(e.clientY - start.current.y);
-      el.style.setProperty('--lg-dx', `${dx}px`);
-      el.style.setProperty('--lg-dy', `${dy}px`);
-      el.style.setProperty('--lg-sx', String(1 + (Math.abs(dx) - Math.abs(dy)) / 160));
-      el.style.setProperty('--lg-sy', String(1 + (Math.abs(dy) - Math.abs(dx)) / 160));
-      el.style.setProperty('--lg-px', `${e.clientX - r.left}px`);
-      el.style.setProperty('--lg-py', `${e.clientY - r.top}px`);
-    },
-    onPointerUp: end, onPointerLeave: end, onPointerCancel: end,
   };
 }
 
-interface Registry {add(el: HTMLElement, radius: number | 'capsule'): () => void}
+interface Registry {variant: 'regular' | 'clear'; add(el: HTMLElement, radius: number | 'capsule'): () => void}
 const ContainerContext = createContext<Registry | null>(null);
 
 export interface GlassProps extends HTMLAttributes<HTMLElement> {
@@ -109,7 +114,7 @@ export interface GlassProps extends HTMLAttributes<HTMLElement> {
 export function Glass({as: As = 'div', variant = 'regular', radius = 'capsule', tint, interactive = false, optics, shade, className, children, ref, ...rest}: GlassProps) {
   const own = useRef<HTMLElement | null>(null);
   const container = useContext(ContainerContext);
-  const merged = !!container && !tint && variant === 'regular';
+  const merged = !!container && !tint && variant === container.variant;
   const press = useGlassPress(interactive);
   useEffect(() => (merged && own.current ? container!.add(own.current, radius) : undefined), [merged, container, radius]);
   const setRef = (el: HTMLElement | null) => {
@@ -132,16 +137,19 @@ export function Glass({as: As = 'div', variant = 'regular', radius = 'capsule', 
 export interface GlassContainerProps extends HTMLAttributes<HTMLDivElement> {
   /** Distance in px at which neighbouring pieces start to flow into each other. */
   spacing?: number;
+  /** The glass they are made of. Pieces of another variant inside are drawn on their own. */
+  variant?: 'regular' | 'clear';
 }
 
 /** Draws every `Glass` inside as one surface (up to 8), so pieces merge and split like liquid when they move. */
-export function GlassContainer({spacing = 16, className, children, ...rest}: GlassContainerProps) {
+export function GlassContainer({spacing = 16, variant = 'regular', className, children, ...rest}: GlassContainerProps) {
   const layer = useRef<HTMLSpanElement>(null);
   const items = useRef(new Map<HTMLElement, number | 'capsule'>());
-  const [registry] = useState<Registry>(() => ({add(el, r) { items.current.set(el, r); refreshGlass(); return () => { items.current.delete(el); refreshGlass(); }; }}));
+  const [registry] = useState(() => ({add(el: HTMLElement, r: number | 'capsule') { items.current.set(el, r); refreshGlass(); return () => { items.current.delete(el); refreshGlass(); }; }}));
+  const shared = useMemo(() => ({variant, ...registry}), [variant, registry]);
   const {level} = useGlass();
   const handle = useRef<GlassHandle | null>(null);
-  const options = {spacing, optics: opticsAt(level), shapes: (): GlassShape[] => {
+  const options = {spacing, optics: resolveOptics(variant, level), grown: resolveOptics(variant, level, undefined, 'panel'), shapes: (): GlassShape[] => {
     const el = layer.current!, box = el.getBoundingClientRect(), k = box.width / (el.offsetWidth || 1) || 1;
     return [...items.current].flatMap(([e, r]) => {
       const b = e.getBoundingClientRect(), w = b.width / k, h = b.height / k;
@@ -157,7 +165,7 @@ export function GlassContainer({spacing = 16, className, children, ...rest}: Gla
   return (
     <div {...rest} className={cx('lg-container', className)}>
       <span ref={layer} aria-hidden className="lg-material" />
-      <ContainerContext.Provider value={registry}>{children as ReactNode}</ContainerContext.Provider>
+      <ContainerContext.Provider value={shared}>{children as ReactNode}</ContainerContext.Provider>
     </div>
   );
 }

@@ -9,8 +9,9 @@ liquid-glass.lg-glass { display: inline-block; }
 .lg-mirror * { animation: none !important; caret-color: transparent !important; }
 .lg-glass[data-tinted] { color: #fff; }
 
-.lg-interactive { transition: transform .5s var(--lg-ease-bouncy); transform: translate(var(--lg-dx, 0), var(--lg-dy, 0)) scale(var(--lg-sx, 1), var(--lg-sy, 1)); touch-action: none; }
-.lg-interactive[data-pressed] { transform: translate(var(--lg-dx, 0), var(--lg-dy, 0)) scale(calc(var(--lg-sx, 1) * var(--lg-press, 1.08)), calc(var(--lg-sy, 1) * var(--lg-press, 1.08))); transition-duration: .3s; }
+.lg-interactive { transition: transform .95s var(--lg-ease-release); transform: translate(var(--lg-dx, 0), var(--lg-dy, 0)) scale(var(--lg-sx, 1), var(--lg-sy, 1)); touch-action: none; }
+.lg-interactive[data-pressed] { transform: translate(var(--lg-dx, 0), var(--lg-dy, 0)) scale(calc(var(--lg-sx, 1) * var(--lg-press, var(--lg-grow, 1.1))), calc(var(--lg-sy, 1) * var(--lg-press, var(--lg-grow, 1.1)))); transition: transform .42s var(--lg-ease-press); }
+.lg-interactive[data-dragged] { transition: transform .16s ease-out; }
 
 .lg-container { position: relative; isolation: isolate; }
 

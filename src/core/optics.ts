@@ -5,8 +5,12 @@ export interface GlassOptics {
   refraction: number;
   /** Width of that bevel in px. For a lens, the px over which its displacement falls to 1/e. */
   falloff: number;
+  /** Most of the way to the middle line that this bevel may take on small glass, 0 to 1. */
+  share: number;
   /** Strength of the light caught by the rim. 1 is what iOS does. */
   rim: number;
+  /** Strength of the drop shadow, and of the dark hairline along the top and bottom. */
+  shadow: number;
   /** Chromatic separation, 0 to 1. */
   dispersion: number;
   /** Standard deviation in px of the blur on the direct image. */
@@ -28,11 +32,13 @@ export interface GlassOptics {
 /*
  * Measured from native 3x screenshots of iOS 27 at the three marked positions of
  * the Liquid Glass slider. The bevel was solved from mirrored text in two bars,
- * 48 and 62pt high. Least certain are the dark tinted tone, the dark and default
- * menus, and glass the size of a panel that is not a menu.
+ * 48 and 62pt high. Clear glass, and regular glass larger than a bar, were solved
+ * row by row from a recreation over a known photo, which agrees with the native
+ * bars where the two overlap. Least certain are the dark tinted tone and the dark
+ * and default menus.
  */
 export const NEUTRAL: GlassTone = {gain: 1, lift: 0, saturation: 1};
-const BASE = {refraction: 1, falloff: 14, rim: 1, dispersion: 0, vivid: 0, magnify: 1, lens: 0, wash: 0};
+const BASE = {refraction: 1, falloff: 14.5, share: 0.44, rim: 1, shadow: 1, dispersion: 0, vivid: 0, magnify: 1, lens: 0, wash: 0};
 export const GLASS_STOPS: readonly GlassOptics[] = [
   {...BASE, frost: 0.3, diffusion: 0.4, light: {gain: 0.599, lift: 102, saturation: 2.06}, dark: {gain: 0.446, lift: 32, saturation: 1.3}},
   {...BASE, frost: 0.4, diffusion: 0.5, vivid: 1, light: {gain: 0.465, lift: 133.5, saturation: 2.06}, dark: {gain: 0.446, lift: 32, saturation: 1.3}},
@@ -40,9 +46,9 @@ export const GLASS_STOPS: readonly GlassOptics[] = [
 ];
 /** What that glass becomes at the size of a panel: the same colour, softer. */
 const PANEL_STOPS: readonly GlassOptics[] = [
-  {...GLASS_STOPS[0], frost: 2.5},
-  {...GLASS_STOPS[1], frost: 4, vivid: 0},
-  {...GLASS_STOPS[2], frost: 14},
+  {...GLASS_STOPS[0], rim: 0.25, frost: 4},
+  {...GLASS_STOPS[1], rim: 0.25, frost: 7.5, diffusion: 0.15, vivid: 0, light: {gain: 0.465, lift: 141, saturation: 2.06}, dark: {gain: 0.74, lift: 43, saturation: 1.6}},
+  {...GLASS_STOPS[2], rim: 0.25, frost: 14},
 ];
 /** Menus, alerts and sheets: thicker, so it scatters more and hides more. */
 const THICK_STOPS: readonly GlassOptics[] = [
@@ -51,10 +57,11 @@ const THICK_STOPS: readonly GlassOptics[] = [
   {...BASE, frost: 14, diffusion: 0.6, light: {gain: 0.125, lift: 217, saturation: 2.6}, dark: {gain: 0.16, lift: 40, saturation: 2}},
 ];
 
-/** The clear variant: nearly the backdrop itself. */
-export const CLEAR_OPTICS: GlassOptics = {...BASE, frost: 0.3, diffusion: 0, light: {gain: 0.92, lift: 26, saturation: 1.05}, dark: {gain: 0.78, lift: 18, saturation: 1.05}};
-/** The same at the size of a panel, from Apple's own illustration. */
-export const CLEAR_PANEL: GlassOptics = {...CLEAR_OPTICS, frost: 4};
+/** The clear variant: the backdrop itself, a little brighter and barely soft, with a wider bevel. The same in light and dark. */
+const PLAIN: GlassTone = {gain: 1.02, lift: 25, saturation: 1};
+export const CLEAR_OPTICS: GlassOptics = {...BASE, refraction: 1.1, falloff: 20, share: 0.8, rim: 0.4, shadow: 0, frost: 1.2, diffusion: 0, light: PLAIN, dark: PLAIN};
+/** The same at the size of a panel. */
+export const CLEAR_PANEL: GlassOptics = {...CLEAR_OPTICS, frost: 1.4};
 /** The lens that the knob of a toggle or slider turns into while pressed. */
 export const LENS_OPTICS: GlassOptics = {...BASE, refraction: 11, falloff: 0.75, dispersion: 0, frost: 0, diffusion: 0, lens: 1, light: NEUTRAL, dark: NEUTRAL};
 /** The larger one that slides over segments and tabs, which also enlarges and splits colours. */

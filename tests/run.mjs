@@ -20,7 +20,7 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
 let failed = 0;
-const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 38;
+const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 41;
 let nth = 0;
 const test = async (name, fn) => {
   const at = nth++;
@@ -200,6 +200,34 @@ await test('clear glass over words: faint, without colour fringes, and bent only
   assert.ok(least > 185 && least < 215, `words behind are ${least}, iOS has about 203`);
   for (const c of await pixels(p, Array.from({length: 40}, (_, i) => [340 + i * 2, 250]))) assert.ok(Math.abs((c[0] - c[2]) - 11) < 9, `fringe ${c}`);
   await p.close();
+});
+const glassBench = async (query, deviceScaleFactor = 3) => { const p = await context({viewport: {width: 402, height: 874}, deviceScaleFactor}); await p.goto(`${url}tests/glass.html?bare${query}`); await p.waitForTimeout(1200); return p; };
+const flat = (hex) => `&src=${encodeURIComponent(`data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="402" height="874"><path fill="${hex}" d="M0 0h402v874H0z"/></svg>`)}`)}`;
+await test('bare glass: clear and regular colours, light and dark, over an even colour', async () => {
+  for (const [dark, hex, clear, regular] of [['', '#04738c', [27, 143, 168], [96, 203, 227]], ['&dark', '#024750', [28, 97, 106], [30, 92, 101]]]) {
+    const p = await glassBench(dark + flat(hex)), [c, r] = await pixels(p, [[1040, 1260], [300, 1260]]);
+    near([c], [clear], 7, 'clear'); near([r], [regular], 9, 'regular'); await p.close();
+  }
+});
+await test('pieces of glass flow together by their spacing: apart, a thin waist, a thick one', async () => {
+  const waist = async (spacing) => {
+    const p = await glassBench(`&spacing=${spacing}${flat('#000000')}`), column = await pixels(p, Array.from({length: 156}, (_, i) => [420, 1770 + i])); await p.close();
+    return column.filter((c) => c[1] > 60).length / 3;
+  };
+  const [none, thin, thick] = [await waist(13), await waist(24), await waist(36)];
+  assert.ok(none < 1, `at 13 it is ${none}`); assert.ok(Math.abs(thin - 20) < 4, `at 24 it is ${thin}, should be about 20`); assert.ok(Math.abs(thick - 32) < 4, `at 36 it is ${thick}, should be about 32`);
+});
+await test('held glass grows by its size, leans with the finger even outside, and springs back past rest', async () => {
+  const p = await glassBench('', 1), at = () => p.evaluate(() => { const r = document.getElementById('Interactive').getBoundingClientRect(); return [r.x + r.width / 2, r.width]; });
+  const [x0, w0] = await at();
+  await p.mouse.move(140, 520); await p.mouse.down(); await p.waitForTimeout(1500);
+  const [, held] = await at(); assert.ok(Math.abs(held / w0 - 1.058) < 0.006, `grows ${held / w0}`);
+  await p.mouse.move(340, 520, {steps: 4}); await p.waitForTimeout(500);
+  const [x1, w1] = await at(); assert.ok(x1 - x0 > 1 && w1 > held, `leans ${x1 - x0}, ${w1}`);
+  await p.evaluate(() => { const e = document.getElementById('Interactive'); window.least = 1e9; const f = () => { window.least = Math.min(window.least, e.getBoundingClientRect().width); requestAnimationFrame(f); }; f(); });
+  await p.mouse.up(); await p.waitForTimeout(1500);
+  const least = await p.evaluate(() => window.least); assert.ok(least < w0 - 1.5 && least > w0 - 6, `dips to ${least}`);
+  assert.ok(Math.abs((await at())[1] - w0) < 0.1); await p.close();
 });
 await test('held switch: ring, shade and colours match the reference, light and dark', async () => {
   for (const [scheme, want] of [['light', {ring: 178, side: 232, top: 239, track: 203, low: 255}], ['dark', {ring: 7, side: 41, top: 47, track: 106, low: 52}]]) {
