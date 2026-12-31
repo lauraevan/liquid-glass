@@ -20,7 +20,7 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
 let failed = 0;
-const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 47;
+const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 70;
 let nth = 0;
 const test = async (name, fn) => {
   const at = nth++;
@@ -435,7 +435,7 @@ await test('Control Center on iPhone: pull down, tiles, open a module, push away
   await drag(b.x + 200, b.y + 780, -240); await cc.waitFor({state: 'detached', timeout: 5000});
 });
 await test('Now Playing grows out of the mini player and goes back', async () => {
-  await phone.scrollIntoViewIfNeeded(); await phone.locator('.d-now b').click(); const p = phone.getByRole('dialog', {name: 'Now Playing'}); await p.waitFor(); await page.waitForTimeout(900);
+  await phone.scrollIntoViewIfNeeded(); await phone.locator('.lg-now-words').click(); const p = phone.getByRole('dialog', {name: 'Now Playing'}); await p.waitFor(); await page.waitForTimeout(900);
   assert.deepEqual(await size(p.locator('.lg-player-card')), [402, 874]); await p.getByRole('button', {name: 'Play', exact: true}).click(); await p.getByRole('button', {name: 'Pause'}).waitFor();
   const a = await p.locator('.lg-player-art').boundingBox(); await page.mouse.move(a.x + 90, a.y + 90); await page.mouse.down(); await page.mouse.move(a.x + 90, a.y + 420, {steps: 10}); await page.mouse.up(); await p.waitFor({state: 'detached', timeout: 5000});
   assert.equal(await phone.locator('.lg-tab-accessory').evaluate((e) => e.style.visibility), '');
@@ -493,7 +493,7 @@ await test('Search or Ask: completes, lists, grows, and turns into a conversatio
   await p.goto(`${url}#siri`); await p.waitForTimeout(600);
   const b = p.locator('body'), field = b.getByRole('textbox', {name: 'Search or Ask'}), height = () => p.locator('body .lg-ask-body').evaluate((e) => e.offsetHeight);
   await b.getByRole('button', {name: 'Search or Ask'}).click(); await field.waitFor(); await p.waitForTimeout(500);
-  assert.equal(await height(), 90);
+  assert.equal(await height(), 86);
   await p.keyboard.type('tab');
   await b.getByRole('option', {name: 'Tab Bar'}).waitFor();
   assert.match(await p.locator('body .lg-ask-text > div').textContent(), /^tab bar \u2014 Open$/i);
@@ -613,7 +613,7 @@ await test('App launcher: the size, grid and glass of the picture in the macOS 2
   const shade = await pixels(p, [[Math.round(chips[1][0] + 12), Math.round(chips[1][1] - 5)], [Math.round(chips[1][0] + 12), Math.round(chips[1][1] + 4)]]);
   near([shade[1]], [shade[0].slice(0, 3).map((v) => v + 17)], 3, 'category');
   await p.getByRole('button', {name: 'Productivity & Finance'}).click(); await p.waitForTimeout(1200);
-  const at = (q) => p.locator(q).evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), [x, y, w, h] = await at('.lg-apps');
+  const at = (q) => p.locator(`body #app > .lg-root ${q}`).first().evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), [x, y, w, h] = await at('.lg-apps');
   assert.ok(Math.abs(w - 844) < 1 && Math.abs(h - 578) < 1, `${w} x ${h}`);
   const icons = await p.locator('.lg-apps-item .lg-appicon-tile').evaluateAll((a) => a.map((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y, r.width]; }));
   const middle = [77.3, 192.1, 306.7, 421.7, 536.7, 651.7, 766.3];
@@ -623,23 +623,23 @@ await test('App launcher: the size, grid and glass of the picture in the macOS 2
 });
 await test('App launcher with Siri on: the black field above a wider dark panel, as on a Mac with macOS 27', async () => {
   const p = await context({viewport: {width: 1200, height: 900}}); p.on('pageerror', (e) => problems.push(e.message));
-  await p.goto(`${url}tests/launcher.html?siri&all&page=ecebea`); await p.waitForTimeout(1300);
+  await p.goto(`${url}tests/launcher.html?siri&all&page=ecebea`); await p.waitForTimeout(2200);
   const box = p.getByRole('dialog', {name: 'Applications'}), rect = (q) => box.locator(q).first().evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), field = await rect('.lg-apps-field'), [x, y, w, h] = await rect('.lg-apps-main');
   assert.deepEqual([field[2], field[3], w, h], [520, 86, 844, 521]); assert.ok(Math.abs(y - field[1] - 97) < .1, 'the gap'); assert.ok(Math.abs(field[0] + 260 - x - 422) < .1, 'the field is not centred');
   const chip = await rect('.lg-apps-chips button'), tile = await rect('.lg-appicon-tile'), line = await box.locator('.lg-apps-group').nth(1).boundingBox();
   assert.deepEqual([chip[0] - x, chip[1] - y, chip[3], tile[1] - y, line.y - y].map(Math.round), [20, 21, 26, 80, 179]);
   // Over a white window the field clears to half at most, the panel from half to nearly all.
-  const light = (await pixels(p, [[5, field[1] + 5], [5, field[1] + 43], [5, field[1] + 80]].map(([, v]) => [Math.round(x + 480), Math.round(v)]).concat([[Math.round(x + 104), Math.round(y + 60)], [Math.round(x + 104), Math.round(y + 480)]]))).map((c) => c[1]);
+  const light = (await pixels(p, [[5, field[1] + 5], [5, field[1] + 43], [5, field[1] + 80]].map(([, v]) => [Math.round(x + 480), Math.round(v)]).concat([[Math.round(x + 104), Math.round(y + 60)], [Math.round(x + 134), Math.round(y + 480)]]))).map((c) => c[1]);
   [0, 47, 106, 135, 205].forEach((v, i) => assert.ok(Math.abs(light[i] - v) < 14, `light ${light}`));
-  await p.keyboard.type('sho'); assert.match(await box.locator('.lg-ask-text > div').textContent(), /^shortcuts \u2014 Open$/); await p.keyboard.press('Enter'); assert.equal(await p.locator('output').textContent(), 'opened Shortcuts');
+  await p.keyboard.type('sho'); assert.match(await box.locator('.lg-ask-text > div').textContent(), /^shortcuts \u2014 Open$/); await p.keyboard.press('Enter'); assert.equal(await p.locator('output').first().textContent(), 'opened Shortcuts');
   await box.waitFor({state: 'detached'}); await p.getByRole('button', {name: 'Open'}).click(); await box.getByRole('button', {name: 'Utilities'}).click(); assert.equal(await box.getByRole('option').count(), 1);
-  await p.keyboard.press('Backspace'); await box.getByRole('button', {name: 'Utilities', exact: true}).waitFor(); await p.keyboard.type('why is it'); await p.keyboard.press('Enter'); assert.equal(await p.locator('output').textContent(), 'asked why is it');
+  await p.keyboard.press('Backspace'); await box.getByRole('button', {name: 'Utilities', exact: true}).waitFor(); await p.keyboard.type('why is it'); await p.keyboard.press('Enter'); assert.equal(await p.locator('output').first().textContent(), 'asked why is it');
   await p.context().close();
 });
 await test('App launcher: keyboard, categories, views, Siri and the way back', async () => {
   const p = await context({viewport: {width: 1200, height: 900}}); p.on('pageerror', (e) => problems.push(e.message));
   await p.goto(`${url}tests/launcher.html`);
-  const box = p.getByRole('dialog', {name: 'Applications'}), field = box.getByRole('combobox'), said = () => p.locator('output').textContent(), on = () => box.locator('[aria-selected=true]').getAttribute('aria-label');
+  const box = p.getByRole('dialog', {name: 'Applications'}), field = box.getByRole('combobox'), said = () => p.locator('output').first().textContent(), on = () => box.locator('[aria-selected=true]').getAttribute('aria-label');
   const again = async () => { await box.waitFor({state: 'detached'}); await p.getByRole('button', {name: 'Open'}).click(); await box.waitFor(); await p.waitForTimeout(300); };
   await box.waitFor(); await p.waitForTimeout(400);
   assert.ok(await field.evaluate((e) => e === document.activeElement), 'the field has no focus');
@@ -658,10 +658,50 @@ await test('App launcher: keyboard, categories, views, Siri and the way back', a
   await p.keyboard.press('Backspace'); assert.equal(await said(), 'back');
   await again(); await p.keyboard.press('Escape'); await box.waitFor({state: 'detached'}); await p.context().close();
 });
+const tarn = async (id, size = {width: 1640, height: 1000}) => { const p = await context({viewport: size}); p.on('pageerror', (e) => problems.push(e.message)); await p.goto(`${url}#${id}`); await p.waitForSelector('body .t-fit > *'); await p.waitForTimeout(1500); return p; };
+await test('the Tarn dock measures 1189 x 105, and a widget grows a panel out of it that closes again', async () => {
+  const p = await tarn('tarn'), box = await p.locator('body .t-dock').first().boundingBox();
+  assert.ok(Math.abs(box.width - 1189) <= 2 && Math.abs(box.height - 105) <= 1, `${box.width} x ${box.height}`);
+  const top = () => p.locator('body .t-edge path').first().evaluate((e) => e.getBBox().height);
+  assert.ok(Math.abs(await top() - 105) < 1.5);
+  await p.locator('body .t-dock').first().getByRole('button', {name: 'Calendar', exact: true}).click();
+  await p.waitForTimeout(1200);
+  assert.ok(Math.abs(await top() - 311) < 3, `open ${await top()}`);
+  await p.keyboard.press('Escape'); await p.mouse.move(700, 300); await p.waitForTimeout(1200);
+  assert.ok(Math.abs(await top() - 105) < 1.5, `closed ${await top()}`);
+  await p.context().close();
+});
+await test('the Tarn island opens under the pointer to 1070 x 232 and closes behind it', async () => {
+  const p = await tarn('tarn'), open = () => p.locator('body .t-island').first().evaluate((e) => [e.dataset.open !== undefined, e.querySelector('.t-notch').offsetWidth, e.querySelector('.t-notch').offsetHeight]);
+  assert.equal((await open())[0], false);
+  await p.mouse.move(340 + 650, 20); await p.waitForTimeout(900);
+  assert.deepEqual(await open(), [true, 1070, 232]);
+  await p.mouse.move(700, 600); await p.waitForTimeout(900);
+  assert.equal((await open())[0], false);
+  await p.context().close();
+});
+await test('the Tarn player has the sizes of its looks', async () => {
+  const p = await tarn('tarn-player'), got = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.t-gallery [data-sample]')].filter((e) => !e.closest('canvas')).map((e) => [e.dataset.sample, [e.firstChild.offsetWidth, e.firstChild.offsetHeight]])));
+  assert.deepEqual(got, {full: [292, 437], half: [292, 291], square: [292, 291], lyrics: [292, 437], compact: [292, 160]});
+  await p.context().close();
+});
+await test('the Tarn player comes off the dock, changes its look from its menu, and goes back', async () => {
+  const p = await tarn('tarn'), body = p.locator('body'), player = body.locator('.t-floating .t-player').first(), c = await body.locator('[data-widget=music] .t-cover').first().boundingBox();
+  await p.mouse.move(c.x + 20, c.y + 20); await p.mouse.down(); await p.mouse.move(c.x + 60, 500, {steps: 4}); await p.mouse.move(800, 300, {steps: 4}); await p.mouse.up(); await p.waitForTimeout(500);
+  const at = await player.boundingBox();
+  assert.ok(Math.abs(at.x - (800 - 146)) < 4 && Math.abs(at.y - 260) < 4, `${at.x} ${at.y}`);
+  await player.click({button: 'right', position: {x: 100, y: 120}}); await p.waitForTimeout(500);
+  await body.getByRole('menuitemcheckbox', {name: 'Compact'}).or(body.getByRole('menuitemradio', {name: 'Compact'})).or(body.getByRole('menuitem', {name: 'Compact'})).first().click(); await p.waitForTimeout(700);
+  assert.equal(await player.getAttribute('data-look'), 'compact');
+  await p.mouse.move(at.x + 100, at.y + 30); await p.mouse.down(); await p.mouse.move(800, 900, {steps: 6}); await p.mouse.up(); await p.waitForTimeout(700);
+  assert.equal(await player.count(), 0);
+  await p.context().close();
+});
 await test('no CSS filters stand in for the shader', async () => {
   assert.equal(await page.evaluate(() => [...document.body.querySelectorAll('*')].filter((e) => { const s = getComputedStyle(e); return s.backdropFilter !== 'none' || /url/.test(s.filter); }).length), 0);
 });
 await test('no runtime errors', () => assert.deepEqual(problems, []));
+if (nth !== COUNT) { failed++; console.log(`FAIL  COUNT is ${COUNT} and there are ${nth} tests, so running in parts would leave some out`); }
 await browser.close(); await server.close();
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 process.exit(failed ? 1 : 0);

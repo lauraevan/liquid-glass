@@ -13,7 +13,7 @@ function Bench() {
   return (
     <LiquidGlassProvider scheme={q.has('dark') ? 'dark' : 'light'} level={Number(q.get('level') ?? 0.5)} contained style={{height: '100%'}}>
       {src ? <img src={src} alt="" style={{position: 'absolute', inset: 0, width: '100%', height: '100%'}} /> : <div style={{position: 'absolute', inset: 0, background: `#${q.get('page') ?? '7a6a60'}`}} />}
-      <button type="button" onClick={() => setOpen(true)}>Open</button><output>{said}</output>
+      <button type="button" style={{position: 'relative'}} onClick={() => setOpen(true)}>Open</button><output>{said}</output>
       <AppLauncher siri={q.has('siri')} open={open} onOpenChange={setOpen} apps={apps.map((a) => ({...a, onOpen: () => setSaid(`opened ${a.name}`)}))} recent={work} categories={release} onAsk={(t) => setSaid(`asked ${t}`)} onBack={() => { setOpen(false); setSaid('back'); }} />
     </LiquidGlassProvider>
   );

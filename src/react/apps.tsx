@@ -42,7 +42,7 @@ export function AppLauncher({open, onOpenChange, apps, recent = [], categories: 
   const root = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement & HTMLTextAreaElement>(null), [pane, setPane] = useState<HTMLDivElement | null>(null);
   const [text, setText] = useState(''), [category, setCategory] = useState<string>(), [view, setView] = useState(defaultView), [phones, setPhones] = useState(true), [at, setAt] = useState(-1), [cols, setCols] = useState(7);
   const id = useId(), chosen = useRef(false);
-  useModal(root, open && mounted, () => onOpenChange(false));
+  useModal(root, open && mounted && !!pane, () => onOpenChange(false));
   useEffect(() => { if (open) { setText(''); setCategory(undefined); setAt(-1); } }, [open]);
   useIsoLayoutEffect(() => {
     if (!pane) return;

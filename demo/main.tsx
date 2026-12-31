@@ -15,6 +15,7 @@ import * as F from './solid';
 import {APPS} from './apps';
 import {AppsIcon, CATEGORIES, launcherApps, RECENT} from './launcher';
 import {S} from './symbols';
+import {Tarn, type Scene} from './tarn';
 import '../src/styles/index.css';
 import './demo.css';
 
@@ -317,6 +318,9 @@ function Album({index, colour}: {index: number; colour: string}) {
 const GALLERY: {title: string; items: Entry[]}[] = [
   {title: 'In use', items: [
     {id: 'music', title: 'Music', icon: <F.MusicNotes />, colour: 'var(--lg-pink)'}, {id: 'podcasts', title: 'Podcasts', icon: <F.MusicNotes />, colour: 'var(--lg-purple)'}, {id: 'browser', title: 'Browser', icon: <F.AppWindow />, colour: 'var(--lg-blue)'}, {id: 'lock-screen', title: 'Lock Screen', icon: <F.LockKey />, colour: 'var(--lg-indigo)'}, {id: 'ios-controls', title: 'Control Center', icon: <F.ToggleRight />, colour: 'var(--lg-gray)'}, {id: 'mac', title: 'Mac Desktop', icon: <F.Laptop />, colour: 'var(--lg-blue)'}, {id: 'control-center', title: 'Mac Control Center', icon: <F.Faders />, colour: 'var(--lg-gray)'}]},
+  {title: 'Tarn OS', items: [
+    {id: 'tarn', title: 'Desktop', icon: <F.AppWindow />, colour: 'var(--lg-indigo)'}, {id: 'tarn-island', title: 'Dynamic Island', icon: <F.Rectangle />, colour: '#1c1c1e'},
+    {id: 'tarn-dock', title: 'App Dock', icon: <F.SquaresFour />, colour: 'var(--lg-purple)'}, {id: 'tarn-player', title: 'Floating Player', icon: <F.MusicNotes />, colour: 'var(--lg-pink)'}]},
   {title: 'Glass', items: [
     {id: 'siri', title: 'Siri', icon: <F.Sparkle />, colour: 'var(--lg-purple)', wall: walls.trees},
     {id: 'glass', title: 'Glass', icon: <F.Drop />, colour: 'var(--lg-blue)', card: 'Glass', wall: walls.boat}, {id: 'merging', title: 'Glass Container', icon: <F.CirclesThree />, colour: 'var(--lg-blue)', card: 'GlassContainer', wall: walls.water}]},
@@ -353,6 +357,7 @@ function Page({entry, scheme, onBack, siri, setSiri}: {entry: Entry; scheme: Sch
       <header className="d-bar">{back}<h2>Siri</h2></header>
     </div>
   );
+  if (entry.id.startsWith('tarn')) return <Tarn key={entry.id} scene={entry.id as Scene} apps={LAUNCH}>{back}</Tarn>;
   if (entry.id === 'podcasts') return <Full.Provider value><PodcastPhone scheme={scheme} />{back}</Full.Provider>;
   if (entry.id === 'browser') return <Full.Provider value><BrowserPhone scheme={scheme} />{back}</Full.Provider>;
   if (entry.id === 'music') return <Full.Provider value><MusicPhone scheme={scheme} />{back}</Full.Provider>;
