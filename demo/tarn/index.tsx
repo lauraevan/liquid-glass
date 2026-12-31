@@ -46,7 +46,7 @@ function Wall() {
 }
 const SHOW: [string, number, number, Look][] = (['full', 'half', 'square', 'lyrics', 'compact'] as const).map((k, i) => [k, [0, 0, 6, 1, 0][i], [54, 65, 23, 38, 40][i], {cover: k === 'half' ? 'half' : 'full', colour: true, compact: k === 'compact', square: k === 'square', lyrics: k === 'lyrics'}]);
 function Sample({name, track, pos, look: first}: {name: string; track: number; pos: number; look: Look}) { const deck = useOwnDeck(track, pos), [look, setLook] = useState(first); return <div data-sample={name}><Face deck={deck} look={look} onLyrics={() => setLook((l) => ({...l, compact: false, square: false, lyrics: !l.lyrics}))} onExpand={() => set({full: true})} /></div>; }
-const Gallery = () => <div className="t-gallery"><header><h3>Floating Music Player</h3><p>Pull it out of the island or the Dock,<br />in any of its looks. Now with lyrics.</p></header>{SHOW.map(([name, track, pos, look]) => <Sample key={name} {...{name, track, pos, look}} />)}</div>;
+const Gallery = () => <div className="t-gallery"><header><h3>Floating Music Player</h3><p>Pull it out of the island or the Dock,{' '}<br />in any of its looks. Now with lyrics.</p></header>{SHOW.map(([name, track, pos, look]) => <Sample key={name} {...{name, track, pos, look}} />)}</div>;
 
 function Desk({scene, children}: {scene: Scene; children?: ReactNode}) {
   const room = useRoom(), popover = useTarn((s) => s.popover), launcher = useTarn((s) => s.launcher), full = useTarn((s) => s.full), windows = useTarn((s) => s.windows), widgets = useTarn((s) => s.widgets);
