@@ -20,7 +20,7 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
 let failed = 0;
-const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 70;
+const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 72;
 let nth = 0;
 const test = async (name, fn) => {
   const at = nth++;
@@ -674,7 +674,7 @@ await test('the Tarn dock measures 1189 x 105, and a widget grows a panel out of
 await test('the Tarn island opens under the pointer to 1070 x 232 and closes behind it', async () => {
   const p = await tarn('tarn'), open = () => p.locator('body .t-island').first().evaluate((e) => [e.dataset.open !== undefined, e.querySelector('.t-notch').offsetWidth, e.querySelector('.t-notch').offsetHeight]);
   assert.equal((await open())[0], false);
-  await p.mouse.move(340 + 650, 20); await p.waitForTimeout(900);
+  await p.mouse.move(820, 20); await p.waitForTimeout(900);
   assert.deepEqual(await open(), [true, 1070, 232]);
   await p.mouse.move(700, 600); await p.waitForTimeout(900);
   assert.equal((await open())[0], false);
@@ -695,6 +695,18 @@ await test('the Tarn player comes off the dock, changes its look from its menu, 
   assert.equal(await player.getAttribute('data-look'), 'compact');
   await p.mouse.move(at.x + 100, at.y + 30); await p.mouse.down(); await p.mouse.move(800, 900, {steps: 6}); await p.mouse.up(); await p.waitForTimeout(700);
   assert.equal(await player.count(), 0);
+  await p.context().close();
+});
+await test('glass does not show what a clip-path cuts away', async () => {
+  const p = await glassBench('', 1), take = () => pixels(p, [[200, 200], [60, 290], [330, 130]]), before = await take();
+  await p.evaluate(() => { const e = document.createElement('div'); e.style.cssText = 'position:absolute;inset:0;background:#000;clip-path:path("M0 860H60V874H0Z")'; document.querySelector('#Regular').parentElement.prepend(e); });
+  await p.waitForTimeout(700); const after = await take(); await p.close();
+  before.forEach((c, i) => c.forEach((v, n) => assert.ok(Math.abs(v - after[i][n]) <= 6, `${c} became ${after[i]}`)));
+});
+await test('Tarn takes the whole window, and its Back button brings the list again', async () => {
+  const p = await tarn('tarn', {width: 1360, height: 860}), wide = () => p.locator('body .t-desk').first().evaluate((e) => e.offsetWidth);
+  assert.equal(await wide(), 1360);
+  await p.locator('body .t-exit').first().click(); await p.locator('body .d-list').first().waitFor();
   await p.context().close();
 });
 await test('no CSS filters stand in for the shader', async () => {

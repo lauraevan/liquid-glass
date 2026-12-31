@@ -137,6 +137,8 @@ export class Painter {
     if (turn && w) [r, k] = upright(r, w, h, turn);
     g.save();
     if (!root) g.globalAlpha *= l.opacity;
+    const cut = (el as HTMLElement).style?.clipPath;
+    if (cut?.startsWith('path(') && !turn) { const at = new Path2D(), m = new DOMMatrix().translate(r.left, r.top).scale(k); at.addPath(new Path2D(cut.slice(cut.indexOf('"') + 1, cut.lastIndexOf('"'))), m); g.clip(at); }
     if (near && r.width && r.height) {
       // A glass host shows only its glass. A layer of the page, like a window or a dimmer, brings its own background.
       const layerRoot = root && el !== document.body && !el.hasAttribute('data-lg-layer');

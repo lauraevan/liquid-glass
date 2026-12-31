@@ -125,6 +125,6 @@ npm run build
 npm test        # `node tests/run.mjs --part=1/3` runs a third; runs both ways of drawing the page; needs Chromium 157 or later; set CHROMIUM_PATH to choose one
 ```
 
-`demo/tarn` is Tarn OS, a small web desktop built on the library: an island at the top edge, a dock of widgets whose panels grow out of the bar, a floating music player in several looks, wallpapers drawn in code, and a launcher. Its state is in `store.ts`; the music has no sound, and the weather, sales and sensor figures are samples, so connect your own there.
+`demo/tarn` is Tarn OS, a small web desktop built on the library: an island at the top edge, a dock of widgets whose panels grow out of the bar, a floating music player in several looks, wallpapers drawn in code, and a launcher. Its state is in `store.ts`; the music has no sound, and the weather, sales and sensor figures are samples, so connect your own there. The marks of real apps in `demo/tarn/brands.ts` come from the CC0 `gilbarbara/logos` set and stay the property of their owners.
 
 The demo shows public domain (CC0) works from the [Art Institute of Chicago](https://www.artic.edu/open-access/open-access-images).

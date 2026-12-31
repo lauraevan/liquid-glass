@@ -14,19 +14,25 @@ export const Night = make(44, 46, <g fill="none" stroke="currentColor" strokeWid
 /** The mark of Tarn: a small lake below a ridge. */
 export const Mark = make(100, 100, <><path fill="#dff1ff" d="M8 56 34 24c2-2.500 5-2.500 7 0l11 14 7-8c2-2.300 5-2.300 7 0l26 26z" /><path fill="#0b3f8c" opacity=".35" d="M37.500 22.200 41 24l11 14-7 18H34z" /><path fill="#fff" d="M8 61h84c-2 14-20 23-42 23S10 75 8 61z" opacity=".92" /><path d="M24 69h30M40 76h28" stroke="#1d7ae8" strokeWidth="3.200" strokeLinecap="round" /></>);
 
-const CAT = ['......rrrrrw......', '....rrrrrrrww.....', '...rrrrrrrr.......', '..rrrrrrrrr.......', '.wwwwwwwwwwww.....', '.wwwwwwwwwwww.....', '..gggggggggg......', '.ggggggggggggg....', '.gkkggggggkkgg....', '.gkkggkkggkkgg....', '.gggggkkgggggg....', '..gggkggkgggg.....', '...rrrrrrrrr....gg', '..rrrwrrrwrrr..ggg', '..rrrrwrwrrrr.gg..', '..rrrrrwrrrrrggg..', '..gggrrrrrgggg....', '..gg.gg..gg.gg....'];
-const INK: Record<string, string> = {r: '#d3213a', w: '#fff', k: '#15161c', g: '#e6e8ef'};
-/** A cat of our own, in 18 x 18. It wears the hat in December only. */
+/** Rows of the cat, as colour, first row, and spans of cells. A thin dark line is drawn round the whole of it. */
+type Rows = [string, number, [number, number][][]];
+const same = (n: number, ...s: [number, number][]) => Array.from({length: n}, () => s);
+const HAT: Rows[] = [
+  ['#d0243c', 1, [[[13, 21]], [[11, 21]], [[10, 22]], [[8, 21]], [[7, 21]], [[6, 21]], [[5, 21]]]], ['#9d1a30', 3, [[[19, 21]], [[18, 21]], [[19, 21]], [[18, 20]], [[17, 21]]]],
+  ['#fff', 0, [[[21, 26]], [[21, 26]], [[22, 26]], [[23, 25]]]], ['#fff', 8, [[[2, 20]], [[0, 20]], [[0, 27]], [[0, 27]], [[0, 5], [20, 26]]]], 
+];
+const EARS: Rows[] = [['#fff', 5, [[[3, 5], [20, 22]], [[3, 7], [18, 22]], [[2, 8], [17, 23]], [[2, 23]], [[2, 23]], [[1, 24]], [[1, 24]], [[1, 24]]]], ['#f2b3bb', 7, [[[4, 6], [19, 21]], [[4, 6], [19, 21]]]]];
+const BODY: Rows[] = [
+  ['#fff', 12, [...same(6, [1, 24]), [[2, 23]], [[3, 22]], [[5, 20]], [[6, 19]]]], ['#cfe0ea', 12, [[[5, 21]], [[2, 5], [20, 23]]]], ['#f4e3a4', 14, [[[9, 10], [18, 19]]]], ['#f6c6cb', 17, [[[4, 7], [18, 21]]]],
+  ['#15161c', 16, [[[12, 14]], [[11, 12], [14, 15]], [[11, 12], [14, 15]]]], ['#2e4a43', 22, [[[7, 18]]]],
+  ['#c9223b', 23, [[[6, 19]], [[5, 20]], [[4, 21]], [[4, 21]], [[4, 21]], [[4, 21]], [[4, 21]], [[5, 20]]]], ['#fff', 24, [[[8, 9], [13, 15]], [[8, 10], [12, 14]], [[9, 13]], [[11, 14], [16, 17]], [[12, 17]], [[12, 13], [15, 16]]]],
+  ['#6b1626', 30, [[[5, 8], [17, 20]]]], ['#fff', 31, [[[4, 7], [9, 12], [13, 16], [18, 21]], [[4, 7], [9, 12], [13, 16], [18, 21]], [[5, 7], [10, 12], [13, 15], [18, 20]], [[4, 7], [9, 12], [13, 16], [18, 21]]]],
+  ['#fff', 27, [[[30, 33]], [[28, 33]], [[28, 34]], [[26, 32]], [[26, 31]], [[24, 30]], [[22, 28]], [[22, 27]]]], ['#cfe0e9', 28, [[[31, 33]], [[29, 30]], [[28, 30]], [[26, 27]], [[26, 28]], [[23, 25]], [[24, 26]]]],
+];
+const OPEN: Rows[] = [['#15161c', 13, same(3, [8, 9], [17, 18])]], SHUT: Rows[] = [['#15161c', 15, [[[7, 10], [16, 19]]]]];
+const cells = (rows: Rows[], grow = 0) => rows.map(([, y, r]) => r.map((l, i) => l.map(([a, b]) => `M${a - grow} ${y + i - grow}H${b + grow}V${y + i + 1 + grow}H${a - grow}z`).join('')).join('')).join('');
+/** A cat of our own, in small squares. It wears the hat in December only. */
 export function Cat({hat, blink}: {hat: boolean; blink: boolean}) {
-  return (
-    <svg viewBox="-0.5 0 19 18.4" shapeRendering="crispEdges" aria-hidden style={{width: u(72), height: u(70)}}>
-      {CAT.flatMap((row, y) => [...row].map((c, x) => {
-        if (c === '.') return null;
-        if (!hat && y < 6) { const ear = x > 1 && x < 12 && (y === 5 || (y > 2 && Math.abs(x - 6.5) > 5.4 - (y - 3))) && (y === 5 || Math.abs(x - 6.5) > 2.4); return ear ? <rect key={`${x} ${y}`} x={x} y={y} width="1.02" height="1.02" fill={INK.g} /> : null; }
-        const eye = y === 8 && c === 'k', shut = blink && y === 9 && c === 'k' && (x < 5 || x > 8);
-        if (shut) c = 'g';
-        return <rect key={`${x} ${y}`} x={x} y={eye && blink ? y + 0.6 : y} width="1.02" height={eye && blink ? 0.42 : 1.02} fill={INK[c]} />;
-      }))}
-    </svg>
-  );
+  const all = [...(hat ? [] : EARS), ...BODY, ...(hat ? HAT : [])];
+  return <svg viewBox="-1 -1 36 37" shapeRendering="crispEdges" aria-hidden style={{width: u(72), height: u(74)}}><path d={cells(all, 0.9)} fill="#0b0c13" />{[...all, ...(blink ? SHUT : OPEN)].map((r, i) => <path key={i} d={cells([r])} fill={r[0]} />)}</svg>;
 }

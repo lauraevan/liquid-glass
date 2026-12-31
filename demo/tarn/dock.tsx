@@ -12,7 +12,7 @@ import {clock, drag, set, TRACKS, useNow, useTarn, WIDGETS, type WidgetId} from 
 export const DOCKS: Record<string, WidgetId[]> = {Everyday: WIDGETS, Studio: ['clock', 'music', 'weather', 'glow', 'rings', 'date', 'apps', 'files', 'stack'], Business: ['date', 'clock', 'sales', 'weather', 'music', 'apps', 'files']};
 const NAMES: Record<WidgetId, string> = {clock: 'Clock', music: 'Music', pet: 'Mochi', date: 'Calendar', stack: 'Recent files', apps: 'Folder', files: 'Tarn', focus: 'Focus', weather: 'Weather', glow: 'Glowing', rings: 'Sensors', sales: 'Sales'};
 const WIDTHS: Partial<Record<WidgetId, number>> = {music: 276, focus: 274, weather: 172, sales: 262, rings: 183, glow: 226, stack: 101};
-const TALL = 420, STACK = [0, 6, 4];
+const TALL = 420, STACK = [3, 0, 4];
 
 function MusicTile() {
   const deck = useDeck(), t = TRACKS[deck.track];

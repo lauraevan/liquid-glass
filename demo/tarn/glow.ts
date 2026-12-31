@@ -20,7 +20,8 @@ const lights = (ground: string, l: [number, number, number, number, string][]) =
 const {sin, cos, exp} = Math;
 const GLOWS: Record<string, (x: number, y: number) => RGB> = {
   Aurora: ribbon([[0, '#0b0a5c'], [0.34, '#1c12a8'], [0.5, '#7a3df0'], [0.62, '#d07be8'], [0.74, '#4a2aa0'], [1, '#0c0838']], (x, y) => 0.2 + x * 0.75 - (y - 0.4) * 0.5 + 0.16 * sin(y * 4.6 + 0.6)),
-  Silk: ribbon([[0, '#0a0b3c'], [0.16, '#1a1060'], [0.3, '#e24ce6'], [0.4, '#f55cf4'], [0.5, '#2a3fe0'], [0.6, '#6f9cff'], [0.7, '#1674ff'], [0.86, '#0a62f0'], [1, '#0a3cae']], (x, y) => 0.52 + (x - 0.42) * 0.72 - (y - 0.4) * 0.62 + 0.13 * sin(y * 5.4 + 1.1) + 0.05 * sin(x * 4)),
+  // Two bands that come down from the top left, turn, and run out to the right.
+  Silk: ribbon([[0, '#050a2e'], [0.13, '#0c0f4a'], [0.27, '#b23bc4'], [0.36, '#f24fee'], [0.43, '#c545dc'], [0.55, '#2a2a9c'], [0.63, '#6a97fb'], [0.68, '#5a90fb'], [0.77, '#0d62f2'], [1, '#0550dc']], (x, y) => 0.64 + (x - 0.36 - 1.5 * (y - 0.13) ** 2 - 0.05 * y) * 0.86),
   Prism: ribbon([[0, '#0a86b4'], [0.24, '#16a6d8'], [0.42, '#8a9aa4'], [0.54, '#ffa78f'], [0.66, '#f7643a'], [0.8, '#7a6e60'], [1, '#f08a2c']], (x, y) => 0.08 + x * 0.82 + 0.13 * sin(y * 4 + 0.4), (x, y) => 1 - 0.5 * clamp(y - 0.45) * (1.25 - x) + 0.28 * exp(-(((y - 0.8 + x * 0.1) / 0.04) ** 2)) * (1 - x * 0.6)),
   Ember: ribbon([[0, '#4a0c10'], [0.3, '#a81c22'], [0.5, '#e0453c'], [0.57, '#ffb45c'], [0.64, '#c4282c'], [1, '#5c0f16']], (x, y) => y * 0.9 + 0.1 * sin(x * 5 + 0.6) + 0.04 * sin(x * 11)),
   Lagoon: lights('#04342c', [[0.62, 0.62, 0.3, 0.42, '#4ccf3a'], [0.1, 0.85, 0.26, 0.4, '#36c08c'], [0.92, 0.12, 0.22, 0.3, '#e8a13a'], [0.35, 0.1, 0.35, 0.3, '#0c5a4c']]),
@@ -38,7 +39,7 @@ const made = new Map<string, string>();
 export function glow(name: string, small = false): string {
   const key = name + small, had = made.get(key);
   if (had) return had;
-  const f = GLOWS[name] ?? LIGHTS[name] ?? GLOWS.Silk, w = small ? 110 : 384, h = small ? 72 : 240;
+  const f = GLOWS[name] ?? LIGHTS[name] ?? GLOWS.Silk, w = small ? 110 : 480, h = small ? 72 : 300;
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d')!, d = x.createImageData(w, h);
   for (let i = 0, j = 0; j < h; j++) for (let k = 0; k < w; k++, i += 4) { const p = f(k / w, j / h), n = Math.random() - 0.5; d.data[i] = p[0] + n; d.data[i + 1] = p[1] + n; d.data[i + 2] = p[2] + n; d.data[i + 3] = 255; }
@@ -51,11 +52,11 @@ let speck = '';
 /** Film grain, as a tile. */
 export function grain(): string {
   if (speck) return speck;
-  const c = document.createElement('canvas'); c.width = c.height = 220;
-  const x = c.getContext('2d')!, d = x.createImageData(220, 220);
+  const c = document.createElement('canvas'); c.width = c.height = 440;
+  const x = c.getContext('2d')!, d = x.createImageData(440, 440);
   for (let i = 0; i < d.data.length; i += 4) { const v = Math.random(); d.data[i] = d.data[i + 1] = d.data[i + 2] = v < 0.5 ? 0 : 255; d.data[i + 3] = Math.abs(v - 0.5) * 120; }
   x.putImageData(d, 0, 0);
-  return (speck = `url("${c.toDataURL()}")`);
+  return (speck = `url("${c.toDataURL()}") 0 0 / ${440 / Math.min(2, Math.max(1, devicePixelRatio))}px`);
 }
 /** Turns a picture into rows of small rings on black, larger where it is brighter. */
 export async function rings(src: string, step: number, w = 1280, h = 800): Promise<string> {

@@ -319,7 +319,7 @@ const GALLERY: {title: string; items: Entry[]}[] = [
   {title: 'In use', items: [
     {id: 'music', title: 'Music', icon: <F.MusicNotes />, colour: 'var(--lg-pink)'}, {id: 'podcasts', title: 'Podcasts', icon: <F.MusicNotes />, colour: 'var(--lg-purple)'}, {id: 'browser', title: 'Browser', icon: <F.AppWindow />, colour: 'var(--lg-blue)'}, {id: 'lock-screen', title: 'Lock Screen', icon: <F.LockKey />, colour: 'var(--lg-indigo)'}, {id: 'ios-controls', title: 'Control Center', icon: <F.ToggleRight />, colour: 'var(--lg-gray)'}, {id: 'mac', title: 'Mac Desktop', icon: <F.Laptop />, colour: 'var(--lg-blue)'}, {id: 'control-center', title: 'Mac Control Center', icon: <F.Faders />, colour: 'var(--lg-gray)'}]},
   {title: 'Tarn OS', items: [
-    {id: 'tarn', title: 'Desktop', icon: <F.AppWindow />, colour: 'var(--lg-indigo)'}, {id: 'tarn-island', title: 'Dynamic Island', icon: <F.Rectangle />, colour: '#1c1c1e'},
+    {id: 'tarn', title: 'Desktop', icon: <svg viewBox="6 18 88 68" width="20" fill="#fff"><path d="M8 56 34 24c2-2.500 5-2.500 7 0l11 14 7-8c2-2.300 5-2.300 7 0l26 26zM8 62h84c-2 14-20 22-42 22S10 76 8 62z" /></svg>, colour: 'var(--lg-indigo)'}, {id: 'tarn-island', title: 'Dynamic Island', icon: <span style={{width: 18, height: 6, borderRadius: 3, background: '#fff'}} />, colour: '#1c1c1e'},
     {id: 'tarn-dock', title: 'App Dock', icon: <F.SquaresFour />, colour: 'var(--lg-purple)'}, {id: 'tarn-player', title: 'Floating Player', icon: <F.MusicNotes />, colour: 'var(--lg-pink)'}]},
   {title: 'Glass', items: [
     {id: 'siri', title: 'Siri', icon: <F.Sparkle />, colour: 'var(--lg-purple)', wall: walls.trees},
@@ -357,7 +357,7 @@ function Page({entry, scheme, onBack, siri, setSiri}: {entry: Entry; scheme: Sch
       <header className="d-bar">{back}<h2>Siri</h2></header>
     </div>
   );
-  if (entry.id.startsWith('tarn')) return <Tarn key={entry.id} scene={entry.id as Scene} apps={LAUNCH}>{back}</Tarn>;
+  if (entry.id.startsWith('tarn')) return <Tarn key={entry.id} scene={entry.id as Scene} apps={LAUNCH}>{onBack && <button type="button" className="t-exit" aria-label="Back" onClick={onBack}><Icons.chevronLeft strokeWidth={2.6} /></button>}</Tarn>;
   if (entry.id === 'podcasts') return <Full.Provider value><PodcastPhone scheme={scheme} />{back}</Full.Provider>;
   if (entry.id === 'browser') return <Full.Provider value><BrowserPhone scheme={scheme} />{back}</Full.Provider>;
   if (entry.id === 'music') return <Full.Provider value><MusicPhone scheme={scheme} />{back}</Full.Provider>;
@@ -386,11 +386,11 @@ function App() {
   const [moving, setMoving] = useState(false);
   useEffect(() => { if (!moving) return; const t = setTimeout(() => { setMoving(false); setLeaving(undefined); }, 340); return () => clearTimeout(t); }, [moving, entry]);
   const go = (e?: Entry) => { if (!wide) { setLeaving(e ? undefined : entry); setMoving(true); } at.current = list.current?.scrollTop ?? at.current; setEntry(e); try { history.replaceState(null, '', e ? `#${e.id}` : '#'); } catch { /* the address is only a convenience */ } };
-  const shown = entry ?? (wide ? ENTRIES[4] : undefined);
+  const shown = entry ?? (wide ? ENTRIES[4] : undefined), alone = !!entry?.id.startsWith('tarn'); // Tarn takes the whole window.
   useEffect(() => { if (list.current && !wide) list.current.scrollTop = at.current; }, [entry]);
   return (
     <LiquidGlassProvider scheme={scheme} level={level} contained className="d-app">
-      {(wide || !shown || moving) && (
+      {((wide && !alone) || !shown || (moving && !wide)) && (
         <div className="d-list" ref={list} data-moving={moving ? (entry ? 'out' : 'in') : undefined} inert={moving && !!entry}>
           <h1>Liquid Glass</h1>
           <List style={{background: 'none'}}>
@@ -403,7 +403,7 @@ function App() {
           <p className="d-credit">Paintings from the Art Institute of Chicago, public domain</p>
         </div>
       )}
-      {(shown ?? leaving) && <main key={(shown ?? leaving)!.id} className="d-detail" data-push={!wide && moving ? (shown ? 'in' : 'out') : undefined}><Page entry={(shown ?? leaving)!} scheme={scheme} siri={siri} setSiri={setSiri} onBack={wide ? undefined : () => go()} /></main>}
+      {(shown ?? leaving) && <main key={(shown ?? leaving)!.id} className="d-detail" data-push={!wide && moving ? (shown ? 'in' : 'out') : undefined}><Page entry={(shown ?? leaving)!} scheme={scheme} siri={siri} setSiri={setSiri} onBack={wide && !alone ? undefined : () => go()} /></main>}
       <Siri open={!!siri.orb} onOpenChange={(o) => setSiri({orb: o})} level={siri.speak ? voice : 0} />
       <Ask open={!!siri.ask} onOpenChange={(o) => setSiri({ask: o})} onDictate={() => setSiri({orb: true, speak: true})} said={siri.said} onShowApps={() => setSiri({apps: true})} search={(q) => ENTRIES.filter((e) => q.toLowerCase().split(/\W+/).some((w) => w.length > 1 && e.title.toLowerCase().split(' ').some((t) => t.startsWith(w)))).sort((x, y) => Number(y.title.toLowerCase().startsWith(q.toLowerCase())) - Number(x.title.toLowerCase().startsWith(q.toLowerCase()))).map((e) => ({id: e.id, title: e.title, subtitle: 'Screen', icon: <span className="d-found" style={{background: e.colour}}>{e.icon}</span>, onSelect: () => go(e)}))} />
       <AppLauncher siri={siri.apps !== 'plain'} open={!!siri.apps} onOpenChange={(o) => setSiri(o ? {apps: true} : {})} apps={LAUNCH} recent={RECENT} categories={CATEGORIES} onBack={() => setSiri({ask: true})} onAsk={(said) => setSiri({ask: true, said})} />

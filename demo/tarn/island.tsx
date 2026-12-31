@@ -12,7 +12,7 @@ import {clock, copy, drag, set, TRACKS, useTarn} from './store';
 
 type Tab = 'Home' | 'Shelf' | 'Clipboard' | 'Timer' | 'Settings';
 const LEFT: [Tab, typeof HouseIcon][] = [['Home', HouseIcon], ['Shelf', TrayIcon], ['Clipboard', CopyIcon], ['Timer', TimerIcon]];
-const SIX = ['Notes', 'Movies', 'Paint', 'Photos', 'Maps', 'Shortcuts'];
+const SIX = ['VS Code', 'Netflix', 'Figma', 'Spotify', 'Cursor', 'Arc'];
 
 function Tune({onPull}: {onPull: (e: React.PointerEvent) => void}) {
   const deck = useDeck(), t = TRACKS[deck.track];
@@ -64,7 +64,7 @@ export function Island({first}: {/** Opens by itself. */ first?: boolean}) {
       onDragOver={(e) => { if (!e.dataTransfer.types.includes('Files')) return; e.preventDefault(); clearTimeout(timer.current); setTab('Shelf'); setOpen(true); setOver(true); }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setOver(false); const add = [...e.dataTransfer.files].map((f) => ({name: f.name, url: URL.createObjectURL(f)})); set((s) => ({shelf: [...add, ...s.shelf]})); }}>
       <div className="t-island-skin" ref={skin} style={{height: H + 30 * k}}>
-        <button type="button" className="t-pill" aria-label="Open the island" aria-expanded={open} tabIndex={open ? -1 : 0} style={{width: (word ? 300 : 138) * k}} onClick={() => { clearTimeout(timer.current); setOpen(true); }}><Dial /><span aria-live="polite">{word}</span>{note ? <Check /> : <Bars on={playing} />}</button>
+        <button type="button" className="t-pill" aria-label="Open the island" aria-expanded={open} tabIndex={open ? -1 : 0} style={{width: (word ? 300 : 138) * k}} onClick={() => { clearTimeout(timer.current); setOpen(true); }}><Dial small /><span aria-live="polite">{word}</span>{note ? <Check /> : <Bars on={playing} />}</button>
         <div className="t-notch" style={{width: W, height: H}} inert={!open} data-over={over || undefined}>
           <nav>{LEFT.map(([t, I]) => <button type="button" key={t} aria-label={t} aria-pressed={tab === t} onClick={() => setTab(t)}><I weight="fill" /></button>)}<span /><button type="button" aria-label="Wallpaper" onClick={() => { set({popover: 'glow'}); setOpen(false); }}><ImageSquareIcon weight="fill" /></button><button type="button" aria-label="Settings" aria-pressed={tab === 'Settings'} onClick={() => setTab('Settings')}><GearSixIcon weight="fill" /></button></nav>
           <div key={tab} data-tab={tab}>{tab === 'Home' ? <>

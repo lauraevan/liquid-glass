@@ -42,7 +42,7 @@ function AppWindow({name, order, onFront}: {name: string; order: number; onFront
 function Wall() {
   const wall = useWall(), strength = useTarn((s) => s.grain), dim = useTarn((s) => s.dim), [layers, setLayers] = useState([wall]);
   useEffect(() => { if (layers[layers.length - 1] === wall) return; setLayers((l) => [...l.slice(-1), wall]); const t = setTimeout(() => setLayers([wall]), 460); return () => clearTimeout(t); }, [wall]);
-  return <div className="t-wall">{layers.map((l, i) => <i key={l.slice(0, 40) + l.length} data-in={i ? '' : undefined} style={{background: l}} />)}<i style={{background: grain(), opacity: strength * 0.42}} /><i style={{background: '#000', opacity: dim}} /></div>;
+  return <div className="t-wall">{layers.map((l, i) => <i key={l.slice(0, 40) + l.length} data-in={i ? '' : undefined} style={{background: l}} />)}<i style={{background: grain(), opacity: strength * 0.6}} /><i style={{background: '#000', opacity: dim}} /></div>;
 }
 const SHOW: [string, number, number, Look][] = (['full', 'half', 'square', 'lyrics', 'compact'] as const).map((k, i) => [k, [0, 0, 6, 1, 0][i], [54, 65, 23, 38, 40][i], {cover: k === 'half' ? 'half' : 'full', colour: true, compact: k === 'compact', square: k === 'square', lyrics: k === 'lyrics'}]);
 function Sample({name, track, pos, look: first}: {name: string; track: number; pos: number; look: Look}) { const deck = useOwnDeck(track, pos), [look, setLook] = useState(first); return <div data-sample={name}><Face deck={deck} look={look} onLyrics={() => setLook((l) => ({...l, compact: false, square: false, lyrics: !l.lyrics}))} onExpand={() => set({full: true})} /></div>; }

@@ -20,8 +20,8 @@ export const LYRICS = ['The morning opens wide', 'Slow light on the water', '♪
 export const WIDGETS: WidgetId[] = ['clock', 'music', 'pet', 'date', 'stack', 'apps', 'files', 'focus'];
 
 let state: TarnState = {
-  track: 0, playing: true, pos: 54, volume: 0.6, shuffle: false,
-  player: true, at: null, cover: 'minimal', colour: true, compact: false, square: false, lyrics: false, full: false,
+  track: 5, playing: true, pos: 54, volume: 0.6, shuffle: false,
+  player: true, at: null, cover: 'minimal', colour: false, compact: false, square: false, lyrics: false, full: false,
   wall: 'Silk', grain: 0.66, dim: 0, rings: null,
   widgets: WIDGETS, popover: null, launcher: false, windows: [],
   focus: {length: 1500, left: 1500, running: false, sessions: 0, spent: 0},

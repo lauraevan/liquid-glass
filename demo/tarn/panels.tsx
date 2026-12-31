@@ -63,7 +63,7 @@ export function FocusPanel() {
   const f = useTarn((s) => s.focus);
   return <div className="t-timer"><b>{clock(f.left)}</b><div role="group" aria-label="Length">{LENGTHS.map((m) => <button type="button" key={m} aria-pressed={f.length === m * 60} onClick={() => set({focus: {...f, length: m * 60, left: m * 60, running: false}})}>{m}</button>)}</div><div><button type="button" data-main="" onClick={() => set({focus: {...f, running: !f.running}})}>{f.running ? 'Pause' : 'Start'}</button><button type="button" onClick={() => set({focus: {...f, left: f.length, running: false}})}>Reset</button></div></div>;
 }
-export const FOLDER = ['Messages', 'Reminders', 'Browser', 'Shortcuts', 'Terminal', 'Translate', 'Stocks', 'Calculator', 'Voice Memos'];
+export const FOLDER = ['ChatGPT', 'Figma', 'VS Code', 'GitHub', 'Slack', 'Linear', 'Notion', 'Chrome', 'Spotify'];
 function AppsPanel() {
   const {open} = useRoom();
   return <div className="t-folder">{FOLDER.map((n) => <button type="button" key={n} onClick={() => open(n)}><Glyph name={n} size={56} /><span>{n}</span></button>)}</div>;
