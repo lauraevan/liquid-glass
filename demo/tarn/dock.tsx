@@ -2,21 +2,21 @@ import {useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type R
 import {ArrowLeft, ArrowRight, Cpu, MoonStar, Ellipsis, Settings, Shuffle, Sparkle, Thermometer} from 'lucide-react';
 import {ContextMenu, type MenuEntry} from '../../src';
 import {Cat, Forward, Mark, Pause, Play, Rewind} from './glyphs';
-import {ABSTRACT, glow} from './glow';
+import {ABSTRACT, glow, picture} from './glow';
 import {Marquee, Seek, useDeck} from './player';
 import {Command, FOLDER, PanelBody, PANELS} from './panels';
 import {Dial, Glyph, RoomContext, useRoom, useWall} from './parts';
-import {barPath, useSprings} from './shape';
+import {useSprings} from './shape';
 import {clock, drag, set, TRACKS, useNow, useTarn, WIDGETS, type WidgetId} from './store';
 
 export const DOCKS: Record<string, WidgetId[]> = {Everyday: WIDGETS, Studio: ['clock', 'music', 'weather', 'glow', 'rings', 'date', 'apps', 'files', 'stack'], Business: ['date', 'clock', 'sales', 'weather', 'music', 'apps', 'files']};
 const NAMES: Record<WidgetId, string> = {clock: 'Clock', music: 'Music', pet: 'Mochi', date: 'Calendar', stack: 'Recent files', apps: 'Folder', files: 'Tarn', focus: 'Focus', weather: 'Weather', glow: 'Glowing', rings: 'Sensors', sales: 'Sales'};
 const WIDTHS: Partial<Record<WidgetId, number>> = {music: 276, focus: 274, weather: 172, sales: 262, rings: 183, glow: 226, stack: 101};
-const TALL = 420, STACK = [3, 0, 4];
+const LAP = 26, CURVE = 20, STACK = [3, 0, 4], ART = TRACKS.map((t) => t.art);
 
 function MusicTile() {
   const deck = useDeck(), t = TRACKS[deck.track];
-  return <><i className="t-cover" style={{background: t.art}} /><Marquee className="t-name">{t.title}</Marquee><Marquee className="t-by">{t.artist}</Marquee><div className="t-times"><span>{clock(deck.pos)}</span><span>{clock(t.length)}</span></div><Seek deck={deck} />
+  return <><i key={t.title} className="t-cover" style={{background: t.art}} /><Marquee className="t-name">{t.title}</Marquee><Marquee className="t-by">{t.artist}</Marquee><div className="t-times"><span>{clock(deck.pos)}</span><span>{clock(t.length)}</span></div><Seek deck={deck} />
     <div className="t-four"><button type="button" aria-label="Shuffle" aria-pressed={deck.shuffle} onClick={deck.mix}><Shuffle /></button><button type="button" aria-label={deck.playing ? 'Pause' : 'Play'} onClick={deck.play}>{deck.playing ? <Pause size={11} /> : <Play size={12} />}</button><button type="button" aria-label="Previous" onClick={deck.previous}><Rewind size={22} /></button><button type="button" aria-label="Next" onClick={deck.next}><Forward size={22} /></button></div></>;
 }
 function DateTile() { const d = useNow(60000); return <><em>{d.toLocaleDateString('en', {weekday: 'short'})}</em><b>{d.getDate()}</b><span>{d.toLocaleDateString('en', {month: 'short'})}</span></>; }
@@ -46,18 +46,21 @@ function Tile({id}: {id: WidgetId}) {
 
 /** The bar of widgets. What a widget opens grows out of the bar itself. */
 export function TarnDock({first}: {/** A panel to start with. */ first?: WidgetId}) {
-  const room = useRoom(), widgets = useTarn((s) => s.widgets), wall = useWall(), rings = useTarn((s) => s.rings), popover = useTarn((s) => s.popover);
-  const [open, setOpen] = useState<WidgetId | null>(null), [body, setBody] = useState<{id: WidgetId; key: number}[]>([]), [wide, setWide] = useState(0), [ask, setAsk] = useState(false);
-  const row = useRef<HTMLDivElement>(null), skin = useRef<HTMLDivElement>(null), edge = useRef<SVGPathElement>(null), panel = useRef<HTMLDivElement>(null), timer = useRef(0), n = useRef(0), geo = useRef({W: 0, k: 1});
+  const room = useRoom(), widgets = useTarn((s) => s.widgets), wall = useWall(), popover = useTarn((s) => s.popover);
+  const [open, setOpen] = useState<WidgetId | null>(null), [body, setBody] = useState<{id: WidgetId; key: number; way: number}[]>([]), [wide, setWide] = useState(0), [ask, setAsk] = useState(false);
+  const row = useRef<HTMLDivElement>(null), skin = useRef<HTMLDivElement>(null), panel = useRef<HTMLDivElement>(null), left = useRef<HTMLElement>(null), right = useRef<HTMLElement>(null), timer = useRef(0), n = useRef(0), geo = useRef({W: 0, k: 1});
   // With a pointer the whole bar is always in view, a little smaller if it has to be. With a finger it scrolls.
   const long = widgets.reduce((n, id) => n + (WIDTHS[id] ?? 85) + 13, 7), k = room.touch ? room.u : Math.min(room.u, (room.w - 28) / long), H = 105 * k, W = Math.min(wide || long * k, room.w - 16);
   geo.current = {W, k};
+  // What shows through the dock is the wallpaper itself, so each part of it knows where in the room it lies.
+  const side = (room.w - W) / 2, line = room.h - 114 * k;
   const springs = useSprings({x0: 0, x1: 100, h: 0}, ({x0, x1, h}) => {
-    const {W, k} = geo.current, d = barPath(W, 105 * k, TALL * k, 24 * k, x0, x1, h, 22 * k, 20 * k), p = panel.current;
-    if (skin.current) skin.current.style.clipPath = `path("${d}")`;
-    edge.current?.setAttribute('d', d);
-    if (p) { p.style.transform = `translate(${x0.toFixed(2)}px, ${(TALL * k - h).toFixed(2)}px)`; p.style.width = `${(x1 - x0).toFixed(2)}px`; p.style.height = `${Math.max(0, h).toFixed(2)}px`; }
-  }, 0.3, 0.84);
+    const {W, k} = geo.current, p = panel.current, e = Math.max(0, h), c = CURVE * k, px = (n: number) => `${n.toFixed(1)}px`;
+    if (!p) return;
+    Object.assign(p.style, {visibility: e < 0.5 ? 'hidden' : 'visible', transform: `translate3d(${px(x0)}, 0, 0)`, width: px(x1 - x0), height: px(e + LAP * k), boxShadow: x0 < 0.5 ? 'inset 1px 0 rgb(255 255 255 / .17)' : W - x1 < 0.5 ? 'inset -1px 0 rgb(255 255 255 / .17)' : 'none', backgroundPosition: `0 0, ${px(-side - x0)} ${px(e - line)}`});
+    // The curves that fill the corners. Near an end of the bar they shrink away.
+    ([[left.current, x0 - c, x0], [right.current, x1, W - x1]] as const).forEach(([el, x, room]) => { if (el) Object.assign(el.style, {transform: `translate3d(${px(x)}, 0, 0) scale(${Math.max(0, Math.min(1, room / (34 * k), e / (2 * c))).toFixed(3)})`, backgroundPosition: `0 0, 0 0, ${px(-side - x)} ${px(c - line)}`}); });
+  }, 0.36, 0.74);
   useLayoutEffect(() => { const el = row.current!, fit = () => setWide(el.scrollWidth > el.clientWidth ? el.scrollWidth : [...el.children].reduce((w, c) => Math.max(w, (c as HTMLElement).offsetLeft + (c as HTMLElement).offsetWidth), 0) + 10 * geo.current.k); fit(); const o = new ResizeObserver(fit); [...el.children].forEach((c) => o.observe(c)); return () => o.disconnect(); }, [widgets, k]);
   const place = (id: WidgetId) => {
     const {W, k} = geo.current, tile = row.current?.querySelector<HTMLElement>(`[data-widget="${id}"]`), size = PANELS[id];
@@ -69,13 +72,14 @@ export function TarnDock({first}: {/** A panel to start with. */ first?: WidgetI
     return {x0: x, x1: x + w, h: size[1] * k};
   };
   useEffect(() => {
-    if (!open) { springs.to({h: 0}); setBody((b) => b.slice(-1)); const t = setTimeout(() => setBody([]), 260); return () => clearTimeout(t); }
+    if (!open) { springs.to({h: 0}); setBody((b) => b.slice(-1)); const t = setTimeout(() => setBody([]), 320); return () => clearTimeout(t); }
     const to = place(open);
     if (!to) return setOpen(null);
-    if (springs.read().h < 2) springs.jump({x0: to.x0, x1: to.x1}); else springs.to({x0: to.x0, x1: to.x1});
+    const from = springs.read(), way = from.h < 2 ? 0 : Math.sign(to.x0 + to.x1 - from.x0 - from.x1);
+    if (from.h < 2) springs.jump({x0: to.x0, x1: to.x1}); else springs.to({x0: to.x0, x1: to.x1});
     springs.to({h: to.h});
     const key = ++n.current;
-    setBody((b) => [...b.slice(-1), {id: open, key}]);
+    setBody((b) => [...b.slice(-1), {id: open, key, way}]);
     const t = setTimeout(() => setBody((b) => b.filter((o) => o.key === key)), 240);
     return () => clearTimeout(t);
   }, [open, k, W]);
@@ -94,20 +98,20 @@ export function TarnDock({first}: {/** A panel to start with. */ first?: WidgetI
   const act = (id: WidgetId) => { clearTimeout(timer.current); if (id === 'glow') set((s) => ({popover: s.popover ? null : 'glow'})); else if (id === 'files') { set({launcher: true}); setOpen(null); } else if (PANELS[id]) setOpen(open === id ? null : id); };
   const menu: MenuEntry[] = [...Object.entries(DOCKS).map(([label, ids]) => ({label, checked: widgets === ids, onSelect: () => set({widgets: ids})})), '-', {label: 'Widgets', items: (Object.keys(NAMES) as WidgetId[]).map((id) => ({label: NAMES[id], checked: widgets.includes(id), onSelect: () => set((s) => ({widgets: s.widgets.includes(id) ? s.widgets.filter((x) => x !== id) : [...s.widgets, id]}))}))}, '-', {label: 'New Event…', onSelect: () => setAsk(true)}, {label: 'Wallpaper…', onSelect: () => set({popover: 'glow'})}];
   // The music widget comes off the bar as a floating player.
-  const pull = (e: React.PointerEvent, id: WidgetId) => { if (id !== 'music' || (e.target as Element).closest('button:not(.t-open), input')) return; drag(e, (_x, _y, m) => { const o = skin.current!.closest('.t-desk')!.getBoundingClientRect(); setOpen(null); clearTimeout(timer.current); set({player: true, at: [m.clientX - o.left - 146 * k, m.clientY - o.top - 40 * k]}); }); };
+  const pull = (e: React.PointerEvent, id: WidgetId) => { if (id !== 'music' || (e.target as Element).closest('button:not(.t-open), input')) return; drag(e, (_x, _y, m) => { const o = skin.current!.closest('.t-desk')!.getBoundingClientRect(); setOpen(null); clearTimeout(timer.current); set({player: true, at: [m.clientX - o.left - 146 * k, m.clientY - o.top - 40 * k], held: true}); }, () => set({held: false})); };
   return (
-    <RoomContext.Provider value={{...room, u: k}}><div className="t-dock" data-open={open ?? undefined} style={{width: W, height: H, '--u': `${k}px`} as CSSProperties} onPointerLeave={(e) => { if (e.pointerType === 'mouse') soon(null, 180); }}>
+    <RoomContext.Provider value={{...room, u: k}}><div className="t-dock" data-open={open ?? undefined} style={{width: W, height: H, '--u': `${k}px`, '--wall': picture(wall), '--room': `${room.w}px ${room.h}px`} as CSSProperties} onPointerLeave={(e) => { if (e.pointerType === 'mouse') soon(null, 180); }}>
       {ask && <Command onDone={() => setAsk(false)} />}
       <ContextMenu items={menu}>
-        <div className="t-skin" ref={skin} style={{height: (TALL + 105) * k}}>
-          <div className="t-tint" style={{width: room.w, height: room.h, left: (W - room.w) / 2, bottom: -9 * k, background: wall, filter: rings ? 'blur(26px)' : undefined}} /><div className="t-shade" />
-          <div className="t-panel" ref={panel} aria-hidden={!open || undefined}>{body.map((b, i) => <div key={b.key} data-out={i < body.length - 1 || !open || undefined} style={{width: Math.min(PANELS[b.id]![0] * k, W), marginLeft: Math.min(PANELS[b.id]![0] * k, W) / -2, height: PANELS[b.id]![1] * k}} role="group" aria-label={NAMES[b.id]}><PanelBody id={b.id} art={TRACKS.map((t) => t.art)} /></div>)}</div>
+        <div className="t-skin" ref={skin}>
+          <div className="t-bar t-through" style={{backgroundPosition: `0 0, ${-side}px ${-line}px`}} />
+          <div className="t-grow t-through" ref={panel} aria-hidden={!open || undefined}>{body.map((b, i) => <div key={b.key} data-out={i < body.length - 1 || !open || undefined} style={{width: Math.min(PANELS[b.id]![0] * k, W), marginLeft: Math.min(PANELS[b.id]![0] * k, W) / -2, height: PANELS[b.id]![1] * k, '--way': i < body.length - 1 ? -body[i + 1].way : b.way} as CSSProperties} role="group" aria-label={NAMES[b.id]}><PanelBody id={b.id} art={ART} /></div>)}</div>
+          <i className="t-curve t-through" ref={left} /><i className="t-curve t-through" data-right="" ref={right} />
           <div className="t-tiles" ref={row} style={{height: H}} onScroll={() => { if (open && room.touch) setOpen(null); }}>
             {widgets.map((id) => <div key={id} data-widget={id} className="t-tile" onPointerDown={(e) => pull(e, id)} onPointerEnter={(e) => { if (e.pointerType === 'mouse' && !popover) soon(PANELS[id] ? id : null, open ? 60 : 130); }}><button type="button" className="t-open" aria-label={NAMES[id]} aria-expanded={PANELS[id] ? open === id : undefined} onClick={() => act(id)} /><Tile id={id} /></div>)}
           </div>
         </div>
       </ContextMenu>
-      <svg className="t-edge" aria-hidden style={{height: (TALL + 105) * k, width: W} as CSSProperties}><path ref={edge} /></svg>
     </div></RoomContext.Provider>
   );
 }

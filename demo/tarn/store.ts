@@ -7,7 +7,7 @@ export interface Track {title: string; artist: string; album: string; art: strin
 export interface TarnState {
   track: number; playing: boolean; pos: number; volume: number; shuffle: boolean;
   /** The player that floats on the desktop. `null` for where it opens by itself. */
-  player: boolean; at: [number, number] | null; cover: Cover; colour: boolean; compact: boolean; square: boolean; lyrics: boolean; full: boolean;
+  player: boolean; /** Under a finger right now. */ held: boolean; at: [number, number] | null; cover: Cover; colour: boolean; compact: boolean; square: boolean; lyrics: boolean; full: boolean;
   wall: string; grain: number; dim: number; rings: string | null;
   widgets: WidgetId[]; popover: WidgetId | null; launcher: boolean; windows: string[];
   focus: {length: number; left: number; running: boolean; sessions: number; spent: number};
@@ -21,7 +21,7 @@ export const WIDGETS: WidgetId[] = ['clock', 'music', 'pet', 'date', 'stack', 'a
 
 let state: TarnState = {
   track: 5, playing: true, pos: 54, volume: 0.6, shuffle: false,
-  player: true, at: null, cover: 'minimal', colour: false, compact: false, square: false, lyrics: false, full: false,
+  player: true, held: false, at: null, cover: 'minimal', colour: false, compact: false, square: false, lyrics: false, full: false,
   wall: 'Silk', grain: 0.66, dim: 0, rings: null,
   widgets: WIDGETS, popover: null, launcher: false, windows: [],
   focus: {length: 1500, left: 1500, running: false, sessions: 0, spent: 0},
@@ -64,6 +64,8 @@ export function useNow(every = 1000) {
 }
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+/** Where the pointer last went down, so that a window can open from there. */
+export const tap: [number, number] = [0, 0];
 /** Follows a pointer until it is let go. `move` gets the way it has come. */
 export function drag(e: React.PointerEvent, move: (dx: number, dy: number, e: PointerEvent) => void, end?: (dx: number, dy: number, moved: boolean) => void) {
   const id = e.pointerId, x = e.clientX, y = e.clientY; let moved = false;

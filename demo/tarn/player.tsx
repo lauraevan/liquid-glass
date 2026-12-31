@@ -76,9 +76,9 @@ export function Face({deck, look, onLyrics, onExpand, bare, children}: {deck: De
   const t = TRACKS[deck.track], [a, b, c] = usePalette(t.art), kind = lookOf(look);
   return (
     <div className="t-player" data-look={kind} data-bare={bare || undefined} data-colour={look.colour || undefined} role="group" aria-label={`Player, ${t.title}`} style={{'--a': a, '--b': b, '--c': c, height: u(tall(look))} as CSSProperties}>
-      <div className="t-player-back"><i /><i style={{background: t.art}} /><i style={{background: t.art}} /></div>
+      <div className="t-player-back" key={t.title}><i /><i style={{background: t.art}} /><i style={{background: t.art}} /></div>
       <div className="t-player-disc"><Disc art={t.art} title={t.title} artist={t.artist} playing={deck.playing && kind === 'vinyl'} a={a} b={b} /></div>
-      <div className="t-player-art" style={{background: t.art}} />
+      <div className="t-player-art" key={t.album + t.title} style={{background: t.art}} />
       <div className="t-player-head"><b>{t.artist}</b><span>{t.album}</span></div>
       <div className="t-player-mini"><b>{t.title}</b><span>{t.artist}</span><Bars on={deck.playing} /></div>
       <Lyrics deck={deck} />

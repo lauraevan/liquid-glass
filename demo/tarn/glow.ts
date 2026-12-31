@@ -34,6 +34,11 @@ const LIGHTS: Record<string, (x: number, y: number) => RGB> = Object.fromEntries
   [n, ribbon([[0, c], [0.32, b], [0.5, a], [0.7, b], [1, c]], (x, y) => 0.16 + x * 0.7 + 0.18 * sin(y * 4.2 + 0.9) - 0.1 * cos(x * 3))]));
 export const ABSTRACT = Object.keys(GLOWS), LIGHT = Object.keys(LIGHTS);
 
+/** A short address for a drawing, so that the drawing itself is not repeated in the page's styles. */
+const address = (c: HTMLCanvasElement, type = 'image/png', q?: number) => { const d = c.toDataURL(type, q), b = Uint8Array.from(atob(d.slice(d.indexOf(',') + 1)), (v) => v.charCodeAt(0)); return URL.createObjectURL(new Blob([b], {type})); };
+const softer = new Map<string, string>();
+/** The picture of a wallpaper alone. One made of rings gives a small, soft version of itself, for showing through the dock. */
+export const picture = (css: string) => softer.get(css) ?? /url\(".+?"\)/.exec(css)![0];
 const made = new Map<string, string>();
 /** A CSS background of a wallpaper. Small ones are for the picker. */
 export function glow(name: string, small = false): string {
@@ -44,7 +49,7 @@ export function glow(name: string, small = false): string {
   const x = c.getContext('2d')!, d = x.createImageData(w, h);
   for (let i = 0, j = 0; j < h; j++) for (let k = 0; k < w; k++, i += 4) { const p = f(k / w, j / h), n = Math.random() - 0.5; d.data[i] = p[0] + n; d.data[i + 1] = p[1] + n; d.data[i + 2] = p[2] + n; d.data[i + 3] = 255; }
   x.putImageData(d, 0, 0);
-  const css = `url("${c.toDataURL('image/jpeg', 0.95)}") center / 100% 100%`;
+  const css = `url("${address(c, 'image/jpeg', 0.95)}") center / 100% 100%`;
   made.set(key, css);
   return css;
 }
@@ -56,7 +61,7 @@ export function grain(): string {
   const x = c.getContext('2d')!, d = x.createImageData(440, 440);
   for (let i = 0; i < d.data.length; i += 4) { const v = Math.random(); d.data[i] = d.data[i + 1] = d.data[i + 2] = v < 0.5 ? 0 : 255; d.data[i + 3] = Math.abs(v - 0.5) * 120; }
   x.putImageData(d, 0, 0);
-  return (speck = `url("${c.toDataURL()}") 0 0 / ${440 / Math.min(2, Math.max(1, devicePixelRatio))}px`);
+  return (speck = `url("${address(c)}") 0 0 / ${440 / Math.min(2, Math.max(1, devicePixelRatio))}px`);
 }
 /** Turns a picture into rows of small rings on black, larger where it is brighter. */
 export async function rings(src: string, step: number, w = 1280, h = 800): Promise<string> {
@@ -73,5 +78,8 @@ export async function rings(src: string, step: number, w = 1280, h = 800): Promi
     x.strokeStyle = `rgb(${d[o] * e} ${d[o + 1] * e} ${d[o + 2] * e})`; x.lineWidth = step * (0.12 + l * 0.17);
     x.beginPath(); x.arc((i + (j % 2 ? 0.5 : 0)) * step, j * step * 0.866, step * (0.13 + l * 0.2), 0, 7); x.stroke();
   }
-  return `url("${c.toDataURL('image/jpeg', 0.92)}") center / cover`;
+  const css = `url("${address(c, 'image/jpeg', 0.92)}") center / cover`, t = document.createElement('canvas'); t.width = 24; t.height = 15;
+  t.getContext('2d')!.drawImage(img, (24 - (img.width * k * 24) / w) / 2, (15 - (img.height * k * 15) / h) / 2, (img.width * k * 24) / w, (img.height * k * 15) / h);
+  softer.set(css, `url("${address(t)}")`);
+  return css;
 }

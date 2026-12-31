@@ -20,7 +20,7 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
 let failed = 0;
-const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 72;
+const [part, parts] = (process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? '1/1').split('/').map(Number), COUNT = 73;
 let nth = 0;
 const test = async (name, fn) => {
   const at = nth++;
@@ -662,7 +662,7 @@ const tarn = async (id, size = {width: 1640, height: 1000}) => { const p = await
 await test('the Tarn dock measures 1189 x 105, and a widget grows a panel out of it that closes again', async () => {
   const p = await tarn('tarn'), box = await p.locator('body .t-dock').first().boundingBox();
   assert.ok(Math.abs(box.width - 1189) <= 2 && Math.abs(box.height - 105) <= 1, `${box.width} x ${box.height}`);
-  const top = () => p.locator('body .t-edge path').first().evaluate((e) => e.getBBox().height);
+  const top = () => p.locator('body .t-grow').first().evaluate((e) => (e.style.visibility === 'hidden' ? 0 : e.offsetHeight - 26) + document.querySelector('.t-bar').offsetHeight);
   assert.ok(Math.abs(await top() - 105) < 1.5);
   await p.locator('body .t-dock').first().getByRole('button', {name: 'Calendar', exact: true}).click();
   await p.waitForTimeout(1200);
@@ -678,6 +678,20 @@ await test('the Tarn island opens under the pointer to 1070 x 232 and closes beh
   assert.deepEqual(await open(), [true, 1070, 232]);
   await p.mouse.move(700, 600); await p.waitForTimeout(900);
   assert.equal((await open())[0], false);
+  await p.context().close();
+});
+await test('in Tarn a drag carries on as thrown, a window comes out of its icon, and nothing repaints a clip or a blur on the way', async () => {
+  const p = await tarn('tarn', {width: 1360, height: 860}), at = () => p.locator('body .t-floating').first().evaluate((e) => { const m = new DOMMatrix(getComputedStyle(e).transform); return [m.e, m.f]; });
+  await p.waitForTimeout(600); const [x, y] = await at();
+  await p.mouse.move(x + 150, y + 150); await p.mouse.down(); for (let i = 1; i <= 8; i++) { await p.mouse.move(x + 150 - i * 30, y + 150 + i * 4); await p.waitForTimeout(12); }
+  const held = await at(); assert.ok(Math.abs(held[0] - (x - 240)) < 2, `${held}`);
+  await p.mouse.up(); await p.waitForTimeout(900); const [end] = await at(); assert.ok(end < held[0] - 20, `stopped dead at ${end}`);
+  await p.locator('body .t-dock').first().getByRole('button', {name: 'Folder', exact: true}).click(); await p.waitForTimeout(700);
+  assert.equal(await p.evaluate(() => [...document.querySelectorAll('.t-dock *, .t-island *')].filter((e) => e.style.clipPath || /blur/.test(getComputedStyle(e).filter)).length), 0);
+  await p.locator('body .t-grow').first().getByRole('button', {name: 'Figma'}).click();
+  const size = () => p.locator('body .t-window .lg-window').first().evaluate((e) => e.getBoundingClientRect().width), early = await size(); await p.waitForTimeout(800);
+  assert.ok(early < 520, `${early}`); assert.equal(Math.round(await size()), 520);
+  await p.locator('body .t-window').first().getByRole('button', {name: 'Close'}).click(); await p.waitForTimeout(500); assert.equal(await p.locator('body .t-window').count(), 0);
   await p.context().close();
 });
 await test('the Tarn player has the sizes of its looks', async () => {
